@@ -59,7 +59,7 @@ final class AttendanceControllerProvider
 }
 
 String _$attendanceControllerHash() =>
-    r'5a6ffcf362037ba98071caf4a73d6c72759c2e16';
+    r'8e64845e7ccced3045e37c182c61c0698bf1e482';
 
 final class AttendanceControllerFamily extends $Family
     with

@@ -38,7 +38,7 @@ final class FeeStructureControllerProvider
 }
 
 String _$feeStructureControllerHash() =>
-    r'a394d71a776a88107a7db9b078e0b4b4be1bd2ad';
+    r'7c3bf0f35c0b538510b6a16d712f16ea6538d671';
 
 abstract class _$FeeStructureController
     extends $AsyncNotifier<List<FeeStructureModel>> {

@@ -42,24 +42,82 @@ final examsListProvider = FutureProvider.autoDispose.family<List<Exam>, String>(
 final examResultsProvider = FutureProvider.autoDispose.family<List<ExamResult>, String>(
     (ref, examId) => ref.read(examRepositoryProvider).getExamResults(examId));
 
+// The current user's workflow access for an exam (approve / publish / edit).
+final examAccessProvider = FutureProvider.autoDispose.family<ExamAccess, String>(
+    (ref, examId) => ref.read(examRepositoryProvider).getMyAccess(examId));
+
 final myResultsProvider =
     FutureProvider.autoDispose<List<ExamResult>>((ref) => ref.read(examRepositoryProvider).getMyResults());
 
+/// The institute-wide grade scheme (pass mark + grade bands).
+final gradeSchemeProvider = FutureProvider.autoDispose<GradeScheme>((ref) {
+  ref.watch(selectedInstituteProvider);
+  return ref.read(examRepositoryProvider).getGradeScheme();
+});
+
+/// One grade band: a letter/label awarded from [min]% upward.
+class GradeBand {
+  const GradeBand(this.grade, this.min);
+  final String grade;
+  final double min;
+  factory GradeBand.fromJson(Map<String, dynamic> j) =>
+      GradeBand((j['grade'] ?? '').toString(), (j['min'] as num?)?.toDouble() ?? 0);
+  Map<String, dynamic> toJson() => {'grade': grade, 'min': min};
+}
+
+/// Institute-wide exam grading rules (configurable by an admin).
+class GradeScheme {
+  const GradeScheme({required this.passMark, required this.bands});
+  final double passMark; // percentage pass/fail cutoff
+  final List<GradeBand> bands; // kept highest-min first
+
+  factory GradeScheme.fromJson(Map<String, dynamic> j) => GradeScheme(
+        passMark: (j['passMark'] as num?)?.toDouble() ?? 40,
+        bands: (((j['bands'] as List?) ?? [])
+            .map((e) => GradeBand.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList()
+          ..sort((a, b) => b.min.compareTo(a.min))),
+      );
+
+  static const fallback = GradeScheme(passMark: 40, bands: [
+    GradeBand('A+', 90), GradeBand('A', 80), GradeBand('B', 70),
+    GradeBand('C', 60), GradeBand('D', 50), GradeBand('F', 0),
+  ]);
+
+  /// Letter grade for a percentage (first band whose [min] it reaches).
+  String gradeFor(num pct) {
+    for (final b in bands) {
+      if (pct >= b.min) return b.grade;
+    }
+    return bands.isNotEmpty ? bands.last.grade : 'F';
+  }
+
+  bool passed(num pct) => pct >= passMark;
+}
+
 class ExamSubject {
-  const ExamSubject({required this.name, required this.maxMarks, this.teacher = ''});
+  const ExamSubject({
+    required this.name,
+    required this.maxMarks,
+    this.teacher = '',
+    this.internalEnabled = true,
+  });
   final String name;
   final int maxMarks;
   final String teacher;
+  final bool internalEnabled;
   factory ExamSubject.fromJson(Map<String, dynamic> j) =>
       ExamSubject(
         name: (j['name'] ?? '').toString(),
         maxMarks: (j['maxMarks'] as num?)?.toInt() ?? 100,
         teacher: (j['teacher'] ?? '').toString(),
+        internalEnabled: j['internalEnabled'] != false,
       );
   Map<String, dynamic> toJson() => {
         'name': name,
         'maxMarks': maxMarks,
         if (teacher.isNotEmpty) 'teacher': teacher,
+        'internalEnabled': internalEnabled,
       };
 }
 
@@ -72,9 +130,19 @@ class Exam {
     this.term = '',
     this.date,
     this.subjects = const [],
+    this.internalEnabled = false,
+    this.classInternalEnabled = true,
+    this.classInternalMax = 0,
+    this.subjectInternalMax = 0,
     this.assignedTeacher = '',
     this.createdByName = '',
     this.createdAt,
+    this.classApproved = false,
+    this.classApprovedBy = '',
+    this.classApprovedAt,
+    this.published = true,
+    this.publishedBy = '',
+    this.publishedAt,
   });
   final String id;
   final String name;
@@ -83,9 +151,28 @@ class Exam {
   final String term;
   final DateTime? date;
   final List<ExamSubject> subjects;
+  final bool internalEnabled;
+  // The class master switch (Classroom.internalMarksEnabled). When false, internals
+  // are off for EVERY exam of this class (e.g. UKG) and turning on a single exam
+  // won't help — the UI should point the admin to Class settings instead.
+  final bool classInternalEnabled;
+  final int classInternalMax;
+  final int subjectInternalMax;
   final String assignedTeacher;
   final String createdByName;
   final DateTime? createdAt;
+  // Annual result workflow.
+  final bool classApproved; // Class Teacher signed off
+  final String classApprovedBy;
+  final DateTime? classApprovedAt;
+  final bool published; // visible to the student/family login (Principal publish)
+  final String publishedBy;
+  final DateTime? publishedAt;
+
+  int get internalMax => internalEnabled ? (classInternalMax + subjectInternalMax) : 0;
+  bool hasInternalFor(ExamSubject s) => internalEnabled && s.internalEnabled;
+  int internalMaxFor(ExamSubject s) => hasInternalFor(s) ? internalMax : 0;
+  int subjectMaxTotal(ExamSubject s) => s.maxMarks + internalMaxFor(s);
 
   factory Exam.fromJson(Map<String, dynamic> j) => Exam(
         id: (j['id'] ?? j['_id'] ?? '').toString(),
@@ -97,18 +184,67 @@ class Exam {
         subjects: (j['subjects'] as List? ?? [])
             .map((e) => ExamSubject.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
+        internalEnabled: j['internalEnabled'] == true,
+        classInternalEnabled: j['classInternalEnabled'] != false,
+        classInternalMax: (j['classInternalMax'] as num?)?.toInt() ?? 0,
+        subjectInternalMax: (j['subjectInternalMax'] as num?)?.toInt() ?? 0,
         assignedTeacher: (j['assignedTeacher'] ?? '').toString(),
         createdByName: (j['createdByName'] ?? '').toString(),
         createdAt: j['createdAt'] != null ? DateTime.tryParse(j['createdAt'].toString()) : null,
+        classApproved: j['classApproved'] == true,
+        classApprovedBy: (j['classApprovedBy'] ?? '').toString(),
+        classApprovedAt: j['classApprovedAt'] != null ? DateTime.tryParse(j['classApprovedAt'].toString()) : null,
+        // Default visible: a payload without the field (grandfathered/old) reads as published.
+        published: j['published'] != false,
+        publishedBy: (j['publishedBy'] ?? '').toString(),
+        publishedAt: j['publishedAt'] != null ? DateTime.tryParse(j['publishedAt'].toString()) : null,
       );
 }
 
 class ExamMark {
-  const ExamMark({required this.subject, required this.score});
+  const ExamMark({required this.subject, required this.score, this.classInternal = 0, this.subjectInternal = 0});
   final String subject;
-  final num score;
-  factory ExamMark.fromJson(Map<String, dynamic> j) =>
-      ExamMark(subject: (j['subject'] ?? '').toString(), score: (j['score'] as num?) ?? 0);
+  final num score; // external exam mark
+  final num classInternal;
+  final num subjectInternal;
+  num get internalTotal => classInternal + subjectInternal;
+  num get combined => score + classInternal + subjectInternal;
+  factory ExamMark.fromJson(Map<String, dynamic> j) => ExamMark(
+        subject: (j['subject'] ?? '').toString(),
+        score: (j['score'] as num?) ?? 0,
+        classInternal: (j['classInternal'] as num?) ?? 0,
+        subjectInternal: (j['subjectInternal'] as num?) ?? 0,
+      );
+}
+
+// What the current user may edit for an exam (from GET /exams/:id/my-access).
+class ExamAccess {
+  const ExamAccess({
+    this.canEditAll = true,
+    this.editableSubjects = const {},
+    this.isClassTeacher = false,
+    this.canEditClassInternal = true,
+    this.canApprove = false,
+    this.canPublish = false,
+    this.isPrincipal = false,
+  });
+  final bool canEditAll;
+  final Set<String> editableSubjects;
+  final bool isClassTeacher;
+  final bool canEditClassInternal;
+  final bool canApprove; // class teacher or admin
+  final bool canPublish; // principal or admin
+  final bool isPrincipal;
+  bool canScore(String subject) => canEditAll || editableSubjects.contains(subject);
+  factory ExamAccess.fromJson(Map<String, dynamic> j) => ExamAccess(
+        canEditAll: j['canEditAll'] == true,
+        editableSubjects: ((j['editableSubjects'] as List?) ?? []).map((e) => e.toString()).toSet(),
+        isClassTeacher: j['isClassTeacher'] == true,
+        canEditClassInternal: j['canEditClassInternal'] == true,
+        canApprove: j['canApprove'] == true,
+        canPublish: j['canPublish'] == true,
+        isPrincipal: j['isPrincipal'] == true,
+      );
 }
 
 class ExamResult {
@@ -125,6 +261,9 @@ class ExamResult {
     this.grade = '',
     this.remarks = '',
     this.exam,
+    this.hold = false,
+    this.holdReason = '',
+    this.heldBy = '',
   });
   final String id;
   final String examId;
@@ -138,6 +277,9 @@ class ExamResult {
   final String grade;
   final String remarks;
   final Exam? exam;
+  final bool hold;
+  final String holdReason;
+  final String heldBy;
 
   factory ExamResult.fromJson(Map<String, dynamic> j) => ExamResult(
         id: (j['id'] ?? j['_id'] ?? '').toString(),
@@ -154,6 +296,9 @@ class ExamResult {
         grade: (j['grade'] ?? '').toString(),
         remarks: (j['remarks'] ?? '').toString(),
         exam: j['exam'] != null ? Exam.fromJson(Map<String, dynamic>.from(j['exam'] as Map)) : null,
+        hold: j['hold'] == true,
+        holdReason: (j['holdReason'] ?? '').toString(),
+        heldBy: (j['heldBy'] ?? '').toString(),
       );
 }
 
@@ -195,6 +340,9 @@ class ExamRepository {
     DateTime? date,
     required List<ExamSubject> subjects,
     String assignedTeacher = '',
+    bool internalEnabled = true,
+    int classInternalMax = 2,
+    int subjectInternalMax = 3,
   }) async {
     final r = await _dio.post('/exams', data: {
       'name': name,
@@ -203,6 +351,9 @@ class ExamRepository {
       'term': term,
       if (date != null) 'date': date.toIso8601String(),
       'subjects': subjects.map((s) => s.toJson()).toList(),
+      'internalEnabled': internalEnabled,
+      'classInternalMax': classInternalMax,
+      'subjectInternalMax': subjectInternalMax,
       if (assignedTeacher.isNotEmpty) 'assignedTeacher': assignedTeacher,
     });
     return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
@@ -217,6 +368,9 @@ class ExamRepository {
     DateTime? date,
     List<ExamSubject>? subjects,
     String? assignedTeacher,
+    bool? internalEnabled,
+    int? classInternalMax,
+    int? subjectInternalMax,
   }) async {
     final payload = <String, dynamic>{};
     if (name != null) payload['name'] = name;
@@ -226,6 +380,9 @@ class ExamRepository {
     if (date != null) payload['date'] = date.toIso8601String();
     if (subjects != null) payload['subjects'] = subjects.map((s) => s.toJson()).toList();
     if (assignedTeacher != null) payload['assignedTeacher'] = assignedTeacher;
+    if (internalEnabled != null) payload['internalEnabled'] = internalEnabled;
+    if (classInternalMax != null) payload['classInternalMax'] = classInternalMax;
+    if (subjectInternalMax != null) payload['subjectInternalMax'] = subjectInternalMax;
 
     final r = await _dio.put('/exams/$examId', data: payload);
     return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
@@ -236,23 +393,75 @@ class ExamRepository {
     return (r.data as List).map((e) => ExamResult.fromJson(Map<String, dynamic>.from(e as Map))).toList();
   }
 
-  Future<void> upsertResult(String examId, {
+  Future<ExamAccess> getMyAccess(String examId) async {
+    final r = await _dio.get('/exams/$examId/my-access');
+    return ExamAccess.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  // Each entry is {subject, and only the fields this user is editing:
+  // score?, classInternal?, subjectInternal?}. Server merges + authorizes per field.
+  Future<ExamResult> upsertResult(String examId, {
     required String studentId,
-    required Map<String, num> marks,
-    String remarks = '',
+    required List<Map<String, dynamic>> marks,
+    String? remarks,
   }) async {
-    await _dio.post('/exams/$examId/result', data: {
-      'studentId': studentId,
-      'marks': marks.entries.map((e) => {'subject': e.key, 'score': e.value}).toList(),
-      'remarks': remarks,
-    });
+    final data = <String, dynamic>{'studentId': studentId, 'marks': marks};
+    if (remarks != null) data['remarks'] = remarks;
+    final r = await _dio.post('/exams/$examId/result', data: data);
+    return ExamResult.fromJson(Map<String, dynamic>.from(r.data as Map));
   }
 
   Future<void> deleteExam(String examId) => _dio.delete('/exams/$examId');
 
+  // ── Annual result workflow ─────────────────────────────────────────────────
+  /// Class Teacher sign-off. Returns the updated exam; the response may also carry
+  /// a `marksComplete` summary which we ignore here (surfaced via a separate flow).
+  Future<Exam> approveExam(String examId) async {
+    final r = await _dio.post('/exams/$examId/approve');
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  Future<Exam> unapproveExam(String examId) async {
+    final r = await _dio.post('/exams/$examId/unapprove');
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  Future<Exam> publishExam(String examId) async {
+    final r = await _dio.post('/exams/$examId/publish');
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  Future<Exam> unpublishExam(String examId) async {
+    final r = await _dio.post('/exams/$examId/unpublish');
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  /// Hold selected students' results with a reason (shown to the student/family).
+  Future<void> holdResults(String examId, List<String> studentIds, String reason) =>
+      _dio.post('/exams/$examId/hold', data: {'studentIds': studentIds, 'reason': reason});
+
+  /// Clear the hold on selected students.
+  Future<void> releaseResults(String examId, List<String> studentIds) =>
+      _dio.post('/exams/$examId/release', data: {'studentIds': studentIds});
+
   Future<List<ExamResult>> getMyResults() async {
     final r = await _dio.get('/exams/results/me');
     return (r.data as List).map((e) => ExamResult.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+  }
+
+  /// The institute-wide pass mark + grade bands.
+  Future<GradeScheme> getGradeScheme() async {
+    final r = await _dio.get('/exams/grade-scheme');
+    return GradeScheme.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  /// Save the institute-wide pass mark + grade bands (admin only).
+  Future<GradeScheme> updateGradeScheme(GradeScheme scheme) async {
+    final r = await _dio.put('/exams/grade-scheme', data: {
+      'passMark': scheme.passMark,
+      'bands': scheme.bands.map((b) => b.toJson()).toList(),
+    });
+    return GradeScheme.fromJson(Map<String, dynamic>.from(r.data as Map));
   }
 
   Future<List<ExamResult>> getStudentResults(String studentId) async {

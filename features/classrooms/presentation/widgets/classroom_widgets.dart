@@ -10,6 +10,8 @@ class ClassroomCard extends StatelessWidget {
   final int booksCount;
   final double booksTotalValue;
   final String? shift;
+  final String classTeacherName;
+  final bool internalMarksEnabled;
   final VoidCallback onViewStudents;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
@@ -24,6 +26,8 @@ class ClassroomCard extends StatelessWidget {
     this.booksCount = 0,
     this.booksTotalValue = 0.0,
     this.shift,
+    this.classTeacherName = '',
+    this.internalMarksEnabled = true,
     required this.onViewStudents,
     this.onEdit,
     this.onDelete,
@@ -97,7 +101,7 @@ class ClassroomCard extends StatelessWidget {
                                 if (onViewBooks != null)
                                   const PopupMenuItem(value: 'books', child: _MenuRow(icon: LucideIcons.book, label: 'Curriculum Books')),
                                 if (onEdit != null)
-                                  const PopupMenuItem(value: 'edit', child: _MenuRow(icon: LucideIcons.pencil, label: 'Rename')),
+                                  const PopupMenuItem(value: 'edit', child: _MenuRow(icon: LucideIcons.pencil, label: 'Edit (name · teacher · marks)')),
                                 if (onManageSubjects != null)
                                   const PopupMenuItem(value: 'subjects', child: _MenuRow(icon: LucideIcons.bookOpen, label: 'Define Subjects')),
                                 if (onManageTimetable != null)
@@ -142,6 +146,67 @@ class ClassroomCard extends StatelessWidget {
                             child: Text(
                               shift!,
                               style: typography.caption.copyWith(color: accent, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const Gap(7),
+                    // Row 3 — class teacher (a "missed field" admins can spot and
+                    // fill) + an "External only" marker when this class has internal
+                    // marks turned off.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: classTeacherName.trim().isNotEmpty
+                              ? Row(
+                                  children: [
+                                    Icon(LucideIcons.userCheck, size: 14, color: colors.textSecondary),
+                                    const Gap(5),
+                                    Expanded(
+                                      child: Text(
+                                        classTeacherName.trim(),
+                                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : InkWell(
+                                  onTap: onEdit,
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Row(
+                                    children: [
+                                      Icon(LucideIcons.userPlus, size: 14, color: colors.warning),
+                                      const Gap(5),
+                                      Flexible(
+                                        child: Text(
+                                          onEdit != null ? 'Assign class teacher' : 'No class teacher',
+                                          style: typography.bodySmall.copyWith(
+                                            color: colors.warning,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                        if (!internalMarksEnabled) ...[
+                          const Gap(8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: colors.textSecondary.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: colors.textSecondary.withValues(alpha: 0.22)),
+                            ),
+                            child: Text(
+                              'External only',
+                              style: typography.caption.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],

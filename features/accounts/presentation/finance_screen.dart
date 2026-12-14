@@ -1123,19 +1123,21 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
   Future<void> _quickAddFee(AccountLineItem fee) async {
     if (widget.processingPayment) return;
     try {
-      final applied = await ref.read(accountRepositoryProvider).addCharge(
+      // One-time fees (exam / book / admission …) apply ONLY to the month being
+      // viewed — never to every selected month (that was adding them to all).
+      final month = widget.details.monthLabel;
+      await ref.read(accountRepositoryProvider).addCharge(
             widget.details.summary.studentId,
             title: fee.title,
             amount: fee.amount,
-            monthLabels: List<String>.from(_selectedMonths),
+            monthLabels: [month],
           );
       if (!mounted) return;
       _selected.add(fee.title);
       ref.invalidate(accountsDirectoryProvider);
       ref.invalidate(studentAccountDetailsProvider(widget.details.summary.studentId));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${fee.title} (${_sar(fee.amount)}) added to '
-            '${applied.length} month${applied.length == 1 ? '' : 's'}'),
+        content: Text('${fee.title} (${_sar(fee.amount)}) added to $month'),
       ));
     } catch (e) {
       if (mounted) {
@@ -1144,6 +1146,176 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
         );
       }
     }
+  }
+
+  Future<void> _refreshAfterFeeChange() async {
+    ref.invalidate(accountsDirectoryProvider);
+    ref.invalidate(studentAccountDetailsProvider(widget.details.summary.studentId));
+  }
+
+  // Admin: edit one fee line item's title/amount (recomputes the bill total).
+  Future<void> _editLineItem(int index, AccountLineItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final titleCtrl = TextEditingController(text: item.title);
+    final amtCtrl = TextEditingController(
+        text: item.amount % 1 == 0 ? item.amount.toInt().toString() : item.amount.toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Edit fee item'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Amount'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    final newTitle = titleCtrl.text.trim();
+    final newAmount = double.tryParse(amtCtrl.text.trim().replaceAll(',', '.'));
+    titleCtrl.dispose();
+    amtCtrl.dispose();
+    if (ok != true) return;
+    if (newTitle.isEmpty || newAmount == null || newAmount < 0) {
+      messenger.showSnackBar(const SnackBar(content: Text('Enter a valid title and amount.')));
+      return;
+    }
+    try {
+      await ref.read(accountRepositoryProvider).editCharge(
+            widget.details.summary.studentId,
+            monthLabel: widget.details.monthLabel,
+            index: index,
+            newTitle: newTitle,
+            newAmount: newAmount,
+          );
+      if (!mounted) return;
+      await _refreshAfterFeeChange();
+      messenger.showSnackBar(SnackBar(content: Text('${item.title} updated.')));
+    } catch (e) {
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
+
+  // Admin: remove one fee line item from this month's bill.
+  Future<void> _removeLineItem(int index, AccountLineItem item) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Remove fee item'),
+        content: Text('Remove "${item.title}" (${_sar(item.amount)}) from ${widget.details.monthLabel}? This reduces the bill total.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await ref.read(accountRepositoryProvider).editCharge(
+            widget.details.summary.studentId,
+            monthLabel: widget.details.monthLabel,
+            index: index,
+            remove: true,
+          );
+      if (!mounted) return;
+      await _refreshAfterFeeChange();
+      messenger.showSnackBar(SnackBar(content: Text('${item.title} removed.')));
+    } catch (e) {
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
+
+  Widget _lineItemMenu(int index, AccountLineItem item) => PopupMenuButton<String>(
+        icon: Icon(LucideIcons.moreVertical, size: 16, color: context.colors.textSecondary),
+        padding: EdgeInsets.zero,
+        tooltip: 'Edit fee',
+        onSelected: (v) {
+          if (v == 'edit') _editLineItem(index, item);
+          if (v == 'remove') _removeLineItem(index, item);
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'edit', child: Text('Edit')),
+          PopupMenuItem(value: 'remove', child: Text('Remove')),
+        ],
+      );
+
+  String _historyLine(FeeHistoryItem h) {
+    switch (h.action) {
+      case 'add':
+        return 'Added ${h.title} (${_sar(h.amount)})';
+      case 'remove':
+        return 'Removed ${h.title} (${_sar(h.amount)})';
+      case 'edit':
+        final renamed = (h.oldTitle != null && h.oldTitle != h.title) ? ' · renamed from ${h.oldTitle}' : '';
+        return 'Edited ${h.title}: ${_sar(h.oldAmount ?? 0)} → ${_sar(h.amount)}$renamed';
+      default:
+        return h.title;
+    }
+  }
+
+  // #3 — the breakup change log so the admin can cross-verify the total.
+  Widget _feeHistorySection(StudentAccountDetails details) {
+    final colors = context.colors;
+    final typography = context.typography;
+    Color badge(String a) => a == 'add' ? Colors.green : (a == 'remove' ? Colors.red : Colors.orange);
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 6),
+        leading: Icon(LucideIcons.history, size: 16, color: colors.textSecondary),
+        title: Text('Fee breakup history (${details.feeHistory.length})',
+            style: typography.bodySmall.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600)),
+        children: [
+          for (final h in details.feeHistory.reversed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 5),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(color: badge(h.action), shape: BoxShape.circle),
+                  ),
+                  const Gap(8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_historyLine(h), style: typography.bodySmall.copyWith(color: colors.textPrimary)),
+                        Text(
+                          [
+                            if (h.by.isNotEmpty) 'by ${h.by}',
+                            if (h.at != null) DateFormat('dd MMM yyyy, hh:mm a').format(h.at!.toLocal()),
+                          ].join(' · '),
+                          style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 10),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   List<String> get _monthOptions {
@@ -1731,6 +1903,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                                   _sar(multiAmount),
                                   style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
                                 ),
+                                _lineItemMenu(entry.key, item),
                               ],
                             ),
                           )
@@ -1772,6 +1945,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                                       color: selected ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.5),
                                     ),
                                   ),
+                                  _lineItemMenu(entry.key, item),
                                 ],
                               ),
                             ),
@@ -1780,6 +1954,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                       ],
                     );
                   }),
+                  if (details.feeHistory.isNotEmpty) _feeHistorySection(details),
                 ],
 
                 // Quick-add: the grade's configured optional fees (Admission /

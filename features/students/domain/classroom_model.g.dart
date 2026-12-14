@@ -17,6 +17,9 @@ _ClassroomModel _$ClassroomModelFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const [],
       shift: json['shift'] as String? ?? 'Shift-1',
+      classTeacherId: json['classTeacherId'] as String?,
+      classTeacherName: json['classTeacherName'] as String? ?? '',
+      internalMarksEnabled: json['internalMarksEnabled'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$ClassroomModelToJson(_ClassroomModel instance) =>
@@ -26,4 +29,7 @@ Map<String, dynamic> _$ClassroomModelToJson(_ClassroomModel instance) =>
       'description': instance.description,
       'subjects': instance.subjects,
       'shift': instance.shift,
+      'classTeacherId': instance.classTeacherId,
+      'classTeacherName': instance.classTeacherName,
+      'internalMarksEnabled': instance.internalMarksEnabled,
     };

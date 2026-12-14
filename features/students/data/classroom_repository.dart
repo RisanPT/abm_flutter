@@ -25,7 +25,7 @@ class ClassroomRepository {
     }
   }
 
-  Future<ClassroomModel> addClassroom(String name, {String? description, required String instituteId, String shift = 'Shift-1'}) async {
+  Future<ClassroomModel> addClassroom(String name, {String? description, required String instituteId, String shift = 'Shift-1', String? classTeacherId, bool internalMarksEnabled = true}) async {
     try {
       final response = await _dio.post(
         '/classrooms',
@@ -34,6 +34,8 @@ class ClassroomRepository {
           'description': description,
           'shift': shift,
           'instituteId': instituteId,
+          'classTeacherId': ?classTeacherId,
+          'internalMarksEnabled': internalMarksEnabled,
         },
       );
       return ClassroomModel.fromJson(response.data);
@@ -57,12 +59,14 @@ class ClassroomRepository {
     }
   }
 
-  Future<ClassroomModel> updateClassroom(String id, {String? name, String? description, String? shift}) async {
+  Future<ClassroomModel> updateClassroom(String id, {String? name, String? description, String? shift, String? classTeacherId, bool? internalMarksEnabled}) async {
     try {
       final response = await _dio.patch('/classrooms/$id', data: {
         'name': ?name,
         'description': ?description,
         'shift': ?shift,
+        'classTeacherId': ?classTeacherId,
+        'internalMarksEnabled': ?internalMarksEnabled,
       });
       return ClassroomModel.fromJson(response.data);
     } catch (e) {

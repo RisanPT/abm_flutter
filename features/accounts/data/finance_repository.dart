@@ -296,6 +296,31 @@ class AccountRepository {
     }
   }
 
+  /// Edit or remove ONE fee line item of a month's bill (admin correction).
+  Future<void> editCharge(
+    String studentId, {
+    required String monthLabel,
+    required int index,
+    String? newTitle,
+    double? newAmount,
+    bool remove = false,
+  }) async {
+    try {
+      final data = <String, dynamic>{'monthLabel': monthLabel, 'index': index};
+      if (remove) {
+        data['remove'] = true;
+      } else {
+        if (newTitle != null) data['newTitle'] = newTitle;
+        if (newAmount != null) data['newAmount'] = newAmount;
+      }
+      await _dio.post('/accounts/student/$studentId/edit-charge', data: data);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data is Map
+          ? (e.response?.data['message'] ?? 'Failed to update fee')
+          : 'Failed to update fee');
+    }
+  }
+
   /// Add a charge (e.g. a Books Fee) to EVERY active student in a class/grade,
   /// across the given months.
   Future<ClassChargeResult> chargeClass({

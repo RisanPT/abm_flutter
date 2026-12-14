@@ -130,9 +130,19 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
         : const Rect.fromLTWH(0, 0, 100, 100);
 
     final pdf = pw.Document();
+    pw.Font? arReg;
+    pw.Font? arBold;
+    try {
+      arReg = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Regular.ttf'));
+      arBold = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Bold.ttf'));
+    } catch (_) {}
+    final sans = pw.Font.helvetica();
+    final sansBold = pw.Font.helveticaBold();
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
         margin: const pw.EdgeInsets.all(24),
         build: (ctx) => [
           pw.Row(

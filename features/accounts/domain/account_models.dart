@@ -185,6 +185,37 @@ class MultiMonthPreview {
       );
 }
 
+/// One entry in a bill's fee breakup history — a line item added, edited or
+/// removed, with who and when, so the admin can cross-verify the total.
+class FeeHistoryItem {
+  const FeeHistoryItem({
+    required this.action,
+    required this.title,
+    required this.amount,
+    this.oldTitle,
+    this.oldAmount,
+    this.by = '',
+    this.at,
+  });
+  final String action; // add | edit | remove
+  final String title;
+  final double amount;
+  final String? oldTitle;
+  final double? oldAmount;
+  final String by;
+  final DateTime? at;
+
+  factory FeeHistoryItem.fromJson(Map<String, dynamic> j) => FeeHistoryItem(
+        action: (j['action'] ?? '').toString(),
+        title: (j['title'] ?? '').toString(),
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        oldTitle: j['oldTitle']?.toString(),
+        oldAmount: (j['oldAmount'] as num?)?.toDouble(),
+        by: (j['by'] ?? '').toString(),
+        at: j['at'] != null ? DateTime.tryParse(j['at'].toString()) : null,
+      );
+}
+
 class StudentAccountDetails {
   const StudentAccountDetails({
     required this.summary,
@@ -195,6 +226,7 @@ class StudentAccountDetails {
     required this.balance,
     required this.status,
     required this.history,
+    this.feeHistory = const [],
     this.receiptNumber,
   });
 
@@ -207,6 +239,7 @@ class StudentAccountDetails {
   final String status;
   final String? receiptNumber;
   final List<ReceiptHistoryItem> history;
+  final List<FeeHistoryItem> feeHistory;
 
   factory StudentAccountDetails.fromJson(Map<String, dynamic> json) {
     final student = json['student'] as Map<String, dynamic>;
@@ -240,6 +273,9 @@ class StudentAccountDetails {
       receiptNumber: currentDue['receiptNumber'] as String?,
       history: ((json['history'] as List?) ?? [])
           .map((item) => ReceiptHistoryItem.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      feeHistory: ((currentDue['feeHistory'] as List?) ?? [])
+          .map((item) => FeeHistoryItem.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList(),
     );
   }

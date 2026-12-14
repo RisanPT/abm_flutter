@@ -12,6 +12,8 @@ import 'package:abm_madrasa/features/notifications/presentation/notifications_sc
 import 'package:abm_madrasa/features/notifications/presentation/bug_report.dart';
 import 'package:abm_madrasa/features/students/data/student_portal_repository.dart';
 import 'package:abm_madrasa/features/students/presentation/report_card_pdf.dart';
+import 'package:abm_madrasa/features/exams/data/exam_repository.dart';
+import 'package:abm_madrasa/features/exams/presentation/report_card_pdf.dart' as exam_pdf;
 import 'package:abm_madrasa/shared/widgets/abm_pattern_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -276,9 +278,15 @@ class _TopHeader extends ConsumerWidget {
                 Row(
                   children: [
                     Container(
-                      width: 40, height: 40,
-                      decoration: BoxDecoration(color: _goldLight.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.mosque, color: _green, size: 22),
+                      width: 42, height: 42,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.95), borderRadius: BorderRadius.circular(12)),
+                      clipBehavior: Clip.antiAlias,
+                      child: Image.asset(
+                        'assets/images/abm_logo.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.mosque, color: _green, size: 22),
+                      ),
                     ),
                     const Gap(12),
                     Expanded(
@@ -1724,18 +1732,126 @@ Future<void> _launchUrl(BuildContext context, String url) async {
 }
 
 // ── Results ──────────────────────────────────────────────────────────────────
-class _ResultsPage extends StatelessWidget {
+class _ResultsPage extends ConsumerStatefulWidget {
   const _ResultsPage({required this.reports, required this.profile});
   final List<ReportRow> reports;
   final PortalProfile profile;
   @override
-  Widget build(BuildContext context) => _PortalPage(
-        title: 'Results',
-        subtitle: profile.grade,
-        child: reports.isEmpty
-            ? _emptyFull(context, LucideIcons.award, 'No results yet', 'Your exam results will appear here once published.')
-            : ListView(padding: const EdgeInsets.all(16), children: [for (final r in reports) _resultCard(context, r, profile)]),
+  ConsumerState<_ResultsPage> createState() => _ResultsPageState();
+}
+
+class _ResultsPageState extends ConsumerState<_ResultsPage> {
+  bool _downloading = false;
+
+  // Build the official pink exam marksheet (First Term + Final Exam) from the
+  // student's own published exam results — the same card staff/admins generate.
+  Future<void> _downloadOfficialMarksheet() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _downloading = true);
+    try {
+      final results = await ref.read(examRepositoryProvider).getMyResults();
+      GradeScheme? scheme;
+      try {
+        scheme = await ref.read(examRepositoryProvider).getGradeScheme();
+      } catch (_) {
+        scheme = null; // fall back to the built-in scale
+      }
+      final ok = await exam_pdf.downloadStudentExamMarksheet(
+        results: results,
+        studentName: widget.profile.fullName,
+        admissionNumber: widget.profile.admissionNumber,
+        classroom: widget.profile.grade,
+        shift: widget.profile.shift ?? '',
+        scheme: scheme,
       );
+      if (!ok && mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('No published exam results to download yet.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(const SnackBar(
+          content: Text('Could not prepare the marksheet. Please try again.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reports = widget.reports;
+    final profile = widget.profile;
+    return _PortalPage(
+      title: 'Results',
+      subtitle: profile.grade,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _officialMarksheetCard(context, _downloading, _downloading ? null : _downloadOfficialMarksheet),
+          const Gap(16),
+          if (reports.isEmpty)
+            _emptyFull(context, LucideIcons.award, 'No term reports yet',
+                'Your progress reports will appear here once published.')
+          else ...[
+            Text('Term progress reports', style: context.typography.bodyMediumSemiBold),
+            const Gap(8),
+            for (final r in reports) _resultCard(context, r, profile),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// The official exam marksheet download (First Term + Final Exam, stamped card).
+Widget _officialMarksheetCard(BuildContext context, bool downloading, VoidCallback? onPressed) {
+  final t = context.typography;
+  final colors = context.colors;
+  return Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: _gold.withValues(alpha: 0.4)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: _green, borderRadius: BorderRadius.circular(12)),
+            child: const Icon(LucideIcons.fileText, size: 20, color: Colors.white),
+          ),
+          const Gap(12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Official Exam Marksheet', style: t.bodyLargeSemiBold),
+              const Gap(2),
+              Text('First Term + Final Exam · stamped card', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+            ]),
+          ),
+        ]),
+        const Gap(14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: onPressed,
+            icon: downloading
+                ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(LucideIcons.download, size: 16),
+            label: Text(downloading ? 'Preparing…' : 'Download marksheet'),
+            style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 Widget _resultCard(BuildContext context, ReportRow r, PortalProfile profile) {
@@ -1753,7 +1869,7 @@ Widget _resultCard(BuildContext context, ReportRow r, PortalProfile profile) {
             const Gap(4),
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: 'Download report card',
+              tooltip: 'Download term progress report',
               onPressed: () => shareReportCard(profile, r),
               icon: const Icon(LucideIcons.download, size: 18, color: _green),
             ),

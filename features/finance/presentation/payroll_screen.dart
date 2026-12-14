@@ -1,15 +1,22 @@
+import 'dart:io';
+
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
+import 'package:abm_madrasa/core/utils/web_download.dart';
 import 'package:abm_madrasa/features/finance/data/finance_repository.dart';
 import 'package:abm_madrasa/features/finance/domain/payroll_models.dart';
+import 'package:excel/excel.dart' hide Border;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 const _green = Color(0xFF1B3D2F); // brand primary
 const _gold = Color(0xFFD6B64C);
@@ -42,6 +49,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   num _deduction = 0;
   bool _isAutoCalculate = true; // Auto calculate pro-rata deduction by default
   String _selectedShift = 'All'; // 'All', 'Shift-1', 'Shift-2'
+  bool _exporting = false;
 
   String get _monthStr => DateFormat('yyyy-MM').format(_month);
 
@@ -113,6 +121,182 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     }
   }
 
+  // ── Excel export ────────────────────────────────────────────────────────────
+  // Exports the payroll exactly as shown (selected month + shift filter + the
+  // same deduction mode), one row per teacher plus a totals row, so the office
+  // can archive or cross-verify each month's salary run.
+  Future<void> _exportExcel() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = (box != null && box.hasSize)
+        ? box.localToGlobal(Offset.zero) & box.size
+        : const Rect.fromLTWH(0, 0, 100, 100);
+
+    setState(() => _exporting = true);
+    try {
+      final args = _args;
+      final existing = ref.read(_payrollProvider(args));
+      final PayrollPreview p =
+          existing.hasValue ? existing.value! : await ref.read(_payrollProvider(args).future);
+
+      if (p.rows.isEmpty) {
+        messenger.showSnackBar(const SnackBar(content: Text('Nothing to export — no teachers for this month.')));
+        return;
+      }
+
+      final institute = ref.read(selectedInstituteProvider);
+      final instituteName = institute.name.trim().isNotEmpty
+          ? institute.name.trim().toUpperCase()
+          : 'ANAS BIN MALIK MADRASA';
+      final monthLabel = DateFormat('MMMM yyyy').format(_month);
+      final shiftLabel = _selectedShift == 'All' ? 'All Shifts' : _selectedShift;
+      final modeLabel = _isAutoCalculate
+          ? 'Auto pro-rata per missed class'
+          : 'Manual: ${_money(_deduction)} per missed class';
+      final generatedAt = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+
+      final excel = Excel.createExcel();
+      final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
+      final sheet = excel[sheetName];
+
+      final titleStyle = CellStyle(
+        bold: true,
+        fontSize: 14,
+        fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final subTitleStyle = CellStyle(
+        bold: true,
+        fontSize: 11,
+        fontColorHex: ExcelColor.fromHexString('#1F2937'),
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final bannerStyle = CellStyle(
+        fontSize: 10,
+        fontColorHex: ExcelColor.fromHexString('#4B5563'),
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final headerStyle = CellStyle(
+        bold: true,
+        fontSize: 10,
+        fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+        backgroundColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final centerStyle = CellStyle(horizontalAlign: HorizontalAlign.Center, verticalAlign: VerticalAlign.Center);
+      final leftStyle = CellStyle(horizontalAlign: HorizontalAlign.Left, verticalAlign: VerticalAlign.Center);
+      final moneyStyle = CellStyle(horizontalAlign: HorizontalAlign.Right, verticalAlign: VerticalAlign.Center);
+      final totalStyle = CellStyle(
+        bold: true,
+        fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        backgroundColorHex: ExcelColor.fromHexString('#EDF3EF'),
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+      );
+
+      const headers = [
+        'Employee ID', 'Teacher Name', 'Shift', 'Basis', 'Expected', 'Attended',
+        'Missed', 'On Leave', 'Present Days', 'Gross (SAR)', 'Deduction (SAR)',
+        'Net (SAR)', 'Status',
+      ];
+      const lastCol = 12;
+      final widths = [16.0, 30.0, 18.0, 12.0, 11.0, 11.0, 10.0, 11.0, 13.0, 15.0, 16.0, 15.0, 12.0];
+      for (var c = 0; c < widths.length; c++) {
+        sheet.setColumnWidth(c, widths[c]);
+      }
+
+      CellIndex at(int c, int r) => CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r);
+
+      sheet.merge(at(0, 0), at(lastCol, 0), customValue: TextCellValue(instituteName));
+      sheet.cell(at(0, 0)).cellStyle = titleStyle;
+      sheet.merge(at(0, 1), at(lastCol, 1), customValue: TextCellValue('PAYROLL STATEMENT'));
+      sheet.cell(at(0, 1)).cellStyle = subTitleStyle;
+      sheet.merge(at(0, 2), at(lastCol, 2),
+          customValue: TextCellValue('Month: $monthLabel   |   Shift: $shiftLabel   |   Mode: $modeLabel   |   Generated: $generatedAt'));
+      sheet.cell(at(0, 2)).cellStyle = bannerStyle;
+
+      const headerRow = 4;
+      for (var c = 0; c < headers.length; c++) {
+        final cell = sheet.cell(at(c, headerRow));
+        cell.value = TextCellValue(headers[c]);
+        cell.cellStyle = headerStyle;
+      }
+
+      var row = headerRow + 1;
+      for (final r in p.rows) {
+        final isCheckin = r.basis == 'checkin';
+        void put(int c, CellValue v, CellStyle style) {
+          final cell = sheet.cell(at(c, row));
+          cell.value = v;
+          cell.cellStyle = style;
+        }
+
+        put(0, TextCellValue(r.employeeId.isEmpty ? '—' : r.employeeId), centerStyle);
+        put(1, TextCellValue(r.teacherName), leftStyle);
+        put(2, TextCellValue(r.shifts.isEmpty ? '—' : r.shifts.join(', ')), centerStyle);
+        put(3, TextCellValue(isCheckin ? 'Check-in' : 'Classes'), centerStyle);
+        put(4, isCheckin ? TextCellValue('—') : IntCellValue(r.expected), centerStyle);
+        put(5, isCheckin ? TextCellValue('—') : IntCellValue(r.attended), centerStyle);
+        put(6, isCheckin ? TextCellValue('—') : IntCellValue(r.missed), centerStyle);
+        put(7, isCheckin ? TextCellValue('—') : IntCellValue(r.onLeave), centerStyle);
+        put(8, isCheckin ? IntCellValue(r.presentDays ?? 0) : TextCellValue('—'), centerStyle);
+        put(9, DoubleCellValue(r.gross.toDouble()), moneyStyle);
+        put(10, DoubleCellValue(r.deduction.toDouble()), moneyStyle);
+        put(11, DoubleCellValue(r.net.toDouble()), moneyStyle);
+        put(12, TextCellValue(r.alreadyPaid ? 'Paid' : 'Pending'), centerStyle);
+        row++;
+      }
+
+      // Totals row
+      row++;
+      sheet.merge(at(0, row), at(8, row), customValue: TextCellValue('TOTALS'));
+      sheet.cell(at(0, row)).cellStyle = totalStyle;
+      sheet.cell(at(9, row))
+        ..value = DoubleCellValue(p.grossTotal.toDouble())
+        ..cellStyle = totalStyle;
+      sheet.cell(at(10, row))
+        ..value = DoubleCellValue(p.deductionTotal.toDouble())
+        ..cellStyle = totalStyle;
+      sheet.cell(at(11, row))
+        ..value = DoubleCellValue(p.netTotal.toDouble())
+        ..cellStyle = totalStyle;
+      sheet.cell(at(12, row))
+        ..value = TextCellValue('')
+        ..cellStyle = totalStyle;
+
+      final bytes = excel.encode();
+      if (bytes == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Could not build the Excel file.')));
+        return;
+      }
+      final safeShift = _selectedShift == 'All' ? 'all' : _selectedShift.toLowerCase().replaceAll('-', '');
+      final fname = 'payroll_${_monthStr}_$safeShift.xlsx';
+      const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+      if (kIsWeb) {
+        triggerBrowserDownload(bytes, fname, mime);
+        messenger.showSnackBar(SnackBar(content: Text('Downloaded $fname')));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$fname');
+      await file.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: mime, name: fname)],
+        text: 'Payroll — $monthLabel ($shiftLabel)',
+        sharePositionOrigin: origin,
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Failed to export Excel: ${friendlyErrorMessage(e)}')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -159,6 +343,17 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               const Gap(10),
               Text('Payroll', style: typography.h3.copyWith(color: Colors.white)),
               const Spacer(),
+              IconButton(
+                onPressed: _exporting ? null : _exportExcel,
+                icon: _exporting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
+                      )
+                    : const Icon(LucideIcons.fileSpreadsheet, color: _gold, size: 20),
+                tooltip: 'Download Excel',
+              ),
               IconButton(
                 onPressed: () => ref.invalidate(_payrollProvider),
                 icon: const Icon(LucideIcons.refreshCw, color: Colors.white70, size: 20),

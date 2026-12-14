@@ -8,11 +8,14 @@ import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
+import 'package:abm_madrasa/features/teachers/presentation/teacher_controller.dart';
+import 'package:abm_madrasa/features/teachers/domain/teacher_model.dart';
 import 'package:dio/dio.dart';
 import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
 import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:abm_madrasa/features/classrooms/presentation/widgets/classroom_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -43,25 +46,72 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
 
   Future<void> _exportClassroomsPdf(List<ClassroomModel> classrooms, List<StudentModel> students) async {
     final pdf = pw.Document();
+    pw.Font? arReg;
+    pw.Font? arBold;
+    try {
+      arReg = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Regular.ttf'));
+      arBold = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Bold.ttf'));
+    } catch (_) {}
+    final sans = pw.Font.helvetica();
+    final sansBold = pw.Font.helveticaBold();
+
+    bool hasArabic(String s) => s.runes.any((r) => r >= 0x0600 && r <= 0x06FF);
+
+    pw.Widget cell(String text, {bool bold = false, pw.Alignment align = pw.Alignment.centerLeft}) {
+      final isAr = hasArabic(text);
+      return pw.Container(
+        padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        alignment: align,
+        child: pw.Text(
+          text,
+          textDirection: isAr ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+          style: isAr
+              ? pw.TextStyle(font: bold ? arBold : arReg, fontSize: 10, color: PdfColors.black)
+              : pw.TextStyle(font: bold ? sansBold : sans, fontSize: 9.5, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal),
+        ),
+      );
+    }
+
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
         build: (context) => [
-          pw.Text('Classroom Occupancy Report', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),
-          pw.Text('Total Classrooms: ${classrooms.length}'),
-          pw.SizedBox(height: 16),
-          pw.TableHelper.fromTextArray(
-            headers: ['Class Name', 'Description', 'Student Count', 'Subjects'],
-            data: classrooms.map((c) {
-              final count = students.where((s) => s.classroom == c.name).length;
-              return [
-                c.name,
-                c.description ?? '',
-                count.toString(),
-                c.subjects.join(', '),
-              ];
-            }).toList(),
+          pw.Text('Classroom Occupancy Report', style: pw.TextStyle(font: sansBold, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 6),
+          pw.Text('Total Classrooms: ${classrooms.length}', style: pw.TextStyle(font: sans, fontSize: 10)),
+          pw.SizedBox(height: 14),
+          pw.Table(
+            border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.6),
+            columnWidths: const {
+              0: pw.FlexColumnWidth(1.4),
+              1: pw.FlexColumnWidth(1.0),
+              2: pw.FlexColumnWidth(1.8),
+              3: pw.FlexColumnWidth(0.9),
+              4: pw.FlexColumnWidth(3.0),
+            },
+            children: [
+              pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF1B3D2F)),
+                children: [
+                  for (final h in ['Class Name', 'Shift', 'Description', 'Students', 'Subjects'])
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                      child: pw.Text(h, style: pw.TextStyle(font: sansBold, fontSize: 9.5, color: PdfColors.white, fontWeight: pw.FontWeight.bold)),
+                    ),
+                ],
+              ),
+              for (final c in classrooms)
+                pw.TableRow(
+                  children: [
+                    cell(c.name, bold: true),
+                    cell(c.shift),
+                    cell(c.description ?? ''),
+                    cell('${students.where((s) => s.classroom == c.name).length}', align: pw.Alignment.center),
+                    cell(c.subjects.join('  •  ')),
+                  ],
+                ),
+            ],
           ),
         ],
       ),
@@ -241,7 +291,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                 maxCrossAxisExtent: 360,
                 crossAxisSpacing: 20,
                 mainAxisSpacing: 20,
-                mainAxisExtent: 186,
+                mainAxisExtent: 214,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
@@ -255,6 +305,8 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                     booksCount: classBooks.length,
                     booksTotalValue: classBooksValue,
                     shift: classroom.shift,
+                    classTeacherName: classroom.classTeacherName,
+                    internalMarksEnabled: classroom.internalMarksEnabled,
                     onViewStudents: () => context.push(RouteNames.students, extra: classroom.name),
                     onViewBooks: () => context.push('${RouteNames.books}?grade=${Uri.encodeComponent(classroom.name)}'),
                     onEdit: canEdit ? () => _showRenameDialog(context, ref, classroom) : null,
@@ -279,29 +331,51 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
 
   Future<void> _showRenameDialog(BuildContext context, WidgetRef ref, ClassroomModel classroom) async {
     final ctrl = TextEditingController(text: classroom.name);
+    String? selectedTeacherId = classroom.classTeacherId;
+    bool internalEnabled = classroom.internalMarksEnabled;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dCtx) => AlertDialog(
-        title: const Text('Rename Class'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Class Name'),
+      builder: (dCtx) => StatefulBuilder(
+        builder: (dCtx, setLocalState) => AlertDialog(
+          title: const Text('Edit Class'),
+          content: SizedBox(
+            width: dCtx.isMobile ? double.maxFinite : 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Class Name'),
+                ),
+                const SizedBox(height: 12),
+                _ClassTeacherDropdown(
+                  value: selectedTeacherId,
+                  onChanged: (v) => setLocalState(() => selectedTeacherId = v),
+                ),
+                const SizedBox(height: 4),
+                _InternalMarksSwitch(
+                  value: internalEnabled,
+                  onChanged: (v) => setLocalState(() => internalEnabled = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Save')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Save')),
-        ],
       ),
     );
     final newName = ctrl.text.trim();
-    if (ok == true && newName.isNotEmpty && newName != classroom.name) {
+    if (ok == true && newName.isNotEmpty) {
       try {
-        await ref.read(classroomControllerProvider.notifier).renameClassroom(classroom.id, newName);
+        await ref.read(classroomControllerProvider.notifier).renameClassroom(classroom.id, newName, classTeacherId: selectedTeacherId ?? '', internalMarksEnabled: internalEnabled);
         ref.invalidate(allStudentsProvider); // enrolled students were re-pointed
         ref.invalidate(studentControllerProvider);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Class renamed.')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Class updated.')));
         }
       } catch (e) {
         if (context.mounted) {
@@ -351,6 +425,8 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
   Future<void> _showAddClassDialog(BuildContext context, WidgetRef ref) async {
     final nameController = TextEditingController();
     var selectedShift = 'Shift-1';
+    String? selectedTeacherId;
+    bool internalEnabled = true;
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
@@ -358,31 +434,46 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
           title: const Text('New Classroom Section'),
           content: SizedBox(
             width: dialogCtx.isMobile ? double.maxFinite : 440,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                // First column — the section name.
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(hintText: 'e.g. Grade 1A', labelText: 'Class Name'),
-                    autofocus: true,
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // First column — the section name.
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: nameController,
+                        decoration: const InputDecoration(hintText: 'e.g. Grade 1A', labelText: 'Class Name'),
+                        autofocus: true,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    // Second column — the shift this section belongs to.
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: selectedShift,
+                        decoration: const InputDecoration(labelText: 'Shift'),
+                        items: const [
+                          DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1')),
+                          DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2')),
+                        ],
+                        onChanged: (value) => setLocalState(() => selectedShift = value ?? 'Shift-1'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                // Second column — the shift this section belongs to.
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: selectedShift,
-                    decoration: const InputDecoration(labelText: 'Shift'),
-                    items: const [
-                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1')),
-                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2')),
-                    ],
-                    onChanged: (value) => setLocalState(() => selectedShift = value ?? 'Shift-1'),
-                  ),
+                const SizedBox(height: 12),
+                _ClassTeacherDropdown(
+                  value: selectedTeacherId,
+                  onChanged: (v) => setLocalState(() => selectedTeacherId = v),
+                ),
+                const SizedBox(height: 4),
+                _InternalMarksSwitch(
+                  value: internalEnabled,
+                  onChanged: (v) => setLocalState(() => internalEnabled = v),
                 ),
               ],
             ),
@@ -397,7 +488,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
 
     if (result == true && nameController.text.trim().isNotEmpty) {
       try {
-        await ref.read(classroomControllerProvider.notifier).addClassroom(nameController.text.trim(), shift: selectedShift);
+        await ref.read(classroomControllerProvider.notifier).addClassroom(nameController.text.trim(), shift: selectedShift, classTeacherId: selectedTeacherId, internalMarksEnabled: internalEnabled);
       } catch (e) {
         if (context.mounted) {
           String errMsg = friendlyErrorMessage(e);
@@ -476,4 +567,66 @@ class _SummaryStrip extends StatelessWidget {
   }
 
   Widget _divider(Color c) => Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: 12), color: c);
+}
+
+// Master switch for a class's internal (class + subject teacher) exam marks.
+// Off = every exam of this class is external-only in mark entry and report cards
+// (e.g. UKG). Matches Classroom.internalMarksEnabled on the backend.
+class _InternalMarksSwitch extends StatelessWidget {
+  const _InternalMarksSwitch({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      title: const Text('Internal marks'),
+      subtitle: Text(
+        value
+            ? 'Class & subject-teacher internals count on this class’s exams.'
+            : 'External marks only (e.g. UKG) — internals hidden on exams & reports.',
+        style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
+      ),
+      activeThumbColor: colors.primary,
+    );
+  }
+}
+
+// Active-teacher dropdown for choosing a class's class teacher (null = None).
+class _ClassTeacherDropdown extends ConsumerWidget {
+  const _ClassTeacherDropdown({required this.value, required this.onChanged});
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final teachers = ref.watch(teacherListProvider('')).maybeWhen(
+          data: (t) => t.where((x) => x.isActive).toList(),
+          orElse: () => <TeacherModel>[],
+        );
+    final ids = teachers.map((t) => t.id).toSet();
+    final safeValue = (value != null && ids.contains(value)) ? value : null;
+    return DropdownButtonFormField<String>(
+      initialValue: safeValue,
+      isExpanded: true,
+      decoration: const InputDecoration(
+        labelText: 'Class Teacher',
+        helperText: 'Lets this teacher enter internal marks and approve the class results',
+        helperMaxLines: 2,
+      ),
+      items: [
+        const DropdownMenuItem<String>(value: null, child: Text('None')),
+        ...teachers.map((t) => DropdownMenuItem<String>(
+              value: t.id,
+              child: Text(t.fullName, overflow: TextOverflow.ellipsis),
+            )),
+      ],
+      onChanged: onChanged,
+    );
+  }
 }

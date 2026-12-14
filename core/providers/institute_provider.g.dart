@@ -118,7 +118,7 @@ final class SelectedInstituteProvider
   }
 }
 
-String _$selectedInstituteHash() => r'26e121e1f66988cb68e8a6936cadc935c5502e42';
+String _$selectedInstituteHash() => r'69cc46e9f60734b3e543c86b9137d15821164d93';
 
 abstract class _$SelectedInstitute extends $Notifier<Institute> {
   Institute build();

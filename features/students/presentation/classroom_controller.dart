@@ -16,7 +16,7 @@ class ClassroomController extends _$ClassroomController {
     return repo.getClassrooms(instituteId: instituteId);
   }
 
-  Future<void> addClassroom(String name, {String? description, String shift = 'Shift-1'}) async {
+  Future<void> addClassroom(String name, {String? description, String shift = 'Shift-1', String? classTeacherId, bool internalMarksEnabled = true}) async {
     // Capture ref-dependent objects before any await; using `ref` afterwards can
     // crash if the provider was disposed/invalidated while awaiting.
     final repo = ref.read(classroomRepositoryProvider);
@@ -24,8 +24,17 @@ class ClassroomController extends _$ClassroomController {
 
     // Let a failed add (e.g. a duplicate name) surface to the caller for a
     // snackbar; the existing list stays intact.
-    await repo.addClassroom(name, description: description, instituteId: instituteId, shift: shift);
+    await repo.addClassroom(name, description: description, instituteId: instituteId, shift: shift, classTeacherId: classTeacherId, internalMarksEnabled: internalMarksEnabled);
 
+    final result = await AsyncValue.guard(() => repo.getClassrooms(instituteId: instituteId));
+    if (ref.mounted) state = result;
+  }
+
+  // Set or clear a class's class teacher (empty string clears it).
+  Future<void> setClassTeacher(String id, String? classTeacherId) async {
+    final repo = ref.read(classroomRepositoryProvider);
+    final instituteId = ref.read(selectedInstituteProvider).id;
+    await repo.updateClassroom(id, classTeacherId: classTeacherId ?? '');
     final result = await AsyncValue.guard(() => repo.getClassrooms(instituteId: instituteId));
     if (ref.mounted) state = result;
   }
@@ -47,11 +56,11 @@ class ClassroomController extends _$ClassroomController {
     if (ref.mounted) state = result;
   }
 
-  Future<void> renameClassroom(String id, String name) async {
+  Future<void> renameClassroom(String id, String name, {String? classTeacherId, bool? internalMarksEnabled}) async {
     final repo = ref.read(classroomRepositoryProvider);
     final instituteId = ref.read(selectedInstituteProvider).id;
     // Let failures (e.g. a duplicate name) surface to the caller for a snackbar.
-    await repo.updateClassroom(id, name: name);
+    await repo.updateClassroom(id, name: name, classTeacherId: classTeacherId, internalMarksEnabled: internalMarksEnabled);
     final result = await AsyncValue.guard(() => repo.getClassrooms(instituteId: instituteId));
     if (ref.mounted) state = result;
   }

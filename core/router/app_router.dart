@@ -97,9 +97,20 @@ GoRouter router(Ref ref) {
         return isLoggingIn ? null : RouteNames.login;
       }
 
-      // Students only ever see their own portal — never the admin shell.
+      // Students only ever see their own portal and its self-service pages —
+      // never the admin shell. These standalone routes are the ones the portal's
+      // Quick Services deep-link into (Results, Hifz, Homework, Leave); without
+      // allowing them here the redirect would bounce every such tap straight
+      // back to the portal, so they'd look like dead clicks.
       if (user.role == AppRoles.student) {
-        return state.matchedLocation == RouteNames.studentPortal ? null : RouteNames.studentPortal;
+        const studentRoutes = {
+          RouteNames.studentPortal,
+          RouteNames.myResults,
+          RouteNames.myHifz,
+          RouteNames.myHomework,
+          RouteNames.myLeave,
+        };
+        return studentRoutes.contains(state.matchedLocation) ? null : RouteNames.studentPortal;
       }
 
       // Parents only ever see the parent portal (their children) — no admin shell.

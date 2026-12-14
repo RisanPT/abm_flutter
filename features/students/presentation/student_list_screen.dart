@@ -9,6 +9,7 @@ import 'package:abm_madrasa/features/students/data/student_repository.dart';
 import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
 import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -72,21 +73,37 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
 
   Future<void> _exportStudentsPdf(List<StudentModel> students) async {
     final pdf = pw.Document();
+    pw.Font? arReg;
+    pw.Font? arBold;
+    try {
+      arReg = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Regular.ttf'));
+      arBold = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Bold.ttf'));
+    } catch (_) {}
+    final sans = pw.Font.helvetica();
+    final sansBold = pw.Font.helveticaBold();
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
+        pageFormat: PdfPageFormat.a4.landscape,
+        theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
+        margin: const pw.EdgeInsets.all(20),
         build: (context) => [
-          pw.Text('Student Directory Report', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),
-          pw.Text('Total Students: ${students.length}'),
-          pw.SizedBox(height: 16),
+          pw.Text('Student Directory Report', style: pw.TextStyle(font: sansBold, fontSize: 18, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 6),
+          pw.Text('Total Students: ${students.length}', style: pw.TextStyle(font: sans, fontSize: 10)),
+          pw.SizedBox(height: 12),
           pw.TableHelper.fromTextArray(
-            headers: ['Student ID', 'Full Name', 'Gender', 'Class', 'Parent Contact', 'Address'],
+            headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF1B3D2F)),
+            headerStyle: pw.TextStyle(font: sansBold, fontSize: 9.5, color: PdfColors.white, fontWeight: pw.FontWeight.bold),
+            cellStyle: pw.TextStyle(font: sans, fontSize: 9),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            headers: ['Student ID', 'Full Name', 'Gender', 'Class', 'Shift', 'Parent Contact', 'Address'],
             data: students.map((s) => [
               s.admissionNumber,
               s.fullName,
               s.gender.name,
               s.classroom,
+              s.shift ?? '—',
               s.guardianContact,
               s.address,
             ]).toList(),

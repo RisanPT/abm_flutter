@@ -15,7 +15,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ClassroomModel {
 
-@JsonKey(name: '_id') String get id; String get name; String? get description; List<String> get subjects; String get shift;
+@JsonKey(name: '_id') String get id; String get name; String? get description; List<String> get subjects; String get shift; String? get classTeacherId; String get classTeacherName;// Master switch for this class's internal (class/subject teacher) exam marks.
+// Default true; turn off for classes that don't use internals (e.g. UKG).
+ bool get internalMarksEnabled;
 /// Create a copy of ClassroomModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +30,16 @@ $ClassroomModelCopyWith<ClassroomModel> get copyWith => _$ClassroomModelCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClassroomModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.subjects, subjects)&&(identical(other.shift, shift) || other.shift == shift));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ClassroomModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other.subjects, subjects)&&(identical(other.shift, shift) || other.shift == shift)&&(identical(other.classTeacherId, classTeacherId) || other.classTeacherId == classTeacherId)&&(identical(other.classTeacherName, classTeacherName) || other.classTeacherName == classTeacherName)&&(identical(other.internalMarksEnabled, internalMarksEnabled) || other.internalMarksEnabled == internalMarksEnabled));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,description,const DeepCollectionEquality().hash(subjects),shift);
+int get hashCode => Object.hash(runtimeType,id,name,description,const DeepCollectionEquality().hash(subjects),shift,classTeacherId,classTeacherName,internalMarksEnabled);
 
 @override
 String toString() {
-  return 'ClassroomModel(id: $id, name: $name, description: $description, subjects: $subjects, shift: $shift)';
+  return 'ClassroomModel(id: $id, name: $name, description: $description, subjects: $subjects, shift: $shift, classTeacherId: $classTeacherId, classTeacherName: $classTeacherName, internalMarksEnabled: $internalMarksEnabled)';
 }
 
 
@@ -48,7 +50,7 @@ abstract mixin class $ClassroomModelCopyWith<$Res>  {
   factory $ClassroomModelCopyWith(ClassroomModel value, $Res Function(ClassroomModel) _then) = _$ClassroomModelCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: '_id') String id, String name, String? description, List<String> subjects, String shift
+@JsonKey(name: '_id') String id, String name, String? description, List<String> subjects, String shift, String? classTeacherId, String classTeacherName, bool internalMarksEnabled
 });
 
 
@@ -65,14 +67,17 @@ class _$ClassroomModelCopyWithImpl<$Res>
 
 /// Create a copy of ClassroomModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = freezed,Object? subjects = null,Object? shift = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? description = freezed,Object? subjects = null,Object? shift = null,Object? classTeacherId = freezed,Object? classTeacherName = null,Object? internalMarksEnabled = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,subjects: null == subjects ? _self.subjects : subjects // ignore: cast_nullable_to_non_nullable
 as List<String>,shift: null == shift ? _self.shift : shift // ignore: cast_nullable_to_non_nullable
-as String,
+as String,classTeacherId: freezed == classTeacherId ? _self.classTeacherId : classTeacherId // ignore: cast_nullable_to_non_nullable
+as String?,classTeacherName: null == classTeacherName ? _self.classTeacherName : classTeacherName // ignore: cast_nullable_to_non_nullable
+as String,internalMarksEnabled: null == internalMarksEnabled ? _self.internalMarksEnabled : internalMarksEnabled // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -157,10 +162,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift,  String? classTeacherId,  String classTeacherName,  bool internalMarksEnabled)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ClassroomModel() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift);case _:
+return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift,_that.classTeacherId,_that.classTeacherName,_that.internalMarksEnabled);case _:
   return orElse();
 
 }
@@ -178,10 +183,10 @@ return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift,  String? classTeacherId,  String classTeacherName,  bool internalMarksEnabled)  $default,) {final _that = this;
 switch (_that) {
 case _ClassroomModel():
-return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift);case _:
+return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift,_that.classTeacherId,_that.classTeacherName,_that.internalMarksEnabled);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +203,10 @@ return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: '_id')  String id,  String name,  String? description,  List<String> subjects,  String shift,  String? classTeacherId,  String classTeacherName,  bool internalMarksEnabled)?  $default,) {final _that = this;
 switch (_that) {
 case _ClassroomModel() when $default != null:
-return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift);case _:
+return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift,_that.classTeacherId,_that.classTeacherName,_that.internalMarksEnabled);case _:
   return null;
 
 }
@@ -213,7 +218,7 @@ return $default(_that.id,_that.name,_that.description,_that.subjects,_that.shift
 @JsonSerializable()
 
 class _ClassroomModel implements ClassroomModel {
-  const _ClassroomModel({@JsonKey(name: '_id') required this.id, required this.name, this.description, final  List<String> subjects = const [], this.shift = 'Shift-1'}): _subjects = subjects;
+  const _ClassroomModel({@JsonKey(name: '_id') required this.id, required this.name, this.description, final  List<String> subjects = const [], this.shift = 'Shift-1', this.classTeacherId, this.classTeacherName = '', this.internalMarksEnabled = true}): _subjects = subjects;
   factory _ClassroomModel.fromJson(Map<String, dynamic> json) => _$ClassroomModelFromJson(json);
 
 @override@JsonKey(name: '_id') final  String id;
@@ -227,6 +232,11 @@ class _ClassroomModel implements ClassroomModel {
 }
 
 @override@JsonKey() final  String shift;
+@override final  String? classTeacherId;
+@override@JsonKey() final  String classTeacherName;
+// Master switch for this class's internal (class/subject teacher) exam marks.
+// Default true; turn off for classes that don't use internals (e.g. UKG).
+@override@JsonKey() final  bool internalMarksEnabled;
 
 /// Create a copy of ClassroomModel
 /// with the given fields replaced by the non-null parameter values.
@@ -241,16 +251,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClassroomModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._subjects, _subjects)&&(identical(other.shift, shift) || other.shift == shift));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ClassroomModel&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&const DeepCollectionEquality().equals(other._subjects, _subjects)&&(identical(other.shift, shift) || other.shift == shift)&&(identical(other.classTeacherId, classTeacherId) || other.classTeacherId == classTeacherId)&&(identical(other.classTeacherName, classTeacherName) || other.classTeacherName == classTeacherName)&&(identical(other.internalMarksEnabled, internalMarksEnabled) || other.internalMarksEnabled == internalMarksEnabled));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,description,const DeepCollectionEquality().hash(_subjects),shift);
+int get hashCode => Object.hash(runtimeType,id,name,description,const DeepCollectionEquality().hash(_subjects),shift,classTeacherId,classTeacherName,internalMarksEnabled);
 
 @override
 String toString() {
-  return 'ClassroomModel(id: $id, name: $name, description: $description, subjects: $subjects, shift: $shift)';
+  return 'ClassroomModel(id: $id, name: $name, description: $description, subjects: $subjects, shift: $shift, classTeacherId: $classTeacherId, classTeacherName: $classTeacherName, internalMarksEnabled: $internalMarksEnabled)';
 }
 
 
@@ -261,7 +271,7 @@ abstract mixin class _$ClassroomModelCopyWith<$Res> implements $ClassroomModelCo
   factory _$ClassroomModelCopyWith(_ClassroomModel value, $Res Function(_ClassroomModel) _then) = __$ClassroomModelCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: '_id') String id, String name, String? description, List<String> subjects, String shift
+@JsonKey(name: '_id') String id, String name, String? description, List<String> subjects, String shift, String? classTeacherId, String classTeacherName, bool internalMarksEnabled
 });
 
 
@@ -278,14 +288,17 @@ class __$ClassroomModelCopyWithImpl<$Res>
 
 /// Create a copy of ClassroomModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = freezed,Object? subjects = null,Object? shift = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? description = freezed,Object? subjects = null,Object? shift = null,Object? classTeacherId = freezed,Object? classTeacherName = null,Object? internalMarksEnabled = null,}) {
   return _then(_ClassroomModel(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
 as String?,subjects: null == subjects ? _self._subjects : subjects // ignore: cast_nullable_to_non_nullable
 as List<String>,shift: null == shift ? _self.shift : shift // ignore: cast_nullable_to_non_nullable
-as String,
+as String,classTeacherId: freezed == classTeacherId ? _self.classTeacherId : classTeacherId // ignore: cast_nullable_to_non_nullable
+as String?,classTeacherName: null == classTeacherName ? _self.classTeacherName : classTeacherName // ignore: cast_nullable_to_non_nullable
+as String,internalMarksEnabled: null == internalMarksEnabled ? _self.internalMarksEnabled : internalMarksEnabled // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

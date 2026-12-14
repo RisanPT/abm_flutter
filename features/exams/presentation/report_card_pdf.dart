@@ -1,99 +1,616 @@
+import 'dart:typed_data';
+
 import 'package:abm_madrasa/features/exams/data/exam_repository.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+// Finalized report-card palette (navy letterhead + script signatures).
+const PdfColor _navy = PdfColor.fromInt(0xFF1F2A44);
+const PdfColor _approvedGreen = PdfColor.fromInt(0xFF4C7A51);
+const PdfColor _principalBlue = PdfColor.fromInt(0xFF1F4E8C);
+const PdfColor _cellBorder = PdfColor.fromInt(0xFFD5D8DD);
+
+/// A default per-subject grade from a percentage (until grade criteria are configurable).
+String _gradeFor(num pct) {
+  if (pct >= 90) return 'A+';
+  if (pct >= 80) return 'A';
+  if (pct >= 70) return 'B+';
+  if (pct >= 60) return 'B';
+  if (pct >= 50) return 'C';
+  if (pct >= 40) return 'D';
+  return 'F';
+}
+
+/// Loads any bundled image asset as a PDF image, or null if it isn't present.
+Future<pw.MemoryImage?> _loadAsset(String path) async {
+  try {
+    final bytes = await rootBundle.load(path);
+    return pw.MemoryImage(bytes.buffer.asUint8List());
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Loads a bundled TTF font for the PDF, or null if it can't be read.
+Future<pw.Font?> _loadFont(String path) async {
+  try {
+    return pw.Font.ttf(await rootBundle.load(path));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// True when the text contains Arabic-script characters (so it must render
+/// right-to-left with the Amiri font instead of the Latin serif).
+bool _hasArabic(String s) => s.runes.any((r) => r >= 0x0600 && r <= 0x06FF);
+
+bool _isHalfYearlyName(String name) {
+  final n = name.toLowerCase();
+  return n.contains('half') || n.contains('mid-term') || n.contains('term 1');
+}
+
+bool _isFinalName(String name) => name.toLowerCase().contains('final');
+
+/// Builds the student's official exam marksheet from their exam results.
+///
+/// Pairs the class's Half-Yearly → "First Term" and Final → "Final Exam" into the
+/// combined annual marksheet (a single term still renders); falls back to the single
+/// restyled report card for a non-term exam (e.g. a class test). Held results are
+/// ignored. Returns false when the student has no usable exam result to print (the
+/// caller can then fall back to another card or show a message).
+///
+/// Shared by the staff/exam "My Results" view and the student portal so both download
+/// the same official pink marksheet.
+Future<bool> downloadStudentExamMarksheet({
+  required List<ExamResult> results,
+  required String studentName,
+  String admissionNumber = '',
+  String classroom = '',
+  String shift = '',
+  GradeScheme? scheme,
+}) async {
+  final usable = results.where((r) => r.exam != null && !r.hold).toList();
+  if (usable.isEmpty) return false;
+  String clsOf(ExamResult r) => r.classroom.isNotEmpty ? r.classroom : (r.exam?.classroom ?? '');
+  final cls = classroom.isNotEmpty ? classroom : clsOf(usable.first);
+  final pool = usable.where((r) => clsOf(r) == cls).toList();
+  final scope = pool.isNotEmpty ? pool : usable;
+  ExamResult? ft;
+  ExamResult? fe;
+  for (final r in scope) {
+    if (ft == null && _isHalfYearlyName(r.exam!.name)) ft = r;
+    if (fe == null && _isFinalName(r.exam!.name)) fe = r;
+  }
+  // Term-specific vs combined (per the finalized workflow):
+  //  • Only a First Term result (no Final yet) → single-term report card.
+  //  • A Final result exists → combined First Term + Final Exam card.
+  if (fe == null) {
+    final r = ft ?? scope.first;
+    await printReportCard(exam: r.exam!, result: r, studentName: studentName, admissionNumber: admissionNumber, scheme: scheme);
+    return true;
+  }
+  await printAnnualMarksheet(
+    studentName: studentName,
+    admissionNumber: admissionNumber,
+    classroom: cls.isNotEmpty ? cls : clsOf(fe),
+    shift: shift.isNotEmpty ? shift : (fe.exam?.shift ?? fe.shift),
+    firstTerm: ft != null ? (ft.exam!, ft) : null,
+    finalExam: (fe.exam!, fe),
+    scheme: scheme,
+  );
+  return true;
+}
+
 /// Generates and previews/prints a branded report card for one student's exam.
+///
+/// [classTeacherName]/[principalName] print on the sign-off line + seal; [approved]
+/// and [published] annotate the workflow state. When [holdReason] is non-empty the
+/// card renders an "ON HOLD" banner instead of claiming the result is final.
 Future<void> printReportCard({
   required Exam exam,
   required ExamResult result,
   required String studentName,
   String admissionNumber = '',
+  String classTeacherName = '',
+  String principalName = '',
+  bool approved = false,
+  bool published = false,
+  String holdReason = '',
+  GradeScheme? scheme,
 }) async {
-  const green = PdfColor.fromInt(0xFF1B3D2F);
-  const gold = PdfColor.fromInt(0xFFB8860B);
   final doc = pw.Document();
+  final logo = await _loadAsset('assets/images/logo_mathani.png');
+  final arReg = await _loadFont('assets/fonts/Amiri-Regular.ttf');
+  final arBold = await _loadFont('assets/fonts/Amiri-Bold.ttf');
+  final script = await _loadFont('assets/fonts/GreatVibes-Regular.ttf');
+  final sans = pw.Font.helvetica();
+  final sansBold = pw.Font.helveticaBold();
 
-  final maxBySubject = {for (final s in exam.subjects) s.name: s.maxMarks};
+  final ctName = classTeacherName.isNotEmpty ? classTeacherName : exam.classApprovedBy;
+  final isApproved = approved || exam.classApproved;
+  final isPublished = published || exam.published;
+  final subjByName = {for (final s in exam.subjects) s.name: s};
+  final classroom = result.classroom.isEmpty ? exam.classroom : result.classroom;
+  final shift = exam.shift.isEmpty ? 'Shift-1' : exam.shift;
+  final examDate = exam.date != null
+      ? DateFormat('dd-MMM-yyyy').format(exam.date!)
+      : DateFormat('dd-MMM-yyyy').format(DateTime.now());
+
+  pw.TextStyle ar({double size = 10, bool bold = false, PdfColor color = PdfColors.black}) =>
+      pw.TextStyle(font: bold ? arBold : arReg, fontSize: size, color: color);
+
+  final letterhead = pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 1)),
+    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+          if (logo != null) ...[pw.Image(logo, height: 60), pw.SizedBox(width: 14)],
+          pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            pw.Text('ANAS BIN MALIK MADRASA SHARAFIYA, JEDDAH', textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(font: sansBold, fontSize: 15, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Text('مركز أنس بن مالك رضي الله عنه لتعليم الكتاب و السنة بجدة',
+                textDirection: pw.TextDirection.rtl, style: ar(size: 13, bold: true)),
+          ])),
+        ]),
+      ),
+      pw.Container(width: double.infinity, color: _navy, padding: const pw.EdgeInsets.symmetric(vertical: 9),
+        child: pw.Center(child: pw.Text('REPORT CARD',
+            style: pw.TextStyle(font: sansBold, color: PdfColors.white, fontSize: 17, fontWeight: pw.FontWeight.bold, letterSpacing: 5)))),
+    ]),
+  );
+
+  pw.Widget info(String label, String value, {pw.CrossAxisAlignment align = pw.CrossAxisAlignment.start, pw.TextAlign ta = pw.TextAlign.left}) =>
+      pw.Column(crossAxisAlignment: align, children: [
+        pw.Text(label, textAlign: ta, style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+        pw.SizedBox(height: 2),
+        pw.Text(value.isEmpty ? ' ' : value, textAlign: ta, style: pw.TextStyle(font: sansBold, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+      ]);
+  final infoSection = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+    pw.Row(children: [
+      pw.Expanded(flex: 34, child: info('Student', studentName)),
+      pw.Expanded(flex: 18, child: info('ID', admissionNumber)),
+      pw.Expanded(flex: 24, child: info('Class', classroom)),
+      pw.Expanded(flex: 24, child: info('Shift', shift)),
+    ]),
+    pw.SizedBox(height: 12),
+    pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Expanded(child: info('Exam', exam.name)),
+      info('Date', examDate, align: pw.CrossAxisAlignment.end, ta: pw.TextAlign.right),
+    ]),
+  ]);
+
+  pw.Widget th(String t) => pw.Container(alignment: pw.Alignment.center, padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      child: pw.Text(t, textAlign: pw.TextAlign.center, style: pw.TextStyle(font: sansBold, color: PdfColors.white, fontSize: 9, fontWeight: pw.FontWeight.bold)));
+  pw.Widget td({pw.Widget? child, String? text, bool bold = false, pw.Alignment align = pw.Alignment.center, double minHeight = 30}) =>
+      pw.Container(alignment: align, constraints: pw.BoxConstraints(minHeight: minHeight), padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 7),
+        child: child ?? pw.Text(text ?? '', style: pw.TextStyle(fontSize: 10, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)));
+  pw.Widget subjCell(String name) => td(align: pw.Alignment.centerLeft, child: _hasArabic(name)
+      ? pw.Text(name, textDirection: pw.TextDirection.rtl, style: ar(size: 11, bold: true))
+      : pw.Text(name, style: pw.TextStyle(font: sansBold, fontSize: 10, fontWeight: pw.FontWeight.bold)));
+
+  const flexes = [28.0, 12.0, 12.0, 12.0, 12.0, 12.0, 12.0];
+  final headerCells = ['Subject', 'External Marks', 'Internal Marks', 'Total Marks', 'Max Marks', '%', 'Grade'];
+  final headerTr = pw.TableRow(decoration: const pw.BoxDecoration(color: _navy),
+      children: [for (final h in headerCells) th(h)]);
+  final dataRows = result.marks.map((m) {
+    final subj = subjByName[m.subject];
+    final hasInt = subj != null ? exam.hasInternalFor(subj) : exam.internalEnabled;
+    final max = subj?.maxMarks ?? 0;
+    final maxTotal = max + (hasInt ? exam.internalMax : 0);
+    final total = hasInt ? m.combined : m.score;
+    final pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
+    return pw.TableRow(children: [
+      subjCell(m.subject),
+      td(text: '${m.score}'),
+      td(text: hasInt ? '${m.internalTotal}' : '-'),
+      td(text: '$total', bold: true),
+      td(text: '$maxTotal'),
+      td(text: '${pct.toStringAsFixed(1)}%'),
+      td(text: scheme?.gradeFor(pct) ?? _gradeFor(pct)),
+    ]);
+  }).toList();
+  final marksTable = pw.Table(
+    border: pw.TableBorder.all(color: _cellBorder, width: 0.8),
+    columnWidths: {for (var i = 0; i < flexes.length; i++) i: pw.FlexColumnWidth(flexes[i])},
+    children: [headerTr, ...dataRows],
+  );
+
+  final summary = pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 0.8)),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    child: pw.Row(children: [
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text('${result.total}', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Total', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+        pw.Text('${result.percentage} %', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Percentage', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+        pw.Text(result.grade, style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Grade', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+    ]),
+  );
+
+  pw.TextStyle scriptStyle(PdfColor c) => script != null
+      ? pw.TextStyle(font: script, fontSize: 30, color: c)
+      : pw.TextStyle(font: pw.Font.timesItalic(), fontSize: 24, fontStyle: pw.FontStyle.italic, color: c);
+  final signatures = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Text('Approved', style: scriptStyle(_approvedGreen)),
+      pw.Text('By Class Teacher', style: const pw.TextStyle(fontSize: 8, letterSpacing: 2, color: PdfColors.grey700)),
+    ]),
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+      pw.Text('Principal', style: scriptStyle(_principalBlue)),
+      pw.Text('ANAS BIN MALIK - MADRASA', style: pw.TextStyle(fontSize: 8, letterSpacing: 1.5, color: _principalBlue)),
+    ]),
+  ]);
+
+  doc.addPage(pw.Page(
+    pageFormat: PdfPageFormat.a4,
+    theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
+    margin: const pw.EdgeInsets.all(26),
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      letterhead,
+      if (holdReason.isNotEmpty) ...[
+        pw.SizedBox(height: 10),
+        pw.Container(width: double.infinity, padding: const pw.EdgeInsets.all(9),
+          decoration: pw.BoxDecoration(color: const PdfColor.fromInt(0xFFFEF2F2), border: pw.Border.all(color: const PdfColor.fromInt(0xFFDC2626))),
+          child: pw.Text('RESULT ON HOLD — $holdReason', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFFB91C1C)))),
+      ],
+      pw.SizedBox(height: 14),
+      infoSection,
+      pw.SizedBox(height: 14),
+      marksTable,
+      pw.SizedBox(height: 16),
+      summary,
+      if (scheme != null && holdReason.isEmpty) ...[
+        pw.SizedBox(height: 8),
+        pw.Align(
+          alignment: pw.Alignment.centerLeft,
+          child: pw.Container(
+            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: pw.BoxDecoration(
+              color: scheme.passed(result.percentage) ? const PdfColor.fromInt(0xFFE7F3EC) : const PdfColor.fromInt(0xFFFBE9E9),
+              borderRadius: pw.BorderRadius.circular(4),
+            ),
+            child: pw.Text(
+              scheme.passed(result.percentage) ? 'RESULT: PASS' : 'RESULT: FAIL',
+              style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold,
+                color: scheme.passed(result.percentage) ? _approvedGreen : const PdfColor.fromInt(0xFFB91C1C)),
+            ),
+          ),
+        ),
+      ],
+      if (isApproved || isPublished) ...[
+        pw.SizedBox(height: 6),
+        pw.Text(
+          [if (isApproved) 'Approved by Class Teacher${ctName.isNotEmpty ? ' ($ctName)' : ''}', if (isPublished) 'Published'].join('  ·  '),
+          style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+      ],
+      pw.SizedBox(height: 30),
+      signatures,
+    ]),
+  ));
+
+  await Printing.layoutPdf(onLayout: (_) => doc.save());
+}
+
+ExamMark? _markFor(ExamResult? r, String subject) {
+  if (r == null) return null;
+  for (final m in r.marks) {
+    if (m.subject == subject) return m;
+  }
+  return null;
+}
+
+/// Combined annual marksheet — a close replica of the madrasa's official printed card.
+///
+/// Header: two org logos (National Center for Non-Profit Sector + Mathani Quranic
+/// Association) flanking the bilingual title block; a pink/magenta grid with First Term
+/// (Half-Yearly) and Final Exam side by side (External / Internal / Total each) and a
+/// bilingual (English + Arabic) subject column; a green TOTAL row; Compliment / Result
+/// and Class Teacher / Parent / Principal signature blocks with a round Principal seal.
+///
+/// Drop the real PNGs into assets/images/ to replace the text fallbacks:
+///   logo_ncnp.png · logo_mathani.png · principal_seal.png
+/// Arabic text uses the bundled Amiri font (assets/fonts/).
+///
+/// Pass whichever term(s) exist; a single term still renders (the other side is blank).
+Future<void> printAnnualMarksheet({
+  required String studentName,
+  String admissionNumber = '',
+  required String classroom,
+  String shift = 'Shift-1',
+  String year = '',
+  (Exam, ExamResult)? firstTerm,
+  (Exam, ExamResult)? finalExam,
+  String classTeacherName = '',
+  String principalName = '',
+  GradeScheme? scheme,
+}) async {
+  final doc = pw.Document();
+  final logo = await _loadAsset('assets/images/logo_mathani.png');
+  final arReg = await _loadFont('assets/fonts/Amiri-Regular.ttf');
+  final arBold = await _loadFont('assets/fonts/Amiri-Bold.ttf');
+  final script = await _loadFont('assets/fonts/GreatVibes-Regular.ttf');
+  final sans = pw.Font.helvetica();
+  final sansBold = pw.Font.helveticaBold();
+
+  final side = pw.BorderSide(color: _cellBorder, width: 0.8);
+
+  pw.TextStyle ar({double size = 10, bool bold = false, PdfColor color = PdfColors.black}) =>
+      pw.TextStyle(font: bold ? arBold : arReg, fontSize: size, color: color);
+
+  final ftExam = firstTerm?.$1;
+  final ftRes = firstTerm?.$2;
+  final feExam = finalExam?.$1;
+  final feRes = finalExam?.$2;
+
+  // Subject order = union of both terms' subject lists; per-term max (incl. internal).
+  final subjects = <String>[];
+  final ftMax = <String, int>{};
+  final feMax = <String, int>{};
+  void collect(Exam? e, Map<String, int> into) {
+    if (e == null) return;
+    for (final s in e.subjects) {
+      if (!subjects.contains(s.name)) subjects.add(s.name);
+      into[s.name] = e.subjectMaxTotal(s);
+    }
+  }
+
+  collect(feExam, feMax);
+  collect(ftExam, ftMax);
+
+  final ctName = classTeacherName.isNotEmpty
+      ? classTeacherName
+      : (feExam?.classApprovedBy.isNotEmpty == true ? feExam!.classApprovedBy : (ftExam?.classApprovedBy ?? ''));
+  final examDate = feExam?.date ?? ftExam?.date;
+  final resolvedYear = year.isNotEmpty
+      ? year
+      : (feExam?.date ?? ftExam?.date) != null
+          ? '${(feExam?.date ?? ftExam!.date)!.year}-${(feExam?.date ?? ftExam!.date)!.year + 1}'
+          : '${DateTime.now().year}';
+
+  // ---- navy header cells + grey body cells ---------------------------------
+  pw.Widget hcell(String t, {double size = 8.5, double minHeight = 20}) => pw.Container(
+        decoration: pw.BoxDecoration(color: _navy, border: pw.Border(right: side, bottom: side)),
+        alignment: pw.Alignment.center,
+        constraints: pw.BoxConstraints(minHeight: minHeight),
+        padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+        child: pw.Text(t, textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(font: sansBold, color: PdfColors.white, fontSize: size, fontWeight: pw.FontWeight.bold)),
+      );
+  pw.Widget bcell({pw.Widget? child, String? text, bool bold = false, pw.Alignment align = pw.Alignment.center, PdfColor? bg, double minHeight = 22}) =>
+      pw.Container(
+        decoration: pw.BoxDecoration(color: bg, border: pw.Border(right: side, bottom: side)),
+        alignment: align,
+        constraints: pw.BoxConstraints(minHeight: minHeight),
+        padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 6),
+        child: child ?? pw.Text(text ?? '', style: pw.TextStyle(fontSize: 9.5, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal)),
+      );
+
+  // ---- table header (merged term groups) -----------------------------------
+  pw.Widget termHeaderBlock(String label) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [
+          hcell(label, size: 9, minHeight: 16),
+          pw.Row(children: [
+            pw.Expanded(child: hcell('EXT', size: 7.5, minHeight: 20)),
+            pw.Expanded(child: hcell('INT', size: 7.5, minHeight: 20)),
+            pw.Expanded(child: hcell('TOTAL', size: 7.5, minHeight: 20)),
+          ]),
+        ],
+      );
+
+  final tableHeader = pw.Row(children: [
+    pw.Expanded(flex: 26, child: hcell('SUBJECT', size: 9, minHeight: 36)),
+    pw.Expanded(flex: 27, child: termHeaderBlock('FIRST TERM')),
+    pw.Expanded(flex: 27, child: termHeaderBlock('FINAL EXAM')),
+    pw.Expanded(flex: 10, child: hcell('TOTAL', size: 8, minHeight: 36)),
+    pw.Expanded(flex: 10, child: hcell('MAX', size: 8, minHeight: 36)),
+  ]);
+
+  // ---- body rows -----------------------------------------------------------
+  bool subjHasInternal(Exam? e, String subject) {
+    if (e == null) return false;
+    final subj = e.subjects.where((s) => s.name == subject).firstOrNull;
+    return subj != null ? e.hasInternalFor(subj) : e.internalEnabled;
+  }
+  List<String> triple(Exam? e, ExamResult? r, String subject) {
+    final m = _markFor(r, subject);
+    if (m == null) return ['', '', ''];
+    final on = subjHasInternal(e, subject);
+    return [m.score.toString(), on ? m.internalTotal.toString() : '-', (on ? m.combined : m.score).toString()];
+  }
+  num subjTotal(Exam? e, ExamResult? r, String subject) {
+    final m = _markFor(r, subject);
+    if (m == null) return 0;
+    return subjHasInternal(e, subject) ? m.combined : m.score;
+  }
+
+  num ftTotalSum = 0, feTotalSum = 0, ftMaxSum = 0, feMaxSum = 0;
+  final bodyRows = <pw.Widget>[];
+  for (final s in subjects) {
+    final ft = triple(ftExam, ftRes, s);
+    final fe = triple(feExam, feRes, s);
+    final ftT = subjTotal(ftExam, ftRes, s);
+    final feT = subjTotal(feExam, feRes, s);
+    final rowMax = (ftMax[s] ?? 0) + (feMax[s] ?? 0);
+    ftTotalSum += ftT;
+    feTotalSum += feT;
+    ftMaxSum += ftMax[s] ?? 0;
+    feMaxSum += feMax[s] ?? 0;
+    final isAr = _hasArabic(s);
+    bodyRows.add(pw.Row(children: [
+      pw.Expanded(
+        flex: 26,
+        child: bcell(
+          align: pw.Alignment.centerLeft,
+          child: isAr
+              ? pw.Text(s, textDirection: pw.TextDirection.rtl, style: ar(size: 11, bold: true))
+              : pw.Text(s, style: pw.TextStyle(font: sansBold, fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+        ),
+      ),
+      pw.Expanded(flex: 9, child: bcell(text: ft[0])),
+      pw.Expanded(flex: 9, child: bcell(text: ft[1])),
+      pw.Expanded(flex: 9, child: bcell(text: ft[2])),
+      pw.Expanded(flex: 9, child: bcell(text: fe[0])),
+      pw.Expanded(flex: 9, child: bcell(text: fe[1])),
+      pw.Expanded(flex: 9, child: bcell(text: fe[2])),
+      pw.Expanded(flex: 10, child: bcell(text: '${ftT + feT}', bold: true)),
+      pw.Expanded(flex: 10, child: bcell(text: rowMax > 0 ? '$rowMax' : '')),
+    ]));
+  }
+
+  final grandTotal = ftTotalSum + feTotalSum;
+  final grandMax = ftMaxSum + feMaxSum;
+  final grandPct = grandMax > 0 ? (grandTotal / grandMax * 100) : 0;
+  final grandPctStr = grandPct.toStringAsFixed(2);
+  final grandGrade = scheme?.gradeFor(grandPct) ?? _gradeFor(grandPct);
+  final grandPassed = scheme?.passed(grandPct);
+
+  const totalBg = PdfColor.fromInt(0xFFEDEFF3);
+  final totalRow = pw.Row(children: [
+    pw.Expanded(flex: 26, child: bcell(bg: totalBg, align: pw.Alignment.centerLeft,
+        child: pw.Text('TOTAL', style: pw.TextStyle(font: sansBold, fontSize: 10, fontWeight: pw.FontWeight.bold)))),
+    pw.Expanded(flex: 9, child: bcell(text: '', bg: totalBg)),
+    pw.Expanded(flex: 9, child: bcell(text: '', bg: totalBg)),
+    pw.Expanded(flex: 9, child: bcell(text: ftTotalSum > 0 ? '$ftTotalSum' : '', bold: true, bg: totalBg)),
+    pw.Expanded(flex: 9, child: bcell(text: '', bg: totalBg)),
+    pw.Expanded(flex: 9, child: bcell(text: '', bg: totalBg)),
+    pw.Expanded(flex: 9, child: bcell(text: feTotalSum > 0 ? '$feTotalSum' : '', bold: true, bg: totalBg)),
+    pw.Expanded(flex: 10, child: bcell(text: '$grandTotal', bold: true, bg: totalBg)),
+    pw.Expanded(flex: 10, child: bcell(text: grandMax > 0 ? '$grandMax' : '', bold: true, bg: totalBg)),
+  ]);
+
+  final marksTable = pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border(top: side, left: side)),
+    child: pw.Column(children: [tableHeader, ...bodyRows, totalRow]),
+  );
+
+  // ---- summary (grand total / percentage / grade) --------------------------
+  final summary = pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 0.8)),
+    padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    child: pw.Row(children: [
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text('$grandTotal / $grandMax', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Grand Total', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+        pw.Text('$grandPctStr %', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Percentage', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+      pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+        pw.Text(grandGrade, style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Grade', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+      ])),
+    ]),
+  );
+
+  // ---- script signatures ---------------------------------------------------
+  pw.TextStyle scriptStyle(PdfColor c) => script != null
+      ? pw.TextStyle(font: script, fontSize: 30, color: c)
+      : pw.TextStyle(font: pw.Font.timesItalic(), fontSize: 24, fontStyle: pw.FontStyle.italic, color: c);
+  final signatures = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Text('Approved', style: scriptStyle(_approvedGreen)),
+      pw.Text(ctName.isNotEmpty ? 'By $ctName (Class Teacher)' : 'By Class Teacher',
+          style: const pw.TextStyle(fontSize: 8, letterSpacing: 2, color: PdfColors.grey700)),
+    ]),
+    pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+      pw.Text('Principal', style: scriptStyle(_principalBlue)),
+      pw.Text('ANAS BIN MALIK - MADRASA', style: pw.TextStyle(fontSize: 8, letterSpacing: 1.5, color: _principalBlue)),
+    ]),
+  ]);
+
+  // ---- letterhead (single Mathani logo + bilingual title + navy band) ------
+  final letterhead = pw.Container(
+    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.black, width: 1)),
+    child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      pw.Padding(
+        padding: const pw.EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+          if (logo != null) ...[pw.Image(logo, height: 56), pw.SizedBox(width: 14)],
+          pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
+            pw.Text('ANAS BIN MALIK MADRASA SHARAFIYA, JEDDAH', textAlign: pw.TextAlign.center,
+                style: pw.TextStyle(font: sansBold, fontSize: 15, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Text('مركز أنس بن مالك رضي الله عنه لتعليم الكتاب و السنة بجدة',
+                textDirection: pw.TextDirection.rtl, style: ar(size: 13, bold: true)),
+          ])),
+        ]),
+      ),
+      pw.Container(width: double.infinity, color: _navy, padding: const pw.EdgeInsets.symmetric(vertical: 8),
+        child: pw.Center(child: pw.Text('COMBINED REPORT CARD',
+            style: pw.TextStyle(font: sansBold, color: PdfColors.white, fontSize: 16, fontWeight: pw.FontWeight.bold, letterSpacing: 4)))),
+    ]),
+  );
+
+  pw.Widget info(String label, String value, {pw.CrossAxisAlignment align = pw.CrossAxisAlignment.start, pw.TextAlign ta = pw.TextAlign.left}) =>
+      pw.Column(crossAxisAlignment: align, children: [
+        pw.Text(label, textAlign: ta, style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey600)),
+        pw.SizedBox(height: 2),
+        pw.Text(value.isEmpty ? ' ' : value, textAlign: ta, style: pw.TextStyle(font: sansBold, fontSize: 11, fontWeight: pw.FontWeight.bold)),
+      ]);
+  final infoSection = pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+    pw.Row(children: [
+      pw.Expanded(flex: 34, child: info('Student', studentName)),
+      pw.Expanded(flex: 18, child: info('ID', admissionNumber)),
+      pw.Expanded(flex: 24, child: info('Class', classroom)),
+      pw.Expanded(flex: 24, child: info('Shift', shift.isEmpty ? 'Shift-1' : shift)),
+    ]),
+    pw.SizedBox(height: 10),
+    pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      pw.Expanded(child: info('Academic Year', resolvedYear)),
+      info('Date', examDate != null ? DateFormat('dd-MMM-yyyy').format(examDate) : '', align: pw.CrossAxisAlignment.end, ta: pw.TextAlign.right),
+    ]),
+  ]);
 
   doc.addPage(
     pw.Page(
-      pageFormat: PdfPageFormat.a4,
+      pageFormat: PdfPageFormat.a4.landscape,
+      theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
+      margin: const pw.EdgeInsets.all(26),
       build: (_) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Container(
-            padding: const pw.EdgeInsets.all(16),
-            decoration: const pw.BoxDecoration(color: green),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text('Anas Bin Malik Madrasa',
-                    style: pw.TextStyle(color: PdfColors.white, fontSize: 18, fontWeight: pw.FontWeight.bold)),
-                pw.Text('Report Card', style: const pw.TextStyle(color: PdfColor.fromInt(0xFFE2B961), fontSize: 12)),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 14),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              _kv('Student', studentName),
-              if (admissionNumber.isNotEmpty) _kv('ID', admissionNumber),
-              _kv('Class', result.classroom.isEmpty ? exam.classroom : result.classroom),
-              _kv('Shift', exam.shift.isEmpty ? 'Shift-1' : exam.shift),
-            ],
-          ),
-          pw.SizedBox(height: 6),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              _kv('Exam', exam.name),
-              if (exam.term.isNotEmpty) _kv('Term', exam.term),
-              _kv('Date', exam.date != null ? DateFormat('dd MMM yyyy').format(exam.date!) : DateFormat('dd MMM yyyy').format(DateTime.now())),
-            ],
-          ),
+          letterhead,
+          pw.SizedBox(height: 12),
+          infoSection,
+          pw.SizedBox(height: 12),
+          marksTable,
           pw.SizedBox(height: 16),
-          pw.TableHelper.fromTextArray(
-            headerDecoration: const pw.BoxDecoration(color: green),
-            headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold),
-            cellAlignment: pw.Alignment.centerLeft,
-            cellAlignments: {1: pw.Alignment.center, 2: pw.Alignment.center},
-            headers: ['Subject', 'Marks', 'Max'],
-            data: result.marks
-                .map((m) => [m.subject, m.score.toString(), (maxBySubject[m.subject] ?? '').toString()])
-                .toList(),
-          ),
-          pw.SizedBox(height: 14),
-          pw.Container(
-            padding: const pw.EdgeInsets.all(12),
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: gold, width: 1),
-              borderRadius: pw.BorderRadius.circular(8),
+          summary,
+          if (grandPassed != null) ...[
+            pw.SizedBox(height: 8),
+            pw.Align(
+              alignment: pw.Alignment.centerLeft,
+              child: pw.Container(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: pw.BoxDecoration(
+                  color: grandPassed ? const PdfColor.fromInt(0xFFE7F3EC) : const PdfColor.fromInt(0xFFFBE9E9),
+                  borderRadius: pw.BorderRadius.circular(4),
+                ),
+                child: pw.Text(
+                  grandPassed ? 'RESULT: PASS' : 'RESULT: FAIL',
+                  style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold,
+                    color: grandPassed ? _approvedGreen : const PdfColor.fromInt(0xFFB91C1C)),
+                ),
+              ),
             ),
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
-              children: [
-                _big('Total', '${result.total} / ${result.maxTotal}'),
-                _big('Percentage', '${result.percentage}%'),
-                _big('Grade', result.grade),
-              ],
-            ),
-          ),
-          if (result.remarks.isNotEmpty) ...[
-            pw.SizedBox(height: 12),
-            pw.Text('Remarks: ${result.remarks}', style: const pw.TextStyle(fontSize: 11)),
           ],
-          pw.SizedBox(height: 30),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Class Teacher', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
-              pw.Text('Head Master', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
-            ],
-          ),
+          pw.SizedBox(height: 26),
+          signatures,
         ],
       ),
     ),
@@ -102,14 +619,21 @@ Future<void> printReportCard({
   await Printing.layoutPdf(onLayout: (_) => doc.save());
 }
 
-/// Generates and previews/prints a full class result gazette / master marks sheet.
-Future<void> printClassResultGazette({
+/// Generates the raw PDF bytes for a class result gazette / master marks sheet.
+Future<Uint8List> buildClassResultGazetteBytes({
   required Exam exam,
   required List<ExamResult> results,
   required List<StudentModel> students,
 }) async {
   const green = PdfColor.fromInt(0xFF1B3D2F);
   final doc = pw.Document();
+  final arReg = await _loadFont('assets/fonts/Amiri-Regular.ttf');
+  final arBold = await _loadFont('assets/fonts/Amiri-Bold.ttf');
+  final sans = pw.Font.helvetica();
+  final sansBold = pw.Font.helveticaBold();
+
+  pw.TextStyle ar({double size = 9, bool bold = false, PdfColor color = PdfColors.black}) =>
+      pw.TextStyle(font: bold ? arBold : arReg, fontSize: size, color: color);
 
   final resultsByStudent = {for (final r in results) r.studentId: r};
 
@@ -139,74 +663,149 @@ Future<void> printClassResultGazette({
       ? ((passedCount / gradedResults.length) * 100).toStringAsFixed(1)
       : '0.0';
 
-  // Build table headers and rows
-  final headers = <String>[
-    '#',
-    'Student Name',
-    ...exam.subjects.map((s) => '${s.name} (${s.maxMarks})'),
-    'Total',
-    '%',
-    'Grade',
-    'Status',
+  pw.Widget cellText(String text, {bool bold = false, PdfColor color = PdfColors.black, double size = 8.5, pw.TextAlign align = pw.TextAlign.center}) {
+    final hasAr = _hasArabic(text);
+    return pw.Text(
+      text,
+      textAlign: align,
+      textDirection: hasAr ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+      style: hasAr
+          ? ar(size: size + 0.5, bold: bold, color: color)
+          : pw.TextStyle(font: bold ? sansBold : sans, fontSize: size, fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal, color: color),
+    );
+  }
+
+  pw.Widget thCell(String text, {String? subText}) => pw.Container(
+        padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        alignment: pw.Alignment.center,
+        child: pw.Column(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: [
+            cellText(text, bold: true, color: PdfColors.white, size: 8),
+            if (subText != null)
+              pw.Text(subText, style: pw.TextStyle(font: sans, fontSize: 7, color: PdfColors.grey200)),
+          ],
+        ),
+      );
+
+  pw.Widget tdCell(String text, {bool bold = false, pw.Alignment align = pw.Alignment.center, PdfColor color = PdfColors.black}) => pw.Container(
+        padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+        alignment: align,
+        child: cellText(text, bold: bold, color: color, size: 8.5, align: align == pw.Alignment.centerLeft ? pw.TextAlign.left : pw.TextAlign.center),
+      );
+
+  final anySubjectInternal = exam.subjects.any((s) => exam.hasInternalFor(s));
+
+  final Map<int, pw.TableColumnWidth> colWidths = {
+    0: const pw.FixedColumnWidth(20),
+    1: const pw.FlexColumnWidth(2.2),
+  };
+  int colIdx = 2;
+  for (int c = 0; c < exam.subjects.length; c++) {
+    colWidths[colIdx++] = const pw.FlexColumnWidth(1.0);
+  }
+  if (anySubjectInternal) {
+    colWidths[colIdx++] = const pw.FixedColumnWidth(32); // Int.
+  }
+  colWidths[colIdx++] = const pw.FixedColumnWidth(54); // Total
+  colWidths[colIdx++] = const pw.FixedColumnWidth(38); // %
+  colWidths[colIdx++] = const pw.FixedColumnWidth(34); // Grade
+  colWidths[colIdx++] = const pw.FixedColumnWidth(56); // Status
+
+  final tableRows = <pw.TableRow>[
+    pw.TableRow(
+      decoration: const pw.BoxDecoration(color: green),
+      children: [
+        thCell('#'),
+        thCell('Student Name'),
+        for (final s in exam.subjects) thCell(s.name, subText: '(${exam.subjectMaxTotal(s)})'),
+        if (anySubjectInternal) thCell('Int.'),
+        thCell('Total'),
+        thCell('%'),
+        thCell('Grade'),
+        thCell('Status'),
+      ],
+    ),
   ];
 
-  final rows = <List<String>>[];
   for (int i = 0; i < sortedStudents.length; i++) {
     final s = sortedStudents[i];
     final r = resultsByStudent[s.id];
-    final marksMap = {for (final m in (r?.marks ?? const <ExamMark>[])) m.subject: m.score};
+    final marksMap = {for (final m in (r?.marks ?? const <ExamMark>[])) m.subject: m};
+    final internalSum = r == null ? 0 : r.marks.fold<num>(0, (a, m) => a + m.internalTotal);
 
-    final subjectCells = exam.subjects.map((subj) {
-      final score = marksMap[subj.name];
-      return score != null ? score.toString() : '-';
-    }).toList();
-
-    rows.add([
-      '${i + 1}',
-      s.fullName,
-      ...subjectCells,
-      r != null ? '${r.total}/${r.maxTotal}' : '-',
-      r != null ? '${r.percentage}%' : '-',
-      r?.grade.isNotEmpty == true ? r!.grade : '-',
-      r != null ? (r.percentage >= 40 ? 'PASS' : 'FAIL') : 'PENDING',
-    ]);
+    tableRows.add(
+      pw.TableRow(
+        decoration: i.isOdd ? const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF8FAFC)) : null,
+        children: [
+          tdCell('${i + 1}', bold: true),
+          tdCell(s.fullName, align: pw.Alignment.centerLeft, bold: true),
+          for (final subj in exam.subjects)
+            () {
+              final mk = marksMap[subj.name];
+              if (mk == null) return tdCell('-');
+              final earned = exam.hasInternalFor(subj) ? mk.combined : mk.score;
+              return tdCell(earned % 1 == 0 ? '${earned.toInt()}' : '$earned');
+            }(),
+          if (anySubjectInternal) tdCell(r != null ? (internalSum % 1 == 0 ? '${internalSum.toInt()}' : '$internalSum') : '-'),
+          tdCell(r != null ? '${r.total}/${r.maxTotal}' : '-', bold: true),
+          tdCell(r != null ? '${r.percentage}%' : '-', bold: true),
+          tdCell(r?.grade.isNotEmpty == true ? r!.grade : '-', bold: true),
+          tdCell(
+            r != null ? (r.percentage >= 40 ? 'PASS' : 'FAIL') : 'PENDING',
+            bold: true,
+            color: r != null
+                ? (r.percentage >= 40 ? _approvedGreen : const PdfColor.fromInt(0xFFB91C1C))
+                : PdfColors.grey600,
+          ),
+        ],
+      ),
+    );
   }
 
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4.landscape,
-      margin: const pw.EdgeInsets.all(24),
+      theme: pw.ThemeData.withFont(base: sans, bold: sansBold, fontFallback: [?arReg, ?arBold]),
+      margin: const pw.EdgeInsets.all(20),
       header: (_) => pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: const pw.BoxDecoration(color: green),
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
               children: [
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text('ANAS BIN MALIK MADRASA',
-                        style: pw.TextStyle(color: PdfColors.white, fontSize: 16, fontWeight: pw.FontWeight.bold)),
-                    pw.Text('EXAMINATION RESULT GAZETTE',
-                        style:  pw.TextStyle(color: PdfColor.fromInt(0xFFE2B961), fontSize: 11, fontWeight: pw.FontWeight.bold)),
-                  ],
+                pw.Expanded(
+                  flex: 3,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text('ANAS BIN MALIK MADRASA',
+                          style: pw.TextStyle(font: sansBold, color: PdfColors.white, fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      pw.Text('EXAMINATION RESULT GAZETTE',
+                          style: pw.TextStyle(font: sansBold, color: const PdfColor.fromInt(0xFFE2B961), fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                    ],
+                  ),
                 ),
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.end,
-                  children: [
-                    pw.Text('Exam: ${exam.name}',
-                        style: pw.TextStyle(color: PdfColors.white, fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                    pw.Text('Class: ${exam.classroom} · ${exam.shift}',
-                        style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
-                  ],
+                pw.SizedBox(width: 12),
+                pw.Expanded(
+                  flex: 2,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      cellText('Exam: ${exam.name}', bold: true, color: PdfColors.white, size: 11, align: pw.TextAlign.right),
+                      pw.SizedBox(height: 2),
+                      cellText('Class: ${exam.classroom} · ${exam.shift}', color: PdfColors.white, size: 9.5, align: pw.TextAlign.right),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          pw.SizedBox(height: 10),
+          pw.SizedBox(height: 8),
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -214,21 +813,18 @@ Future<void> printClassResultGazette({
               _kv('Class Average', '$classAvg%'),
               _kv('Top Score', '$highestScore%'),
               _kv('Pass Rate', '$passRate% ($passedCount Passed)'),
-              if (exam.assignedTeacher.isNotEmpty) _kv('Teacher', exam.assignedTeacher),
+              if (exam.assignedTeacher.isNotEmpty) _kv('Class Teacher', exam.assignedTeacher),
               _kv('Date', exam.date != null ? DateFormat('dd MMM yyyy').format(exam.date!) : DateFormat('dd MMM yyyy').format(DateTime.now())),
             ],
           ),
-          pw.SizedBox(height: 12),
+          pw.SizedBox(height: 10),
         ],
       ),
       build: (_) => [
-        pw.TableHelper.fromTextArray(
-          headerDecoration: const pw.BoxDecoration(color: green),
-          headerStyle: pw.TextStyle(color: PdfColors.white, fontSize: 9, fontWeight: pw.FontWeight.bold),
-          cellStyle: const pw.TextStyle(fontSize: 8.5),
-          cellAlignment: pw.Alignment.centerLeft,
-          headers: headers,
-          data: rows,
+        pw.Table(
+          border: pw.TableBorder.all(color: _cellBorder, width: 0.6),
+          columnWidths: colWidths,
+          children: tableRows,
         ),
         pw.SizedBox(height: 24),
         pw.Row(
@@ -264,7 +860,21 @@ Future<void> printClassResultGazette({
     ),
   );
 
-  await Printing.layoutPdf(onLayout: (_) => doc.save());
+  return doc.save();
+}
+
+/// Generates and previews/prints a full class result gazette / master marks sheet.
+Future<void> printClassResultGazette({
+  required Exam exam,
+  required List<ExamResult> results,
+  required List<StudentModel> students,
+}) async {
+  final bytes = await buildClassResultGazetteBytes(
+    exam: exam,
+    results: results,
+    students: students,
+  );
+  await Printing.layoutPdf(onLayout: (_) => bytes);
 }
 
 pw.Widget _kv(String k, String v) => pw.Column(
@@ -275,9 +885,3 @@ pw.Widget _kv(String k, String v) => pw.Column(
       ],
     );
 
-pw.Widget _big(String k, String v) => pw.Column(
-      children: [
-        pw.Text(v, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold, color: const PdfColor.fromInt(0xFF1B3D2F))),
-        pw.Text(k, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600)),
-      ],
-    );
