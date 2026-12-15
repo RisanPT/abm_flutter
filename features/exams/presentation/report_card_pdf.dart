@@ -14,16 +14,8 @@ const PdfColor _approvedGreen = PdfColor.fromInt(0xFF4C7A51);
 const PdfColor _principalBlue = PdfColor.fromInt(0xFF1F4E8C);
 const PdfColor _cellBorder = PdfColor.fromInt(0xFFD5D8DD);
 
-/// A default per-subject grade from a percentage (until grade criteria are configurable).
-String _gradeFor(num pct) {
-  if (pct >= 90) return 'A+';
-  if (pct >= 80) return 'A';
-  if (pct >= 70) return 'B+';
-  if (pct >= 60) return 'B';
-  if (pct >= 50) return 'C';
-  if (pct >= 40) return 'D';
-  return 'F';
-}
+/// Default per-subject grade from a percentage matching `GradeScheme.fallback`.
+String _gradeFor(num pct) => GradeScheme.fallback.gradeFor(pct);
 
 /// Loads any bundled image asset as a PDF image, or null if it isn't present.
 Future<pw.MemoryImage?> _loadAsset(String path) async {
@@ -133,7 +125,6 @@ Future<void> printReportCard({
   final ctName = classTeacherName.isNotEmpty ? classTeacherName : exam.classApprovedBy;
   final isApproved = approved || exam.classApproved;
   final isPublished = published || exam.published;
-  final subjByName = {for (final s in exam.subjects) s.name: s};
   final classroom = result.classroom.isEmpty ? exam.classroom : result.classroom;
   final shift = exam.shift.isEmpty ? 'Shift-1' : exam.shift;
   final examDate = exam.date != null
@@ -198,23 +189,40 @@ Future<void> printReportCard({
   final headerCells = ['Subject', 'External Marks', 'Internal Marks', 'Total Marks', 'Max Marks', '%', 'Grade'];
   final headerTr = pw.TableRow(decoration: const pw.BoxDecoration(color: _navy),
       children: [for (final h in headerCells) th(h)]);
-  final dataRows = result.marks.map((m) {
-    final subj = subjByName[m.subject];
-    final hasInt = subj != null ? exam.hasInternalFor(subj) : exam.internalEnabled;
-    final max = subj?.maxMarks ?? 0;
-    final maxTotal = max + (hasInt ? exam.internalMax : 0);
-    final total = hasInt ? m.combined : m.score;
-    final pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
-    return pw.TableRow(children: [
-      subjCell(m.subject),
-      td(text: '${m.score}'),
-      td(text: hasInt ? '${m.internalTotal}' : '-'),
-      td(text: '$total', bold: true),
-      td(text: '$maxTotal'),
-      td(text: '${pct.toStringAsFixed(1)}%'),
-      td(text: scheme?.gradeFor(pct) ?? _gradeFor(pct)),
-    ]);
-  }).toList();
+  final markBySubj = {for (final m in result.marks) m.subject: m};
+  final rowSubjects = exam.subjects.isNotEmpty
+      ? exam.subjects
+      : [for (final m in result.marks) ExamSubject(name: m.subject, maxMarks: 0)];
+  final dataRows = [
+    for (final subj in rowSubjects)
+      () {
+        final m = markBySubj[subj.name];
+        final hasInt = exam.hasInternalFor(subj);
+        final maxTotal = subj.maxMarks > 0 ? exam.subjectMaxTotal(subj) : 0;
+        if (m == null) {
+          return pw.TableRow(children: [
+            subjCell(subj.name),
+            td(text: '-'),
+            td(text: '-'),
+            td(text: '-', bold: true),
+            td(text: maxTotal > 0 ? '$maxTotal' : '-'),
+            td(text: '-'),
+            td(text: '-'),
+          ]);
+        }
+        final total = hasInt ? m.combined : m.score;
+        final pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
+        return pw.TableRow(children: [
+          subjCell(subj.name),
+          td(text: '${m.score}'),
+          td(text: hasInt ? '${m.internalTotal}' : '-'),
+          td(text: '$total', bold: true),
+          td(text: '$maxTotal'),
+          td(text: '${pct.toStringAsFixed(1)}%'),
+          td(text: scheme?.gradeFor(pct) ?? _gradeFor(pct)),
+        ]);
+      }(),
+  ];
   final marksTable = pw.Table(
     border: pw.TableBorder.all(color: _cellBorder, width: 0.8),
     columnWidths: {for (var i = 0; i < flexes.length; i++) i: pw.FlexColumnWidth(flexes[i])},
@@ -226,7 +234,7 @@ Future<void> printReportCard({
     padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     child: pw.Row(children: [
       pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Text('${result.total}', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('${result.total} / ${result.maxTotal}', style: pw.TextStyle(font: sansBold, fontSize: 13, fontWeight: pw.FontWeight.bold)),
         pw.Text('Total', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
       ])),
       pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
@@ -624,8 +632,11 @@ Future<Uint8List> buildClassResultGazetteBytes({
   required Exam exam,
   required List<ExamResult> results,
   required List<StudentModel> students,
+  GradeScheme? scheme,
 }) async {
   const green = PdfColor.fromInt(0xFF1B3D2F);
+  final passMark = scheme?.passMark ?? 40;
+  final passMarkStr = passMark % 1 == 0 ? '${passMark.toInt()}' : '$passMark';
   final doc = pw.Document();
   final arReg = await _loadFont('assets/fonts/Amiri-Regular.ttf');
   final arBold = await _loadFont('assets/fonts/Amiri-Bold.ttf');
@@ -658,7 +669,7 @@ Future<Uint8List> buildClassResultGazetteBytes({
   final highestScore = gradedResults.isNotEmpty
       ? gradedResults.map((r) => r.percentage).reduce((a, b) => a > b ? a : b).toStringAsFixed(1)
       : '0.0';
-  final passedCount = gradedResults.where((r) => r.percentage >= 40).length;
+  final passedCount = gradedResults.where((r) => r.percentage >= passMark).length;
   final passRate = gradedResults.isNotEmpty
       ? ((passedCount / gradedResults.length) * 100).toStringAsFixed(1)
       : '0.0';
@@ -752,10 +763,10 @@ Future<Uint8List> buildClassResultGazetteBytes({
           tdCell(r != null ? '${r.percentage}%' : '-', bold: true),
           tdCell(r?.grade.isNotEmpty == true ? r!.grade : '-', bold: true),
           tdCell(
-            r != null ? (r.percentage >= 40 ? 'PASS' : 'FAIL') : 'PENDING',
+            r != null ? (r.percentage >= passMark ? 'PASS' : 'FAIL') : 'PENDING',
             bold: true,
             color: r != null
-                ? (r.percentage >= 40 ? _approvedGreen : const PdfColor.fromInt(0xFFB91C1C))
+                ? (r.percentage >= passMark ? _approvedGreen : const PdfColor.fromInt(0xFFB91C1C))
                 : PdfColors.grey600,
           ),
         ],
@@ -812,7 +823,7 @@ Future<Uint8List> buildClassResultGazetteBytes({
               _kv('Total Students', '${students.length} (${gradedResults.length} Graded)'),
               _kv('Class Average', '$classAvg%'),
               _kv('Top Score', '$highestScore%'),
-              _kv('Pass Rate', '$passRate% ($passedCount Passed)'),
+              _kv('Pass Rate ($passMarkStr%+)', '$passRate% ($passedCount Passed)'),
               if (exam.assignedTeacher.isNotEmpty) _kv('Class Teacher', exam.assignedTeacher),
               _kv('Date', exam.date != null ? DateFormat('dd MMM yyyy').format(exam.date!) : DateFormat('dd MMM yyyy').format(DateTime.now())),
             ],
@@ -868,11 +879,13 @@ Future<void> printClassResultGazette({
   required Exam exam,
   required List<ExamResult> results,
   required List<StudentModel> students,
+  GradeScheme? scheme,
 }) async {
   final bytes = await buildClassResultGazetteBytes(
     exam: exam,
     results: results,
     students: students,
+    scheme: scheme,
   );
   await Printing.layoutPdf(onLayout: (_) => bytes);
 }

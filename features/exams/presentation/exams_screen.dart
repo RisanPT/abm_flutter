@@ -5,6 +5,7 @@ import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/exams/data/exam_repository.dart';
 import 'package:abm_madrasa/features/exams/presentation/report_card_pdf.dart';
+import 'package:abm_madrasa/features/students/data/student_portal_repository.dart';
 import 'package:abm_madrasa/features/students/data/student_repository.dart';
 import 'package:abm_madrasa/features/students/domain/classroom_model.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
@@ -148,8 +149,13 @@ class _StudentResultsView extends ConsumerWidget {
     final typography = context.typography;
     final async = ref.watch(myResultsProvider);
     final user = ref.watch(authControllerProvider).value;
-    final studentName = user?.username ?? 'Student';
+    final portalProfile = ref.watch(studentPortalProvider).value?.profile;
+    final studentName = (portalProfile != null && portalProfile.fullName.isNotEmpty)
+        ? portalProfile.fullName
+        : (user?.username ?? 'Student');
+    final admissionNumber = portalProfile?.admissionNumber ?? '';
     final gradeScheme = ref.watch(gradeSchemeProvider).value;
+    final passMark = gradeScheme?.passMark ?? 40;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -240,7 +246,9 @@ class _StudentResultsView extends ConsumerWidget {
                                 ),
                                 const Gap(2),
                                 Text(
-                                  '${results.length} evaluations published across ${grouped.length} exam cycles',
+                                  admissionNumber.isNotEmpty
+                                      ? 'ID: $admissionNumber · ${results.length} evaluations published across ${grouped.length} exam cycles'
+                                      : '${results.length} evaluations published across ${grouped.length} exam cycles',
                                   style: typography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.85)),
                                 ),
                               ],
@@ -320,9 +328,27 @@ class _StudentResultsView extends ConsumerWidget {
                           for (final r in headerResults) ...[
                             _StudentResultHierarchicalCard(
                               result: r,
+                              passMark: passMark,
                               onDownload: (r.exam == null || r.hold)
                                   ? null
-                                  : () => _downloadStudentResultCard(result: r, all: results, studentName: studentName, scheme: gradeScheme),
+                                  : () async {
+                                      var name = studentName;
+                                      var admNo = admissionNumber;
+                                      if (portalProfile == null) {
+                                        try {
+                                          final p = (await ref.read(studentPortalProvider.future)).profile;
+                                          if (p.fullName.isNotEmpty) name = p.fullName;
+                                          admNo = p.admissionNumber;
+                                        } catch (_) {}
+                                      }
+                                      await _downloadStudentResultCard(
+                                        result: r,
+                                        all: results,
+                                        studentName: name,
+                                        admissionNumber: admNo,
+                                        scheme: gradeScheme,
+                                      );
+                                    },
                             ),
                             const Gap(12),
                           ],
@@ -347,9 +373,10 @@ class _StudentResultsView extends ConsumerWidget {
 }
 
 class _StudentResultHierarchicalCard extends StatelessWidget {
-  const _StudentResultHierarchicalCard({required this.result, this.onDownload});
+  const _StudentResultHierarchicalCard({required this.result, this.passMark = 40, this.onDownload});
 
   final ExamResult result;
+  final double passMark;
   final VoidCallback? onDownload;
 
   @override
@@ -509,7 +536,7 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                 final max = (subj != null && exam != null) ? exam.subjectMaxTotal(subj) : (subj?.maxMarks ?? 100);
                 final earned = (subj != null && exam != null && exam.hasInternalFor(subj)) ? m.combined : m.score;
                 final pct = max > 0 ? (earned / max) * 100 : 0;
-                final isPassing = pct >= 40;
+                final isPassing = pct >= passMark;
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
@@ -647,6 +674,9 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
     final typography = context.typography;
     final classesAsync = ref.watch(classroomControllerProvider);
     final examsAsync = ref.watch(examsListProvider(_class));
+    final gradeScheme = ref.watch(gradeSchemeProvider).value;
+    final passMark = gradeScheme?.passMark ?? 40;
+    final passMarkStr = passMark % 1 == 0 ? '${passMark.toInt()}' : '$passMark';
     // A teacher only manages their own classes. The backend already scopes the exam
     // list to them, so the class filter lists just the classes that appear in their
     // exams; admins/heads keep the full classroom list.
@@ -690,11 +720,15 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
               ),
               if (_canEditGradeScheme) ...[
                 const Gap(8),
-                IconButton(
+                OutlinedButton.icon(
                   onPressed: _openGradeScheme,
-                  icon: const Icon(LucideIcons.graduationCap, color: Colors.white, size: 18),
-                  tooltip: 'Grade scheme (pass mark & grades)',
-                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(LucideIcons.graduationCap, color: Colors.white, size: 15),
+                  label: Text('Pass: $passMarkStr%', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
                 ),
               ],
               const Gap(8),
@@ -2714,6 +2748,8 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
     final access = ref.watch(examAccessProvider(widget.exam.id)).value ??
         const ExamAccess(canEditAll: false, isClassTeacher: false, canApprove: false, canPublish: false);
     final gradeScheme = ref.watch(gradeSchemeProvider).value;
+    final passMark = gradeScheme?.passMark ?? 40;
+    final passMarkStr = passMark % 1 == 0 ? '${passMark.toInt()}' : '$passMark';
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -2755,6 +2791,25 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                 ),
                 const Gap(8),
               ],
+              if (access.canEditAll) ...[
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final saved = await showDialog<bool>(context: context, builder: (_) => const _GradeSchemeDialog());
+                    if (saved == true && mounted) {
+                      ref.invalidate(gradeSchemeProvider);
+                      ref.invalidate(examResultsProvider(_exam.id));
+                    }
+                  },
+                  icon: const Icon(LucideIcons.graduationCap, size: 14, color: Colors.white),
+                  label: Text('Pass: $passMarkStr%', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const Gap(8),
+              ],
               FilledButton.icon(
                 onPressed: () {
                   final students = rosterAsync.value ?? const <StudentModel>[];
@@ -2767,6 +2822,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                     exam: _exam,
                     results: results,
                     students: students,
+                    scheme: gradeScheme,
                   );
                 },
                 icon: const Icon(LucideIcons.fileSpreadsheet, size: 15),
@@ -2824,14 +2880,15 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   topperStudent = allStudents.where((s) => s.id == topperResult?.studentId).firstOrNull;
                 }
 
-                final passedCount = gradedResults.where((r) => r.percentage >= 40).length;
+                final passedCount = gradedResults.where((r) => r.percentage >= passMark).length;
                 final passRate = gradedResults.isNotEmpty ? (passedCount / gradedResults.length) * 100 : 0.0;
 
-                // Grade Breakdown map
-                final gradeCounts = <String, int>{'A+': 0, 'A': 0, 'B': 0, 'C': 0, 'D': 0, 'F': 0};
+                // Grade Breakdown map (driven by configured bands + any existing result grades)
+                final bands = gradeScheme?.bands ?? GradeScheme.fallback.bands;
+                final gradeCounts = <String, int>{for (final b in bands) b.grade: 0};
                 for (final r in gradedResults) {
                   final g = r.grade.trim();
-                  if (gradeCounts.containsKey(g)) {
+                  if (g.isNotEmpty) {
                     gradeCounts[g] = (gradeCounts[g] ?? 0) + 1;
                   }
                 }
@@ -2849,10 +2906,10 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   }
 
                   // Status filter
-                  if (_statusFilter == 'Graded' && r == null) return false;
-                  if (_statusFilter == 'Pending' && r != null) return false;
-                  if (_statusFilter == 'Passed' && (r == null || r.percentage < 40)) return false;
-                  if (_statusFilter == 'Failed' && (r == null || r.percentage >= 40)) return false;
+                  if (_statusFilter == 'Graded' && (r == null || r.maxTotal <= 0)) return false;
+                  if (_statusFilter == 'Pending' && (r != null && r.maxTotal > 0)) return false;
+                  if (_statusFilter == 'Passed' && (r == null || r.maxTotal <= 0 || r.percentage < passMark)) return false;
+                  if (_statusFilter == 'Failed' && (r == null || r.maxTotal <= 0 || r.percentage >= passMark)) return false;
 
                   // Grade filter
                   if (_gradeFilter != 'All' && r?.grade != _gradeFilter) return false;
@@ -2902,7 +2959,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                             color: const Color(0xFFD97706),
                           ),
                           _MetricStatCard(
-                            label: 'Pass Rate',
+                            label: 'Pass Rate ($passMarkStr%+)',
                             value: '${passRate.toStringAsFixed(1)}%',
                             subtext: '$passedCount passed evaluation',
                             icon: LucideIcons.checkCircle2,
@@ -3164,6 +3221,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                             student: student,
                             result: result,
                             exam: _exam,
+                            passMark: passMark,
                             rank: _sortBy == 'Rank' ? rankIndex : null,
                             onEditMarks: () async {
                               final saved = await showModalBottomSheet<bool>(
@@ -3307,6 +3365,7 @@ class _StudentResultDetailedCard extends StatelessWidget {
     required this.student,
     required this.result,
     required this.exam,
+    this.passMark = 40,
     this.rank,
     required this.onEditMarks,
     this.onDownloadReport,
@@ -3316,6 +3375,7 @@ class _StudentResultDetailedCard extends StatelessWidget {
   final StudentModel student;
   final ExamResult? result;
   final Exam exam;
+  final double passMark;
   final int? rank;
   final VoidCallback onEditMarks;
   final VoidCallback? onDownloadReport;
@@ -3464,7 +3524,7 @@ class _StudentResultDetailedCard extends StatelessWidget {
                 final max = subj != null ? exam.subjectMaxTotal(subj) : 100;
                 final earned = (subj != null && exam.hasInternalFor(subj)) ? m.combined : m.score;
                 final pct = max > 0 ? (earned / max) * 100 : 0;
-                final isPassing = pct >= 40;
+                final isPassing = pct >= passMark;
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
@@ -3823,12 +3883,12 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
   late final Map<String, String> _initialScore;
   late final Map<String, String> _initialClassInt;
   late final Map<String, String> _initialSubjInt;
+  late final TextEditingController _commonCtCtrl;
   late final TextEditingController _remarks;
   late Exam _exam; // live copy — updated in place when internal marks are enabled
   bool _saving = false;
   bool _enablingInternals = false;
-  // Defaults to full access; the server is the real enforcer, so the UI stays
-  // usable even before this resolves.
+  bool _suppressRecompute = false;
   ExamAccess _access = const ExamAccess();
 
   num _computedTotal = 0;
@@ -3842,6 +3902,7 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
   void initState() {
     super.initState();
     _exam = widget.exam;
+    _access = ref.read(examAccessProvider(_exam.id)).value ?? const ExamAccess();
     final resolvedExisting = widget.existing ??
         ref.read(examResultsProvider(_exam.id)).value?.where((r) => r.studentId == widget.student.id).firstOrNull;
     final existing = {for (final m in resolvedExisting?.marks ?? const []) m.subject: m};
@@ -3851,12 +3912,16 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     _ctrls = {for (final s in _exam.subjects) s.name: TextEditingController(text: _initialScore[s.name])};
     _classCtrls = {for (final s in _exam.subjects) s.name: TextEditingController(text: _initialClassInt[s.name])};
     _subjCtrls = {for (final s in _exam.subjects) s.name: TextEditingController(text: _initialSubjInt[s.name])};
+    final intSubs = _exam.subjects.where(_exam.hasInternalFor).toList();
+    final firstCt = intSubs.isNotEmpty ? (_initialClassInt[intSubs.first.name] ?? '') : '';
+    final allSameCt = firstCt.isNotEmpty && intSubs.every((s) => (_initialClassInt[s.name] ?? '') == firstCt);
+    _commonCtCtrl = TextEditingController(text: allSameCt ? firstCt : '');
     _remarks = TextEditingController(text: resolvedExisting?.remarks ?? '');
 
     for (final c in [..._ctrls.values, ..._classCtrls.values, ..._subjCtrls.values]) {
       c.addListener(_recomputeTotals);
     }
-    _recomputeTotals();
+    _recomputeTotals(notify: false);
     _loadAccess();
   }
 
@@ -3874,7 +3939,26 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     return v < 0 ? 0 : (v > max ? max : v);
   }
 
-  void _recomputeTotals() {
+  void _applyCommonCt(String raw) {
+    final val = raw.trim();
+    if (_commonCtCtrl.text != raw) {
+      _commonCtCtrl.value = TextEditingValue(text: raw, selection: TextSelection.collapsed(offset: raw.length));
+    }
+    _suppressRecompute = true;
+    try {
+      for (final s in _exam.subjects) {
+        if (_exam.hasInternalFor(s)) {
+          _classCtrls[s.name]?.text = val;
+        }
+      }
+    } finally {
+      _suppressRecompute = false;
+    }
+    _recomputeTotals();
+  }
+
+  void _recomputeTotals({bool notify = true}) {
+    if (_suppressRecompute) return;
     final e = _exam;
     num total = 0;
     num maxTotal = 0;
@@ -3888,23 +3972,23 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
       maxTotal += s.maxMarks + (hasInt ? e.internalMax : 0);
     }
     final pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0.0;
-    String g = 'F';
-    if (pct >= 90) {
-      g = 'A+';
-    } else if (pct >= 80) {
-      g = 'A';
-    } else if (pct >= 70) {
-      g = 'B';
-    } else if (pct >= 60) {
-      g = 'C';
-    } else if (pct >= 50) {
-      g = 'D';
-    }
+    final scheme = ref.read(gradeSchemeProvider).value ?? GradeScheme.fallback;
+    final g = scheme.gradeFor(pct);
+    final nextTotal = (total * 10).round() / 10;
+    final nextPct = (pct * 10).round() / 10;
 
-    setState(() {
-      _computedTotal = (total * 10).round() / 10;
+    if (!notify) {
+      _computedTotal = nextTotal;
       _computedMaxTotal = maxTotal;
-      _computedPercentage = (pct * 10).round() / 10;
+      _computedPercentage = nextPct;
+      _computedGrade = g;
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _computedTotal = nextTotal;
+      _computedMaxTotal = maxTotal;
+      _computedPercentage = nextPct;
       _computedGrade = g;
     });
   }
@@ -3914,6 +3998,7 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     for (final c in [..._ctrls.values, ..._classCtrls.values, ..._subjCtrls.values]) {
       c.dispose();
     }
+    _commonCtCtrl.dispose();
     _remarks.dispose();
     super.dispose();
   }
@@ -3977,6 +4062,31 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     }
   }
 
+  void _popAndMaybeOpenNext({required bool saved, required bool proceedNext, required List<ExamResult> results}) {
+    final navState = Navigator.of(context);
+    final cardBg = context.colors.cardBackground;
+    navState.pop(saved);
+    if (!proceedNext || widget.studentsList == null || widget.currentIndex == null) return;
+    final nextIdx = widget.currentIndex! + 1;
+    if (nextIdx >= widget.studentsList!.length || !navState.mounted) return;
+    final nextStudent = widget.studentsList![nextIdx];
+    final nextExisting = results.where((r) => r.studentId == nextStudent.id).firstOrNull;
+    showModalBottomSheet<bool>(
+      context: navState.context,
+      isScrollControlled: true,
+      backgroundColor: cardBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _MarksSheet(
+        exam: _exam,
+        student: nextStudent,
+        existing: nextExisting,
+        studentsList: widget.studentsList,
+        currentIndex: nextIdx,
+        onExamChanged: widget.onExamChanged,
+      ),
+    );
+  }
+
   Future<void> _save({bool proceedNext = false}) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
@@ -4007,41 +4117,34 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
 
         if (m.length > 1) marks.add(m);
       }
+
+      // Avoid creating a blank 0/0 (F) record when skipping an ungraded student.
+      final remarksTxt = _access.canEditClassInternal ? _remarks.text.trim() : '';
+      if (marks.isEmpty && widget.existing == null && remarksTxt.isEmpty) {
+        if (mounted) {
+          if (proceedNext && widget.studentsList != null && widget.currentIndex != null) {
+            final cached = ref.read(examResultsProvider(e.id)).value ?? const <ExamResult>[];
+            _popAndMaybeOpenNext(saved: false, proceedNext: true, results: cached);
+          } else {
+            setState(() => _saving = false);
+            messenger.showSnackBar(const SnackBar(content: Text('Enter at least one mark before saving.')));
+          }
+        }
+        return;
+      }
+
       await ref.read(examRepositoryProvider).upsertResult(
             e.id,
             studentId: widget.student.id,
             marks: marks,
-            remarks: _access.canEditClassInternal ? _remarks.text.trim() : null,
+            remarks: _access.canEditClassInternal ? remarksTxt : null,
           );
 
       // Refresh results so the parent list AND the next Save & Next sheet always have live saved marks.
       final freshResults = await ref.refresh(examResultsProvider(e.id).future);
 
       if (mounted) {
-        final navState = Navigator.of(context);
-        final cardBg = context.colors.cardBackground;
-        navState.pop(true);
-        if (proceedNext && widget.studentsList != null && widget.currentIndex != null) {
-          final nextIdx = widget.currentIndex! + 1;
-          if (nextIdx < widget.studentsList!.length && navState.mounted) {
-            final nextStudent = widget.studentsList![nextIdx];
-            final nextExisting = freshResults.where((r) => r.studentId == nextStudent.id).firstOrNull;
-            showModalBottomSheet<bool>(
-              context: navState.context,
-              isScrollControlled: true,
-              backgroundColor: cardBg,
-              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-              builder: (_) => _MarksSheet(
-                exam: _exam,
-                student: nextStudent,
-                existing: nextExisting,
-                studentsList: widget.studentsList,
-                currentIndex: nextIdx,
-                onExamChanged: widget.onExamChanged,
-              ),
-            );
-          }
-        }
+        _popAndMaybeOpenNext(saved: true, proceedNext: proceedNext, results: freshResults);
       }
     } catch (e) {
       if (mounted) {
@@ -4263,6 +4366,71 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
               }),
             ],
 
+            // Common Class Teacher Internal (CT) quick-fill: one mark applies to every
+            // internal-enabled subject for this student (still editable per subject below).
+            if (_exam.internalEnabled &&
+                _access.canEditClassInternal &&
+                _exam.subjects.any(_exam.hasInternalFor)) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(LucideIcons.sparkles, size: 15, color: colors.primary),
+                        const Gap(6),
+                        Expanded(
+                          child: Text(
+                            'Class Teacher Internal (CT) — Apply to all subjects',
+                            style: typography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: colors.primary),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Gap(8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 115,
+                          child: TextField(
+                            controller: _commonCtCtrl,
+                            onChanged: _applyCommonCt,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: Colors.white,
+                              labelText: 'CT / ${_exam.classInternalMax}',
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                        ),
+                        if (_exam.classInternalMax <= 5)
+                          for (int v = 0; v <= _exam.classInternalMax; v++)
+                            ActionChip(
+                              label: Text('$v', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () => _applyCommonCt('$v'),
+                            ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             // Subject Marks Inputs — external exam mark + (if enabled for this subject)
             // the class & subject internal portions. Fields the current user may not edit
             // are shown read-only.
@@ -4437,6 +4605,8 @@ class _GradeSchemeDialogState extends ConsumerState<_GradeSchemeDialog> {
     setState(() => _saving = true);
     try {
       await ref.read(examRepositoryProvider).updateGradeScheme(GradeScheme(passMark: pass, bands: bands));
+      ref.invalidate(gradeSchemeProvider);
+      ref.invalidate(examsListProvider);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -4458,7 +4628,7 @@ class _GradeSchemeDialogState extends ConsumerState<_GradeSchemeDialog> {
             : SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
-                    'Used across all exams in this institute for the result grade and the report-card grade column. A grade applies from its "from %" upward.',
+                    'Used across all exams in this institute for Pass/Fail status and report-card grades. Tip: align your lowest passing grade\'s "From %" with the Pass mark (%).',
                     style: TextStyle(fontSize: 12, color: colors.textSecondary),
                   ),
                   const Gap(14),

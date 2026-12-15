@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
@@ -18,6 +20,7 @@ import 'package:abm_madrasa/shared/widgets/abm_pattern_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -161,6 +164,13 @@ class _HomeTab extends ConsumerWidget {
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 _AttendanceFeeCard(data: data, onPay: () => goTab(2)),
+                if (data.profile.profileEditEnabled) ...[
+                  const Gap(14),
+                  _ProfileCorrectionBanner(
+                    until: data.profile.profileEditUntil,
+                    onTap: () => showEditStudentProfileSheet(context, data.profile),
+                  ),
+                ],
                 const Gap(20),
                 _UrgentCircular(onTap: () => _push(context, const NotificationsScreen())),
                 _QuickServices(onTap: (a) => _onAction(context, ref, a)),
@@ -211,6 +221,9 @@ class _HomeTab extends ConsumerWidget {
         break;
       case 'profile':
         showProfileSheet(context, data.profile,
+            onEditProfile: data.profile.profileEditEnabled
+                ? () => showEditStudentProfileSheet(context, data.profile)
+                : null,
             onReportBug: () => showBugReportDialog(context, ref),
             onLogout: () => ref.read(authControllerProvider.notifier).logout());
         break;
@@ -1296,7 +1309,13 @@ Widget _idRow(BuildContext context, String label, String value) => Padding(
 // ── Academic & personal info sheet ───────────────────────────────────────────
 void showAcademicInfoSheet(BuildContext context, PortalProfile p) => showProfileSheet(context, p);
 
-void showProfileSheet(BuildContext context, PortalProfile p, {VoidCallback? onLogout, VoidCallback? onReportBug}) {
+void showProfileSheet(
+  BuildContext context,
+  PortalProfile p, {
+  VoidCallback? onEditProfile,
+  VoidCallback? onLogout,
+  VoidCallback? onReportBug,
+}) {
   String? d(DateTime? x) => x != null ? DateFormat('dd MMM yyyy').format(x) : null;
   final rows = <(String, String?)>[
     ('Class', p.grade),
@@ -1356,8 +1375,32 @@ void showProfileSheet(BuildContext context, PortalProfile p, {VoidCallback? onLo
                 ],
               ),
             ),
-          if (onReportBug != null) ...[
+          if (onEditProfile != null) ...[
             const Gap(18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onEditProfile();
+                },
+                icon: const Icon(LucideIcons.pencil, size: 16),
+                label: Text(
+                  p.profileEditUntil != null
+                      ? 'Edit Profile & Photo (Open until ${DateFormat('dd MMM').format(p.profileEditUntil!)})'
+                      : 'Edit Profile & Photo',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+          ],
+          if (onReportBug != null) ...[
+            const Gap(12),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -1390,6 +1433,350 @@ void showProfileSheet(BuildContext context, PortalProfile p, {VoidCallback? onLo
       ),
     ),
   );
+}
+
+void showEditStudentProfileSheet(BuildContext context, PortalProfile profile) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (_) => _EditStudentProfileSheet(profile: profile),
+  );
+}
+
+class _ProfileCorrectionBanner extends StatelessWidget {
+  const _ProfileCorrectionBanner({this.until, required this.onTap});
+  final DateTime? until;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final untilText = until != null ? ' until ${DateFormat('dd MMM yyyy').format(until!)}' : '';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFECFDF5),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFA7F3D0)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: _green, borderRadius: BorderRadius.circular(10)),
+              child: const Icon(LucideIcons.userCheck, color: Colors.white, size: 18),
+            ),
+            const Gap(12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Verify & Update Profile$untilText',
+                    style: context.typography.bodyMediumSemiBold.copyWith(color: _green),
+                  ),
+                  const Gap(2),
+                  Text(
+                    'Fix name spelling, date of birth, mobile number & upload your photo.',
+                    style: context.typography.bodySmall.copyWith(color: const Color(0xFF065F46), fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(LucideIcons.chevronRight, color: _green, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditStudentProfileSheet extends ConsumerStatefulWidget {
+  const _EditStudentProfileSheet({required this.profile});
+  final PortalProfile profile;
+
+  @override
+  ConsumerState<_EditStudentProfileSheet> createState() => _EditStudentProfileSheetState();
+}
+
+class _EditStudentProfileSheetState extends ConsumerState<_EditStudentProfileSheet> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _guardianCtrl;
+  late final TextEditingController _contactCtrl;
+  late final TextEditingController _fatherWaCtrl;
+  late final TextEditingController _motherWaCtrl;
+  late final TextEditingController _addressCtrl;
+  late final TextEditingController _bloodCtrl;
+  late String _gender;
+  DateTime? _dob;
+  String? _photoUrl;
+  Uint8List? _localBytes;
+  bool _uploadingPhoto = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.profile;
+    _nameCtrl = TextEditingController(text: p.fullName);
+    _guardianCtrl = TextEditingController(text: p.guardianName ?? '');
+    _contactCtrl = TextEditingController(text: p.parentContact ?? '');
+    _fatherWaCtrl = TextEditingController(text: p.fatherWhatsapp ?? '');
+    _motherWaCtrl = TextEditingController(text: p.motherWhatsapp ?? '');
+    _addressCtrl = TextEditingController(text: p.address ?? '');
+    _bloodCtrl = TextEditingController(text: p.bloodGroup ?? '');
+    _gender = (p.gender == 'Female') ? 'Female' : 'Male';
+    _dob = p.dateOfBirth;
+    _photoUrl = p.photoUrl;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _guardianCtrl.dispose();
+    _contactCtrl.dispose();
+    _fatherWaCtrl.dispose();
+    _motherWaCtrl.dispose();
+    _addressCtrl.dispose();
+    _bloodCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _localBytes = bytes;
+      _uploadingPhoto = true;
+    });
+    try {
+      final url = await ref.read(studentPortalRepositoryProvider).uploadMyPhoto(bytes, picked.name);
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = url;
+        _uploadingPhoto = false;
+      });
+      ref.invalidate(studentPortalProvider);
+      messenger.showSnackBar(const SnackBar(content: Text('Photo uploaded!')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _uploadingPhoto = false);
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
+
+  Future<void> _pickDob() async {
+    final initial = _dob ?? DateTime(2016, 1, 1);
+    final chosen = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1995),
+      lastDate: DateTime.now(),
+    );
+    if (chosen != null && mounted) {
+      setState(() => _dob = chosen);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = true);
+    try {
+      final payload = <String, dynamic>{
+        'fullName': _nameCtrl.text.trim(),
+        'gender': _gender,
+        'guardianName': _guardianCtrl.text.trim(),
+        'parentContact': _contactCtrl.text.trim(),
+        'fatherWhatsapp': _fatherWaCtrl.text.trim(),
+        'motherWhatsapp': _motherWaCtrl.text.trim(),
+        'address': _addressCtrl.text.trim(),
+        'bloodGroup': _bloodCtrl.text.trim(),
+        if (_dob != null) 'dateOfBirth': _dob!.toIso8601String(),
+        if (_photoUrl != null && _photoUrl!.isNotEmpty) 'photoUrl': _photoUrl,
+      };
+      await ref.read(studentPortalRepositoryProvider).updateMyProfile(payload);
+      ref.invalidate(studentPortalProvider);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Profile details updated!')));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottom),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: context.colors.border, borderRadius: BorderRadius.circular(4)),
+                  ),
+                ),
+                const Gap(14),
+                Text('Update Profile & Photo', style: context.typography.h4),
+                const Gap(4),
+                Text(
+                  'Temporary correction window${widget.profile.profileEditUntil != null ? ' (open until ${DateFormat('dd MMM yyyy').format(widget.profile.profileEditUntil!)})' : ''}. ID & Class remain managed by the office.',
+                  style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
+                ),
+                const Gap(16),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 32,
+                      backgroundColor: _green.withValues(alpha: 0.1),
+                      backgroundImage: _localBytes != null
+                          ? MemoryImage(_localBytes!) as ImageProvider
+                          : ((_photoUrl != null && _photoUrl!.isNotEmpty) ? NetworkImage(_photoUrl!) : null),
+                      child: (_localBytes == null && (_photoUrl == null || _photoUrl!.isEmpty))
+                          ? Text(_initials(widget.profile.fullName), style: const TextStyle(color: _green, fontWeight: FontWeight.bold, fontSize: 18))
+                          : null,
+                    ),
+                    const Gap(14),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _uploadingPhoto ? null : _pickAndUploadPhoto,
+                        icon: _uploadingPhoto
+                            ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(LucideIcons.camera, size: 16),
+                        label: Text(_uploadingPhoto ? 'Uploading Photo...' : 'Upload / Change Photo'),
+                      ),
+                    ),
+                  ],
+                ),
+                const Gap(16),
+                TextFormField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Student Full Name *', border: OutlineInputBorder(), isDense: true),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Full name is required' : null,
+                ),
+                const Gap(12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickDob,
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'Date of Birth',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                            suffixIcon: Icon(LucideIcons.calendar, size: 16),
+                          ),
+                          child: Text(_dob != null ? DateFormat('dd MMM yyyy').format(_dob!) : 'Select DOB'),
+                        ),
+                      ),
+                    ),
+                    const Gap(12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _gender,
+                        decoration: const InputDecoration(labelText: 'Gender', border: OutlineInputBorder(), isDense: true),
+                        items: const [
+                          DropdownMenuItem(value: 'Male', child: Text('Male')),
+                          DropdownMenuItem(value: 'Female', child: Text('Female')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _gender = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const Gap(12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _guardianCtrl,
+                        decoration: const InputDecoration(labelText: 'Guardian / Father Name', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                    const Gap(12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _bloodCtrl,
+                        decoration: const InputDecoration(labelText: 'Blood Group', border: OutlineInputBorder(), isDense: true, hintText: 'O+'),
+                      ),
+                    ),
+                  ],
+                ),
+                const Gap(12),
+                TextFormField(
+                  controller: _contactCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Primary Mobile Number *', border: OutlineInputBorder(), isDense: true),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Mobile number is required' : null,
+                ),
+                const Gap(12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _fatherWaCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(labelText: 'Father WhatsApp', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                    const Gap(12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _motherWaCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(labelText: 'Mother WhatsApp', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                  ],
+                ),
+                const Gap(12),
+                TextFormField(
+                  controller: _addressCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Address *', border: OutlineInputBorder(), isDense: true),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Address is required' : null,
+                ),
+                const Gap(18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: (_saving || _uploadingPhoto) ? null : _save,
+                    style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    child: _saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Save Profile Changes', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    );
+  }
 }
 
 // ── Pushed page scaffold ─────────────────────────────────────────────────────

@@ -140,7 +140,7 @@ class Exam {
     this.classApproved = false,
     this.classApprovedBy = '',
     this.classApprovedAt,
-    this.published = true,
+    this.published = false,
     this.publishedBy = '',
     this.publishedAt,
   });
@@ -194,8 +194,8 @@ class Exam {
         classApproved: j['classApproved'] == true,
         classApprovedBy: (j['classApprovedBy'] ?? '').toString(),
         classApprovedAt: j['classApprovedAt'] != null ? DateTime.tryParse(j['classApprovedAt'].toString()) : null,
-        // Default visible: a payload without the field (grandfathered/old) reads as published.
-        published: j['published'] != false,
+        // Strictly require published == true so unapproved/legacy exams never appear visible.
+        published: j['published'] == true,
         publishedBy: (j['publishedBy'] ?? '').toString(),
         publishedAt: j['publishedAt'] != null ? DateTime.tryParse(j['publishedAt'].toString()) : null,
       );

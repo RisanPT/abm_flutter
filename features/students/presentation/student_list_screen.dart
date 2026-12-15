@@ -1,6 +1,9 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/features/auth/domain/user_model.dart';
+import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
+import 'package:abm_madrasa/features/students/data/student_portal_repository.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
@@ -31,6 +34,12 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
   String? selectedShift;
   String selectedStatus = 'active'; // 'active' | 'inactive' | 'all'
   final _scrollController = ScrollController();
+
+  bool _isAdminRole(String? role) =>
+      role == AppRoles.headMaster ||
+      role == AppRoles.principal ||
+      role == AppRoles.itAdmin ||
+      role == AppRoles.superAdmin;
 
   @override
   void initState() {
@@ -67,6 +76,48 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+      }
+    }
+  }
+
+  Future<void> _handleEditWindowDialog() async {
+    final repo = ref.read(studentPortalRepositoryProvider);
+    try {
+      final win = await repo.getProfileEditWindow();
+      if (!mounted) return;
+      final res = await showDialog<({bool enabled, int? days})?>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Student Self-Edit Window'),
+          content: Text(
+            win.enabled
+                ? 'Currently OPEN${win.until != null ? ' until ${win.until!.toLocal().toString().substring(0, 10)}' : ''}. Students can correct their own name spelling, DOB, phone numbers, address & photo.'
+                : 'Currently CLOSED. Students cannot edit their profile details.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            if (win.enabled)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, (enabled: false, days: null)),
+                child: const Text('Turn Off Now', style: TextStyle(color: Color(0xFFB91C1C))),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, (enabled: true, days: 14)),
+              child: Text(win.enabled ? 'Reset 14 Days' : 'Open for 14 Days'),
+            ),
+          ],
+        ),
+      );
+      if (res != null) {
+        final next = await repo.setProfileEditWindow(enabled: res.enabled, days: res.days);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(next.enabled ? 'Student profile editing opened for 14 days.' : 'Student profile editing closed.'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
       }
     }
   }
@@ -156,34 +207,44 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                           onSelected: (val) {
                             if (val == 'bulk') context.push(RouteNames.bulkAddStudents);
                             if (val == 'promote') _handlePromoteStudents(context);
+                            if (val == 'editWindow') _handleEditWindowDialog();
                             if (val == 'export') _handleExportPdf();
                           },
                           itemBuilder: (ctx) => [
-                            const PopupMenuItem(
-                              value: 'bulk',
-                              child: Row(children: [
-                                Icon(LucideIcons.table, size: 18, color: Color(0xFF163D32)),
-                                Gap(10),
-                                Text('Bulk Import CSV'),
-                              ]),
-                            ),
-                            const PopupMenuItem(
-                              value: 'promote',
-                              child: Row(children: [
-                                Icon(LucideIcons.arrowUpCircle, size: 18, color: Color(0xFF163D32)),
-                                Gap(10),
-                                Text('Promote Students'),
-                              ]),
-                            ),
-                            const PopupMenuItem(
-                              value: 'export',
-                              child: Row(children: [
-                                Icon(LucideIcons.download, size: 18, color: Color(0xFF163D32)),
-                                Gap(10),
-                                Text('Export Directory PDF'),
-                              ]),
-                            ),
-                          ],
+                              const PopupMenuItem(
+                                value: 'bulk',
+                                child: Row(children: [
+                                  Icon(LucideIcons.table, size: 18, color: Color(0xFF163D32)),
+                                  Gap(10),
+                                  Text('Bulk Import CSV'),
+                                ]),
+                              ),
+                              const PopupMenuItem(
+                                value: 'promote',
+                                child: Row(children: [
+                                  Icon(LucideIcons.arrowUpCircle, size: 18, color: Color(0xFF163D32)),
+                                  Gap(10),
+                                  Text('Promote Students'),
+                                ]),
+                              ),
+                              if (_isAdminRole(ref.read(authControllerProvider).value?.role))
+                                const PopupMenuItem(
+                                  value: 'editWindow',
+                                  child: Row(children: [
+                                    Icon(LucideIcons.userCheck, size: 18, color: Color(0xFF163D32)),
+                                    Gap(10),
+                                    Text('Student Self-Edit Window'),
+                                  ]),
+                                ),
+                              const PopupMenuItem(
+                                value: 'export',
+                                child: Row(children: [
+                                  Icon(LucideIcons.download, size: 18, color: Color(0xFF163D32)),
+                                  Gap(10),
+                                  Text('Export Directory PDF'),
+                                ]),
+                              ),
+                            ],
                         ),
                       ),
                     ]
@@ -214,6 +275,17 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                           onPressed: () => _handlePromoteStudents(context),
                         ),
                       ),
+                      if (_isAdminRole(ref.watch(authControllerProvider).value?.role)) ...[
+                        const Gap(8),
+                        Container(
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
+                          child: IconButton(
+                            icon: const Icon(LucideIcons.userCheck, color: Colors.white, size: 20),
+                            onPressed: _handleEditWindowDialog,
+                            tooltip: 'Student Self-Edit Window (2-Week Correction)',
+                          ),
+                        ),
+                      ],
                       const Gap(8),
                       Container(
                         decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),

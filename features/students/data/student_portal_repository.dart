@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:abm_madrasa/core/network/dio_client.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,16 +16,34 @@ class PortalProfile {
     this.gender,
     this.guardianName,
     this.parentContact,
+    this.fatherWhatsapp,
+    this.motherWhatsapp,
     this.parentIqamaId,
     this.address,
+    this.country,
+    this.state,
     this.photoUrl,
     this.bloodGroup,
     this.dateOfBirth,
     this.admissionDate,
+    this.profileEditEnabled = false,
+    this.profileEditUntil,
   });
   final String fullName, admissionNumber, grade;
-  final String? shift, gender, guardianName, parentContact, parentIqamaId, address, photoUrl, bloodGroup;
-  final DateTime? dateOfBirth, admissionDate;
+  final String? shift,
+      gender,
+      guardianName,
+      parentContact,
+      fatherWhatsapp,
+      motherWhatsapp,
+      parentIqamaId,
+      address,
+      country,
+      state,
+      photoUrl,
+      bloodGroup;
+  final DateTime? dateOfBirth, admissionDate, profileEditUntil;
+  final bool profileEditEnabled;
 
   factory PortalProfile.fromJson(Map<String, dynamic> j) => PortalProfile(
         fullName: (j['fullName'] ?? '').toString(),
@@ -32,12 +53,19 @@ class PortalProfile {
         gender: j['gender'] as String?,
         guardianName: j['guardianName'] as String?,
         parentContact: j['parentContact'] as String?,
+        fatherWhatsapp: j['fatherWhatsapp'] as String?,
+        motherWhatsapp: j['motherWhatsapp'] as String?,
         parentIqamaId: j['parentIqamaId'] as String?,
         address: j['address'] as String?,
+        country: j['country'] as String?,
+        state: j['state'] as String?,
         photoUrl: j['photoUrl'] as String?,
         bloodGroup: j['bloodGroup'] as String?,
         dateOfBirth: j['dateOfBirth'] != null ? DateTime.tryParse(j['dateOfBirth'].toString()) : null,
         admissionDate: j['admissionDate'] != null ? DateTime.tryParse(j['admissionDate'].toString()) : null,
+        profileEditEnabled: j['profileEditEnabled'] == true,
+        profileEditUntil:
+            j['profileEditUntil'] != null ? DateTime.tryParse(j['profileEditUntil'].toString()) : null,
       );
 }
 
@@ -286,6 +314,46 @@ class StudentPortalRepository {
   Future<List<StudyMaterial>> getMyMaterials() async {
     final r = await _dio.get('/student-portal/me/materials');
     return ((r.data['items'] as List?) ?? []).map((e) => StudyMaterial.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<PortalProfile> updateMyProfile(Map<String, dynamic> fields) async {
+    final r = await _dio.patch('/student-portal/me', data: fields);
+    return PortalProfile.fromJson(Map<String, dynamic>.from(r.data['student'] ?? {}));
+  }
+
+  Future<String> uploadMyPhoto(Uint8List bytes, String fileName) async {
+    final lower = fileName.toLowerCase();
+    final mime = lower.endsWith('.png')
+        ? 'image/png'
+        : (lower.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+    final dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
+    final r = await _dio.post(
+      '/student-portal/me/upload-photo',
+      data: {
+        'dataUri': dataUri,
+        'fileName': fileName,
+      },
+      options: Options(
+        sendTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
+      ),
+    );
+    return (r.data['photoUrl'] ?? '').toString();
+  }
+
+  Future<({bool enabled, DateTime? until})> getProfileEditWindow() async {
+    final r = await _dio.get('/student-portal/edit-window');
+    final u = r.data['until'] != null ? DateTime.tryParse(r.data['until'].toString()) : null;
+    return (enabled: r.data['enabled'] == true, until: u);
+  }
+
+  Future<({bool enabled, DateTime? until})> setProfileEditWindow({required bool enabled, int? days}) async {
+    final r = await _dio.put('/student-portal/edit-window', data: {
+      'enabled': enabled,
+      'days': ?days,
+    });
+    final u = r.data['until'] != null ? DateTime.tryParse(r.data['until'].toString()) : null;
+    return (enabled: r.data['enabled'] == true, until: u);
   }
 }
 
