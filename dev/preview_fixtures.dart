@@ -1,0 +1,52 @@
+// PREVIEW-ONLY fixtures. NOT part of the shipped app.
+//
+// Resolves each in-app API request to an in-memory response. Phase 0 keeps this
+// deliberately small: enough to boot "already signed in" as any role and prove
+// no network is used. Richer per-screen fixtures (students, attendance, fees,
+// Hifz, notices, ...) are added screen-by-screen from Phase 1 — every unknown
+// path is logged by the adapter so the missing fixture is obvious.
+import 'package:dio/dio.dart';
+
+import 'preview_backend.dart';
+
+/// Resolve a single request to an [OfflineResponse], using in-memory data only.
+OfflineResponse resolvePreviewRequest(
+  RequestOptions options, {
+  required Map<String, dynamic> currentUser,
+}) {
+  final method = options.method.toUpperCase();
+  final path = options.path.split('?').first;
+
+  // --- Auth -----------------------------------------------------------------
+  // The app restores its session by calling GET /auth/me on startup; return the
+  // current preview user so it boots signed in as the chosen role.
+  if (method == 'GET' && path == '/auth/me') {
+    return OfflineResponse(200, currentUser);
+  }
+
+  // --- Permissions ----------------------------------------------------------
+  // An empty list is fine: PermissionController falls back to the built-in
+  // kDefaultRolePermissions for the role, so every role still lands on a valid
+  // route with its correct modules.
+  if (method == 'GET' && path == '/permissions') {
+    return OfflineResponse(200, const <dynamic>[]);
+  }
+
+  // --- Writes ---------------------------------------------------------------
+  // Saves/edits "succeed" and change nothing beyond memory. This keeps the UI
+  // responsive while we redesign, without a backend.
+  if (method == 'POST' ||
+      method == 'PUT' ||
+      method == 'PATCH' ||
+      method == 'DELETE') {
+    return OfflineResponse(200, const {'success': true});
+  }
+
+  // --- Unknown GET ----------------------------------------------------------
+  // 404 so the screen shows its empty/error state (never fake data), and the
+  // adapter logs it so we know which fixture to add next.
+  return OfflineResponse(
+    404,
+    {'message': 'No preview fixture yet for $method $path'},
+  );
+}
