@@ -35,7 +35,10 @@ class SettingsScreen extends ConsumerWidget {
         data: (user) {
           if (user == null) return const Center(child: Text('User not found'));
 
-          final isAdmin = user.role == AppRoles.itAdmin || user.role == AppRoles.headMaster;
+          final isAdmin = user.role == AppRoles.itAdmin ||
+              user.role == AppRoles.superAdmin ||
+              user.role == AppRoles.headMaster ||
+              user.role == AppRoles.principal;
           final isItAdmin = user.role == AppRoles.itAdmin || user.role == AppRoles.superAdmin;
 
           return ListView(
@@ -118,8 +121,8 @@ class SettingsScreen extends ConsumerWidget {
               const Gap(12),
               _SettingsTile(
                 icon: Icons.security_outlined,
-                title: 'Privacy & Security',
-                subtitle: 'Password and account security',
+                title: 'Change Password & Security',
+                subtitle: 'Update your login password and username',
                 onTap: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(builder: (context) => const ProfileSettingsScreen()),
@@ -385,6 +388,8 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscurePassword = true;
   bool _isSaving = false;
 
   @override
@@ -400,6 +405,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -448,7 +454,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
-        title: Text('Privacy & Security', style: typography.h3.copyWith(color: colors.primary)),
+        title: Text('Change Password & Security', style: typography.h3.copyWith(color: colors.primary)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -474,16 +480,46 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
               const Gap(16),
               TextFormField(
                 controller: _passwordController,
-                obscureText: true,
+                obscureText: _obscurePassword,
                 decoration: InputDecoration(
-                  labelText: 'New Password (Optional)',
-                  hintText: 'Leave blank to keep current',
+                  labelText: 'New Password',
+                  hintText: 'Leave blank to keep current (min 6 chars)',
+                  filled: true,
+                  fillColor: colors.cardBackground,
+                  suffixIcon: IconButton(
+                    icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                validator: (val) {
+                  if (val != null && val.isNotEmpty && val.length < 6) {
+                    return 'Password must be at least 6 characters';
+                  }
+                  return null;
+                },
+              ),
+              const Gap(16),
+              TextFormField(
+                controller: _confirmPasswordController,
+                obscureText: _obscurePassword,
+                decoration: InputDecoration(
+                  labelText: 'Confirm New Password',
+                  hintText: 'Re-enter new password',
                   filled: true,
                   fillColor: colors.cardBackground,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
+                validator: (val) {
+                  if (_passwordController.text.isNotEmpty && val != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
               ),
               const Gap(32),
               ABMButton(

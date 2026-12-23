@@ -16,6 +16,8 @@ import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
 const _green = Color(0xFF1B3D2F); // brand primary
@@ -285,13 +287,239 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/$fname');
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: mime, name: fname)],
-        text: 'Payroll — $monthLabel ($shiftLabel)',
-        sharePositionOrigin: origin,
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: mime, name: fname)],
+          text: 'Payroll — $monthLabel ($shiftLabel)',
+          sharePositionOrigin: origin,
+        ),
       );
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Failed to export Excel: ${friendlyErrorMessage(e)}')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  // ── PDF export ─────────────────────────────────────────────────────────────
+  Future<void> _exportPdf() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = (box != null && box.hasSize)
+        ? box.localToGlobal(Offset.zero) & box.size
+        : const Rect.fromLTWH(0, 0, 100, 100);
+
+    setState(() => _exporting = true);
+    try {
+      final args = _args;
+      final existing = ref.read(_payrollProvider(args));
+      final PayrollPreview p =
+          existing.hasValue ? existing.value! : await ref.read(_payrollProvider(args).future);
+
+      if (p.rows.isEmpty) {
+        messenger.showSnackBar(const SnackBar(content: Text('Nothing to export — no staff for this month.')));
+        return;
+      }
+
+      final institute = ref.read(selectedInstituteProvider);
+      final instituteName = institute.name.trim().isNotEmpty
+          ? institute.name.trim().toUpperCase()
+          : 'ANAS BIN MALIK MADRASA';
+      final monthLabel = DateFormat('MMMM yyyy').format(_month);
+      final shiftLabel = _selectedShift == 'All' ? 'All Shifts' : _selectedShift;
+      final modeLabel = _isAutoCalculate
+          ? 'Auto pro-rata per missed class'
+          : 'Manual: ${_money(_deduction)} per missed class';
+      final generatedAt = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
+
+      pw.Font? arReg;
+      pw.Font? arBold;
+      try {
+        arReg = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Regular.ttf'));
+        arBold = pw.Font.ttf(await rootBundle.load('assets/fonts/Amiri-Bold.ttf'));
+      } catch (_) {}
+
+      const navy = PdfColor.fromInt(0xFF1B3D2F);
+      const borderCol = PdfColor.fromInt(0xFFD5D8DD);
+      final doc = pw.Document();
+
+      pw.Widget th(String t, {pw.Alignment align = pw.Alignment.center}) => pw.Container(
+            padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            alignment: align,
+            child: pw.Text(
+              t,
+              style: pw.TextStyle(color: PdfColors.white, fontSize: 8, fontWeight: pw.FontWeight.bold),
+            ),
+          );
+      pw.Widget td(String t, {pw.Alignment align = pw.Alignment.center, bool bold = false, PdfColor? color}) =>
+          pw.Container(
+            padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+            alignment: align,
+            child: pw.Text(
+              t,
+              style: pw.TextStyle(
+                fontSize: 8,
+                fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                color: color ?? PdfColors.black,
+              ),
+            ),
+          );
+
+      final tableRows = <pw.TableRow>[
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: navy),
+          children: [
+            th('Emp ID'),
+            th('Staff Name', align: pw.Alignment.centerLeft),
+            th('Shift'),
+            th('Basis'),
+            th('Exp'),
+            th('Att'),
+            th('Miss'),
+            th('Leave'),
+            th('Days'),
+            th('Gross', align: pw.Alignment.centerRight),
+            th('Ded.', align: pw.Alignment.centerRight),
+            th('Net (SAR)', align: pw.Alignment.centerRight),
+            th('Status'),
+          ],
+        ),
+        for (int i = 0; i < p.rows.length; i++)
+          () {
+            final r = p.rows[i];
+            final isCheckin = r.basis == 'checkin';
+            return pw.TableRow(
+              decoration: i.isOdd ? const pw.BoxDecoration(color: PdfColor.fromInt(0xFFF8FAFC)) : null,
+              children: [
+                td(r.employeeId.isEmpty ? '-' : r.employeeId),
+                td(r.teacherName, align: pw.Alignment.centerLeft, bold: true),
+                td(r.shifts.isEmpty ? '-' : r.shifts.join(', ')),
+                td(isCheckin ? 'Check-in' : 'Classes'),
+                td(isCheckin ? '-' : '${r.expected}'),
+                td(isCheckin ? '-' : '${r.attended}'),
+                td(isCheckin ? '-' : '${r.missed}',
+                    color: (!isCheckin && r.missed > 0) ? const PdfColor.fromInt(0xFFC53030) : null),
+                td(isCheckin ? '-' : '${r.onLeave}'),
+                td(isCheckin ? '${r.presentDays ?? 0}' : '-'),
+                td(_money(r.gross), align: pw.Alignment.centerRight),
+                td(_money(r.deduction),
+                    align: pw.Alignment.centerRight,
+                    color: r.deduction > 0 ? const PdfColor.fromInt(0xFFC53030) : null),
+                td(_money(r.net), align: pw.Alignment.centerRight, bold: true),
+                td(r.alreadyPaid ? 'Paid' : 'Pending',
+                    bold: true,
+                    color: r.alreadyPaid ? const PdfColor.fromInt(0xFF2F855A) : const PdfColor.fromInt(0xFFB45309)),
+              ],
+            );
+          }(),
+        pw.TableRow(
+          decoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFFEDF3EF)),
+          children: [
+            td('TOTAL', bold: true),
+            td('${p.rows.length} Staff', align: pw.Alignment.centerLeft, bold: true),
+            td(''),
+            td(''),
+            td(''),
+            td(''),
+            td(''),
+            td(''),
+            td(''),
+            td(_money(p.grossTotal), align: pw.Alignment.centerRight, bold: true),
+            td(_money(p.deductionTotal), align: pw.Alignment.centerRight, bold: true),
+            td(_money(p.netTotal), align: pw.Alignment.centerRight, bold: true),
+            td(''),
+          ],
+        ),
+      ];
+
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4.landscape,
+          theme: (arReg != null && arBold != null)
+              ? pw.ThemeData.withFont(fontFallback: [arReg, arBold])
+              : null,
+          margin: const pw.EdgeInsets.all(22),
+          header: (_) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Container(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: const pw.BoxDecoration(color: navy),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(instituteName,
+                            style: pw.TextStyle(color: PdfColors.white, fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                        pw.Text('TEACHER & STAFF PAYROLL STATEMENT',
+                            style: pw.TextStyle(color: const PdfColor.fromInt(0xFFD6B64C), fontSize: 9.5, fontWeight: pw.FontWeight.bold)),
+                      ],
+                    ),
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.end,
+                      children: [
+                        pw.Text('$monthLabel · $shiftLabel',
+                            style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                        pw.Text('Generated: $generatedAt',
+                            style: const pw.TextStyle(color: PdfColors.grey200, fontSize: 8)),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 6),
+              pw.Text('Deduction mode: $modeLabel   |   Staff: ${p.rows.length}   |   Total Net Payable: ${_money(p.netTotal)}',
+                  style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700)),
+              pw.SizedBox(height: 8),
+            ],
+          ),
+          build: (_) => [
+            pw.Table(
+              border: pw.TableBorder.all(color: borderCol, width: 0.6),
+              columnWidths: const {
+                0: pw.FixedColumnWidth(52),
+                1: pw.FlexColumnWidth(2.4),
+                2: pw.FlexColumnWidth(1.3),
+                3: pw.FixedColumnWidth(46),
+                4: pw.FixedColumnWidth(30),
+                5: pw.FixedColumnWidth(30),
+                6: pw.FixedColumnWidth(30),
+                7: pw.FixedColumnWidth(32),
+                8: pw.FixedColumnWidth(34),
+                9: pw.FixedColumnWidth(62),
+                10: pw.FixedColumnWidth(56),
+                11: pw.FixedColumnWidth(66),
+                12: pw.FixedColumnWidth(48),
+              },
+              children: tableRows,
+            ),
+          ],
+        ),
+      );
+
+      final bytes = await doc.save();
+      final safeShift = _selectedShift == 'All' ? 'all' : _selectedShift.toLowerCase().replaceAll('-', '');
+      final fname = 'payroll_${_monthStr}_$safeShift.pdf';
+
+      if (kIsWeb) {
+        triggerBrowserDownload(bytes, fname, 'application/pdf');
+        messenger.showSnackBar(SnackBar(content: Text('Downloaded $fname')));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$fname');
+      await file.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf', name: fname)],
+          text: 'Payroll — $monthLabel ($shiftLabel)',
+          sharePositionOrigin: origin,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Failed to export PDF: ${friendlyErrorMessage(e)}')));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -343,6 +571,11 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               const Gap(10),
               Text('Payroll', style: typography.h3.copyWith(color: Colors.white)),
               const Spacer(),
+              IconButton(
+                onPressed: _exporting ? null : _exportPdf,
+                icon: const Icon(LucideIcons.fileText, color: _gold, size: 20),
+                tooltip: 'Download PDF',
+              ),
               IconButton(
                 onPressed: _exporting ? null : _exportExcel,
                 icon: _exporting

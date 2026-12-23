@@ -1,6 +1,7 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/utils/file_export_helper.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/exams/data/exam_repository.dart';
@@ -479,6 +480,13 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                   ],
                 ),
               ),
+              if (result.maxTotal > 0) ...[
+                AbmStatusPill(
+                  label: GradeScheme.resultPassed(exam, result, passMark) ? 'PASS' : 'FAIL',
+                  color: GradeScheme.resultPassed(exam, result, passMark) ? colors.green : colors.red,
+                ),
+                const Gap(6),
+              ],
               AbmStatusPill(label: result.grade, color: gradeColor(context, result.grade)),
             ],
           ),
@@ -536,7 +544,8 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                 final max = (subj != null && exam != null) ? exam.subjectMaxTotal(subj) : (subj?.maxMarks ?? 100);
                 final earned = (subj != null && exam != null && exam.hasInternalFor(subj)) ? m.combined : m.score;
                 final pct = max > 0 ? (earned / max) * 100 : 0;
-                final isPassing = pct >= passMark;
+                final subjPass = subj?.effectivePassMark(passMark) ?? passMark;
+                final isPassing = pct >= subjPass;
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
@@ -731,6 +740,17 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                   ),
                 ),
               ],
+              const Gap(8),
+              OutlinedButton.icon(
+                onPressed: () => _exportConsolidatedExcel(),
+                icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.white, size: 15),
+                label: const Text('Export All (Excel)', style: TextStyle(fontSize: 12, color: Colors.white)),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
               const Gap(8),
               IconButton(
                 onPressed: () {
@@ -1111,6 +1131,9 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                             isCollapsed: _collapsedGroups.contains(entry.key),
                             onToggleCollapse: () => _toggleGroupCollapse(entry.key),
                             onAddClassToGroup: () => _createExam(prefilledExamName: entry.key),
+                            onExportGroupExcel: entry.value.isEmpty
+                                ? null
+                                : () => _exportConsolidatedExcel(preselectedGroup: entry.key),
                             onOpenExam: (exam) => Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => _ExamMarksScreen(exam: exam)),
                             ),
@@ -1200,6 +1223,215 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
       ref.invalidate(examResultsProvider(exam.id));
     }
   }
+
+  String _groupTitleForExam(Exam exam) {
+    final raw = exam.name.trim();
+    for (final h in kStandardExamHeadings) {
+      if (raw.toLowerCase().startsWith(h.toLowerCase())) return h;
+    }
+    return raw;
+  }
+
+  Future<void> _exportConsolidatedExcel({String? preselectedGroup}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final allExams = ref.read(examsListProvider('All')).value ?? ref.read(examsListProvider(_class)).value ?? const <Exam>[];
+    if (allExams.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('No exams available to export.')));
+      return;
+    }
+
+    final availableGroups = <String>{
+      for (final e in allExams) _groupTitleForExam(e),
+    }.toList()
+      ..sort();
+    if (availableGroups.isEmpty) return;
+
+    var selectedGroup = preselectedGroup != null && availableGroups.contains(preselectedGroup)
+        ? preselectedGroup
+        : (availableGroups.contains('Half-Yearly Exams') ? 'Half-Yearly Exams' : availableGroups.first);
+    var selectedShift = _shift;
+    var selectedStatus = 'All';
+
+    final picked = await showDialog<({String group, String shift, String status})>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(LucideIcons.fileSpreadsheet, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(child: Text('Export Multi-Class Excel Report')),
+                ],
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Generates one Excel workbook with Class Summary, a unified All Results sheet, and per-class result tabs. Failing marks are highlighted in red.',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                    const Gap(14),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedGroup,
+                      decoration: const InputDecoration(
+                        labelText: 'Exam Series',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        for (final g in availableGroups) DropdownMenuItem(value: g, child: Text(g)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedGroup = v);
+                      },
+                    ),
+                    const Gap(12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedShift,
+                      decoration: const InputDecoration(
+                        labelText: 'Shift Filter',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'All', child: Text('All Shifts (Shift-1 & Shift-2)')),
+                        DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1 Only')),
+                        DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2 Only')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedShift = v);
+                      },
+                    ),
+                    const Gap(12),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedStatus,
+                      decoration: const InputDecoration(
+                        labelText: 'Student Result Filter',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'All', child: Text('All Students')),
+                        DropdownMenuItem(value: 'Passed', child: Text('Passed Only')),
+                        DropdownMenuItem(value: 'Failed', child: Text('Failed Only')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedStatus = v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pop(
+                    ctx,
+                    (group: selectedGroup, shift: selectedShift, status: selectedStatus),
+                  ),
+                  icon: const Icon(LucideIcons.download, size: 16),
+                  label: const Text('Download Excel'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (picked == null || !mounted) return;
+
+    final targetExams = allExams.where((e) {
+      if (_groupTitleForExam(e) != picked.group) return false;
+      if (_class != 'All' && e.classroom != _class) return false;
+      if (picked.shift != 'All' && e.shift != 'All' && e.shift != picked.shift) return false;
+      return true;
+    }).toList();
+
+    if (targetExams.isEmpty) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('No ${picked.group} exams found for ${picked.shift}.')),
+      );
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Expanded(child: Text('Compiling consolidated multi-class Excel report...')),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      final instId = ref.read(selectedInstituteProvider).id;
+      final examRepo = ref.read(examRepositoryProvider);
+      final studentRepo = ref.read(studentRepositoryProvider);
+      final gradeScheme = ref.read(gradeSchemeProvider).value;
+
+      final studentsFuture = studentRepo.getStudents(
+        instituteId: instId,
+        shift: picked.shift == 'All' ? null : picked.shift,
+      );
+      final resultsFuture = Future.wait(targetExams.map((e) => examRepo.getExamResults(e.id)));
+
+      final students = await studentsFuture;
+      final resultsList = await resultsFuture;
+
+      final entries = <ConsolidatedExamEntry>[];
+      for (int i = 0; i < targetExams.length; i++) {
+        final exam = targetExams[i];
+        final clsStudents = students.where((s) {
+          if (s.classroom != exam.classroom) return false;
+          if (exam.shift != 'All' && s.shift != null && s.shift != exam.shift) return false;
+          if (picked.shift != 'All' && s.shift != null && s.shift != picked.shift) return false;
+          return true;
+        }).toList();
+        entries.add(ConsolidatedExamEntry(
+          exam: exam,
+          students: clsStudents,
+          results: resultsList[i],
+        ));
+      }
+
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+
+      final bytes = buildConsolidatedExamExcelBytes(
+        examGroupTitle: picked.group,
+        entries: entries,
+        shiftFilter: picked.shift,
+        statusFilter: picked.status,
+        scheme: gradeScheme,
+      );
+      if (bytes == null || !mounted) {
+        messenger.showSnackBar(const SnackBar(content: Text('Nothing to export for that selection.')));
+        return;
+      }
+
+      final safeName = '${picked.group}_${picked.shift}'.replaceAll(RegExp(r'[^\w\-]+'), '_');
+      await exportFileBytes(
+        context: context,
+        bytes: bytes,
+        filename: '${safeName}_Consolidated_Results.xlsx',
+        mimeType: kExcelMimeType,
+        shareText: '${picked.group} (${picked.shift}) Consolidated Results',
+      );
+    } catch (e) {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      messenger.showSnackBar(SnackBar(content: Text('Export failed: ${friendlyErrorMessage(e)}')));
+    }
+  }
 }
 
 // ─── Hierarchical Exam Group Section Component ───────────────────────────────
@@ -1211,6 +1443,7 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
     required this.isCollapsed,
     required this.onToggleCollapse,
     required this.onAddClassToGroup,
+    this.onExportGroupExcel,
     required this.onOpenExam,
     required this.onDeleteExam,
     this.onEditExam,
@@ -1221,6 +1454,7 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback onToggleCollapse;
   final VoidCallback onAddClassToGroup;
+  final VoidCallback? onExportGroupExcel;
   final ValueChanged<Exam> onOpenExam;
   final ValueChanged<Exam> onDeleteExam;
   final ValueChanged<Exam>? onEditExam;
@@ -1327,6 +1561,13 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onExportGroupExcel != null)
+                    IconButton(
+                      onPressed: onExportGroupExcel,
+                      icon: Icon(LucideIcons.fileSpreadsheet, size: 17, color: themeColor),
+                      tooltip: 'Export All $groupName Classes (Excel)',
+                      visualDensity: VisualDensity.compact,
+                    ),
                   IconButton(
                     onPressed: onAddClassToGroup,
                     icon: Icon(LucideIcons.plus, size: 18, color: themeColor),
@@ -1732,8 +1973,8 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   String _shift = 'Shift-1';
   String? _assignedTeacher;
   DateTime _date = DateTime.now();
-  final List<({TextEditingController name, TextEditingController max, TextEditingController teacher, bool internalEnabled})> _subjects = [
-    (name: TextEditingController(), max: TextEditingController(text: '100'), teacher: TextEditingController(), internalEnabled: true),
+  final List<({TextEditingController name, TextEditingController max, TextEditingController pass, TextEditingController teacher, bool internalEnabled})> _subjects = [
+    (name: TextEditingController(), max: TextEditingController(text: '100'), pass: TextEditingController(), teacher: TextEditingController(), internalEnabled: true),
   ];
   bool _saving = false;
   bool _pulling = false;
@@ -1743,6 +1984,32 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   final _subjIntCtrl = TextEditingController(text: '3');
 
   bool get _isEditing => widget.examToEdit != null;
+
+  ({TextEditingController name, TextEditingController max, TextEditingController pass, TextEditingController teacher, bool internalEnabled}) _makeRow({
+    String name = '',
+    int maxMarks = 100,
+    double? passMark,
+    String teacher = '',
+    bool internalEnabled = true,
+  }) {
+    final passStr = passMark == null ? '' : (passMark % 1 == 0 ? '${passMark.toInt()}' : '$passMark');
+    return (
+      name: TextEditingController(text: name),
+      max: TextEditingController(text: '$maxMarks'),
+      pass: TextEditingController(text: passStr),
+      teacher: TextEditingController(text: teacher),
+      internalEnabled: internalEnabled,
+    );
+  }
+
+  void _disposeSubjects() {
+    for (final s in _subjects) {
+      s.name.dispose();
+      s.max.dispose();
+      s.pass.dispose();
+      s.teacher.dispose();
+    }
+  }
 
   @override
   void initState() {
@@ -1759,26 +2026,18 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
       _internalEnabled = e.internalEnabled;
       _classIntCtrl.text = '${e.classInternalMax}';
       _subjIntCtrl.text = '${e.subjectInternalMax}';
-      for (final s in _subjects) {
-        s.name.dispose();
-        s.max.dispose();
-        s.teacher.dispose();
-      }
+      _disposeSubjects();
       _subjects
         ..clear()
-        ..addAll(e.subjects.map((s) => (
-              name: TextEditingController(text: s.name),
-              max: TextEditingController(text: '${s.maxMarks}'),
-              teacher: TextEditingController(text: s.teacher),
+        ..addAll(e.subjects.map((s) => _makeRow(
+              name: s.name,
+              maxMarks: s.maxMarks,
+              passMark: s.passMark,
+              teacher: s.teacher,
               internalEnabled: s.internalEnabled,
             )));
       if (_subjects.isEmpty) {
-        _subjects.add((
-          name: TextEditingController(),
-          max: TextEditingController(text: '100'),
-          teacher: TextEditingController(),
-          internalEnabled: true,
-        ));
+        _subjects.add(_makeRow());
       }
     } else {
       _name = TextEditingController(text: widget.defaultExamName ?? 'Class Test 1');
@@ -1807,19 +2066,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
         return false;
       }
       setState(() {
-        for (final s in _subjects) {
-          s.name.dispose();
-          s.max.dispose();
-          s.teacher.dispose();
-        }
+        _disposeSubjects();
         _subjects
           ..clear()
-          ..addAll(rows.map((r) => (
-                name: TextEditingController(text: r.subject),
-                max: TextEditingController(text: '100'),
-                teacher: TextEditingController(text: r.teacher),
-                internalEnabled: true,
-              )));
+          ..addAll(rows.map((r) => _makeRow(name: r.subject, teacher: r.teacher)));
       });
       if (!silent) {
         messenger.showSnackBar(SnackBar(content: Text('Loaded ${rows.length} subject(s) from the timetable.')));
@@ -1857,11 +2107,7 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
     _term.dispose();
     _classIntCtrl.dispose();
     _subjIntCtrl.dispose();
-    for (final s in _subjects) {
-      s.name.dispose();
-      s.max.dispose();
-      s.teacher.dispose();
-    }
+    _disposeSubjects();
     super.dispose();
   }
 
@@ -1877,19 +2123,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
   }
 
   void _populateSubjects(List<String> subjects) {
-    for (final s in _subjects) {
-      s.name.dispose();
-      s.max.dispose();
-      s.teacher.dispose();
-    }
+    _disposeSubjects();
     _subjects.clear();
     for (final subj in subjects) {
-      _subjects.add((
-        name: TextEditingController(text: subj),
-        max: TextEditingController(text: '100'),
-        teacher: TextEditingController(), // real teacher comes from the timetable / "Apply to all"
-        internalEnabled: true,
-      ));
+      _subjects.add(_makeRow(name: subj));
     }
   }
 
@@ -1899,14 +2136,17 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
     if (_subjects.length == 1 && _subjects.first.name.text.trim().isEmpty) {
       _subjects.first.name.text = subj;
     } else {
-      _subjects.add((
-        name: TextEditingController(text: subj),
-        max: TextEditingController(text: '100'),
-        teacher: TextEditingController(),
-        internalEnabled: true,
-      ));
+      _subjects.add(_makeRow(name: subj));
     }
     setState(() {});
+  }
+
+  double? _parsePassMark(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return null;
+    final parsed = double.tryParse(t);
+    if (parsed == null) return null;
+    return parsed.clamp(0, 100).toDouble();
   }
 
   Future<void> _save() async {
@@ -1924,6 +2164,7 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
         .map((s) => ExamSubject(
               name: s.name.text.trim(),
               maxMarks: int.tryParse(s.max.text.trim()) ?? 100,
+              passMark: _parsePassMark(s.pass.text),
               teacher: s.teacher.text.trim(),
               internalEnabled: s.internalEnabled,
             ))
@@ -2209,12 +2450,7 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                   label: const Text('Set all max'),
                 ),
                 TextButton.icon(
-                  onPressed: () => setState(() => _subjects.add((
-                        name: TextEditingController(),
-                        max: TextEditingController(text: '100'),
-                        teacher: TextEditingController(text: _assignedTeacher ?? ''),
-                        internalEnabled: true,
-                      ))),
+                  onPressed: () => setState(() => _subjects.add(_makeRow(teacher: _assignedTeacher ?? ''))),
                   icon: const Icon(LucideIcons.plus, size: 16),
                   label: const Text('Add subject'),
                 ),
@@ -2227,98 +2463,126 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
               final internalTotal = cls + subj;
               return Text(
                 _internalEnabled
-                    ? '“Max Mark” is the external exam max per subject. Uncheck “Int.” on any subject to exclude internal marks ($cls + $subj = $internalTotal) for that subject.'
-                    : '“Max Mark” is the full marks for each subject (internal marks are off for this exam).',
+                    ? '“Max Mark” is the external exam max per subject; “Pass %” is optional (blank uses institute default). Uncheck “Int.” to exclude internal marks ($cls + $subj = $internalTotal).'
+                    : '“Max Mark” is the full marks for each subject; “Pass %” is optional (blank uses institute default).',
                 style: context.typography.bodySmall.copyWith(fontSize: 10.5, color: colors.textSecondary),
               );
             }),
             const Gap(6),
             for (var i = 0; i < _subjects.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Column(
                   children: [
-                    Expanded(
-                      flex: 3,
-                      child: ABMTextField(
-                        label: 'Subject',
-                        hint: 'e.g. Quran',
-                        controller: _subjects[i].name,
-                      ),
-                    ),
-                    const Gap(8),
-                    Expanded(
-                      flex: 2,
-                      child: ABMTextField(
-                        label: 'Max Mark',
-                        hint: 'e.g. 25',
-                        controller: _subjects[i].max,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    const Gap(8),
-                    Expanded(
-                      flex: 3,
-                      child: ABMTextField(
-                        label: 'Subject Teacher',
-                        hint: 'e.g. Ustadh Ahmed',
-                        controller: _subjects[i].teacher,
-                      ),
-                    ),
-                    if (_internalEnabled && (cr?.internalMarksEnabled ?? true)) ...[
-                      const Gap(4),
-                      Tooltip(
-                        message: _subjects[i].internalEnabled
-                            ? 'Internal marks included (tap to exclude for this subject)'
-                            : 'Internal marks excluded (external only — tap to include)',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => setState(() {
-                            final cur = _subjects[i];
-                            _subjects[i] = (
-                              name: cur.name,
-                              max: cur.max,
-                              teacher: cur.teacher,
-                              internalEnabled: !cur.internalEnabled,
-                            );
-                          }),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: _subjects[i].internalEnabled
-                                  ? colors.primary.withValues(alpha: 0.1)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: _subjects[i].internalEnabled ? colors.primary : colors.border,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _subjects[i].internalEnabled ? LucideIcons.checkSquare : LucideIcons.square,
-                                  size: 14,
-                                  color: _subjects[i].internalEnabled ? colors.primary : colors.textSecondary,
-                                ),
-                                const Text('Int.', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
-                              ],
-                            ),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 4,
+                          child: ABMTextField(
+                            label: 'Subject',
+                            hint: 'e.g. Quran',
+                            controller: _subjects[i].name,
                           ),
                         ),
-                      ),
-                    ],
-                    if (_subjects.length > 1)
-                      IconButton(
-                        icon: Icon(LucideIcons.x, size: 18, color: colors.red),
-                        onPressed: () => setState(() {
-                          _subjects[i].name.dispose();
-                          _subjects[i].max.dispose();
-                          _subjects[i].teacher.dispose();
-                          _subjects.removeAt(i);
-                        }),
-                      ),
+                        const Gap(8),
+                        Expanded(
+                          flex: 2,
+                          child: ABMTextField(
+                            label: 'Max Mark',
+                            hint: 'e.g. 25',
+                            controller: _subjects[i].max,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const Gap(8),
+                        Expanded(
+                          flex: 2,
+                          child: ABMTextField(
+                            label: 'Pass %',
+                            hint: '${(ref.watch(gradeSchemeProvider).value?.passMark ?? 40).toInt()}%',
+                            controller: _subjects[i].pass,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Gap(8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ABMTextField(
+                            label: 'Subject Teacher',
+                            hint: 'e.g. Ustadh Ahmed',
+                            controller: _subjects[i].teacher,
+                          ),
+                        ),
+                        if (_internalEnabled && (cr?.internalMarksEnabled ?? true)) ...[
+                          const Gap(8),
+                          Tooltip(
+                            message: _subjects[i].internalEnabled
+                                ? 'Internal marks included (tap to exclude for this subject)'
+                                : 'Internal marks excluded (external only — tap to include)',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => setState(() {
+                                final cur = _subjects[i];
+                                _subjects[i] = (
+                                  name: cur.name,
+                                  max: cur.max,
+                                  pass: cur.pass,
+                                  teacher: cur.teacher,
+                                  internalEnabled: !cur.internalEnabled,
+                                );
+                              }),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: _subjects[i].internalEnabled
+                                      ? colors.primary.withValues(alpha: 0.1)
+                                      : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: _subjects[i].internalEnabled ? colors.primary : colors.border,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _subjects[i].internalEnabled ? LucideIcons.checkSquare : LucideIcons.square,
+                                      size: 14,
+                                      color: _subjects[i].internalEnabled ? colors.primary : colors.textSecondary,
+                                    ),
+                                    const Text('Int.', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_subjects.length > 1) ...[
+                          const Gap(4),
+                          IconButton(
+                            icon: Icon(LucideIcons.x, size: 18, color: colors.red),
+                            tooltip: 'Remove subject',
+                            onPressed: () => setState(() {
+                              _subjects[i].name.dispose();
+                              _subjects[i].max.dispose();
+                              _subjects[i].pass.dispose();
+                              _subjects[i].teacher.dispose();
+                              _subjects.removeAt(i);
+                            }),
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -2735,6 +2999,89 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
     }
   }
 
+  List<StudentModel> _filteredSortedStudents(
+    List<StudentModel> allStudents,
+    Map<String, ExamResult> resultsByStudent,
+    double passMark,
+  ) {
+    final list = allStudents.where((s) {
+      final r = resultsByStudent[s.id];
+      if (_search.isNotEmpty) {
+        final q = _search.toLowerCase();
+        if (!s.fullName.toLowerCase().contains(q) && !s.admissionNumber.toLowerCase().contains(q)) {
+          return false;
+        }
+      }
+      if (_statusFilter == 'Graded' && (r == null || r.maxTotal <= 0)) return false;
+      if (_statusFilter == 'Pending' && (r != null && r.maxTotal > 0)) return false;
+      if (_statusFilter == 'Passed' && !GradeScheme.resultPassed(_exam, r, passMark)) return false;
+      if (_statusFilter == 'Failed' && (r == null || r.maxTotal <= 0 || GradeScheme.resultPassed(_exam, r, passMark))) {
+        return false;
+      }
+      if (_gradeFilter != 'All' && r?.grade != _gradeFilter) return false;
+      return true;
+    }).toList();
+
+    list.sort((a, b) {
+      final ra = resultsByStudent[a.id];
+      final rb = resultsByStudent[b.id];
+      if (_sortBy == 'Rank') {
+        if (ra != null && rb != null) return rb.percentage.compareTo(ra.percentage);
+        if (ra != null) return -1;
+        if (rb != null) return 1;
+        return a.fullName.compareTo(b.fullName);
+      }
+      if (_sortBy == 'Name') return a.fullName.compareTo(b.fullName);
+      return a.admissionNumber.compareTo(b.admissionNumber);
+    });
+    return list;
+  }
+
+  Future<void> _exportGazette({required bool asExcel, GradeScheme? gradeScheme}) async {
+    final allStudents = ref.read(_examRosterProvider(ExamRosterQuery(
+      classroom: widget.exam.classroom,
+      shift: _selectedShift == 'All' ? null : _selectedShift,
+    ))).value ?? const <StudentModel>[];
+    final results = ref.read(examResultsProvider(widget.exam.id)).value ?? const <ExamResult>[];
+    final passMark = gradeScheme?.passMark ?? 40;
+    final resultsByStudent = {for (final r in results) r.studentId: r};
+    final exportStudents = _filteredSortedStudents(allStudents, resultsByStudent, passMark);
+    if (exportStudents.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No student records to export.')));
+      return;
+    }
+    final exportResults = [
+      for (final s in exportStudents)
+        if (resultsByStudent[s.id] != null) resultsByStudent[s.id]!,
+    ];
+
+    if (!asExcel) {
+      await printClassResultGazette(
+        exam: _exam,
+        results: exportResults,
+        students: exportStudents,
+        scheme: gradeScheme,
+      );
+      return;
+    }
+
+    final bytes = buildClassResultGazetteExcelBytes(
+      exam: _exam,
+      results: exportResults,
+      students: exportStudents,
+      scheme: gradeScheme,
+    );
+    if (bytes == null || !mounted) return;
+    final safeName = '${_exam.name}_${_exam.classroom}_${_exam.shift}'.replaceAll(RegExp(r'[^\w\-]+'), '_');
+    await exportFileBytes(
+      context: context,
+      bytes: bytes,
+      filename: '${safeName}_Results.xlsx',
+      mimeType: kExcelMimeType,
+      shareText: '${_exam.name} · ${_exam.classroom} (${_exam.shift}) Results',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -2790,6 +3137,34 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   ),
                 ),
                 const Gap(8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final res = await showDialog<Exam>(
+                      context: context,
+                      builder: (_) => _SubjectPassMarksDialog(exam: _exam, defaultPassMark: passMark),
+                    );
+                    if (res != null && mounted) {
+                      setState(() => _exam = res);
+                      ref.invalidate(examResultsProvider(_exam.id));
+                      ref.invalidate(examsListProvider);
+                      ref.invalidate(examsPageProvider);
+                    }
+                  },
+                  icon: const Icon(LucideIcons.sliders, size: 14, color: Colors.white),
+                  label: Text(
+                    () {
+                      final n = _exam.subjects.where((s) => s.passMark != null).length;
+                      return n > 0 ? 'Subject Pass ($n)' : 'Subject Pass';
+                    }(),
+                    style: const TextStyle(fontSize: 12, color: Colors.white),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const Gap(8),
               ],
               if (access.canEditAll) ...[
                 OutlinedButton.icon(
@@ -2811,24 +3186,23 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                 const Gap(8),
               ],
               FilledButton.icon(
-                onPressed: () {
-                  final students = rosterAsync.value ?? const <StudentModel>[];
-                  final results = resultsAsync.value ?? const <ExamResult>[];
-                  if (students.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No student records to export.')));
-                    return;
-                  }
-                  printClassResultGazette(
-                    exam: _exam,
-                    results: results,
-                    students: students,
-                    scheme: gradeScheme,
-                  );
-                },
-                icon: const Icon(LucideIcons.fileSpreadsheet, size: 15),
-                label: const Text('Export Gazette PDF', style: TextStyle(fontSize: 12)),
+                onPressed: () => _exportGazette(asExcel: false, gradeScheme: gradeScheme),
+                icon: const Icon(LucideIcons.fileText, size: 15),
+                label: const Text('Gazette PDF', style: TextStyle(fontSize: 12)),
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const Gap(6),
+              FilledButton.icon(
+                onPressed: () => _exportGazette(asExcel: true, gradeScheme: gradeScheme),
+                icon: const Icon(LucideIcons.fileSpreadsheet, size: 15),
+                label: const Text('Excel', style: TextStyle(fontSize: 12)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF15803D),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -2880,7 +3254,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   topperStudent = allStudents.where((s) => s.id == topperResult?.studentId).firstOrNull;
                 }
 
-                final passedCount = gradedResults.where((r) => r.percentage >= passMark).length;
+                final passedCount = gradedResults.where((r) => GradeScheme.resultPassed(_exam, r, passMark)).length;
                 final passRate = gradedResults.isNotEmpty ? (passedCount / gradedResults.length) * 100 : 0.0;
 
                 // Grade Breakdown map (driven by configured bands + any existing result grades)
@@ -2893,46 +3267,8 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   }
                 }
 
-                // Filter & Sort students
-                var displayStudents = allStudents.where((s) {
-                  final r = resultsByStudent[s.id];
-
-                  // Search filter
-                  if (_search.isNotEmpty) {
-                    final q = _search.toLowerCase();
-                    final matchName = s.fullName.toLowerCase().contains(q);
-                    final matchId = (s.admissionNumber).toLowerCase().contains(q);
-                    if (!matchName && !matchId) return false;
-                  }
-
-                  // Status filter
-                  if (_statusFilter == 'Graded' && (r == null || r.maxTotal <= 0)) return false;
-                  if (_statusFilter == 'Pending' && (r != null && r.maxTotal > 0)) return false;
-                  if (_statusFilter == 'Passed' && (r == null || r.maxTotal <= 0 || r.percentage < passMark)) return false;
-                  if (_statusFilter == 'Failed' && (r == null || r.maxTotal <= 0 || r.percentage >= passMark)) return false;
-
-                  // Grade filter
-                  if (_gradeFilter != 'All' && r?.grade != _gradeFilter) return false;
-
-                  return true;
-                }).toList();
-
-                // Sort students
-                displayStudents.sort((a, b) {
-                  final ra = resultsByStudent[a.id];
-                  final rb = resultsByStudent[b.id];
-
-                  if (_sortBy == 'Rank') {
-                    if (ra != null && rb != null) return rb.percentage.compareTo(ra.percentage);
-                    if (ra != null) return -1;
-                    if (rb != null) return 1;
-                    return a.fullName.compareTo(b.fullName);
-                  } else if (_sortBy == 'Name') {
-                    return a.fullName.compareTo(b.fullName);
-                  } else {
-                    return (a.admissionNumber).compareTo(b.admissionNumber);
-                  }
-                });
+                // Filter & Sort students (shared with Gazette PDF & Excel exports)
+                final displayStudents = _filteredSortedStudents(allStudents, resultsByStudent, passMark);
 
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
@@ -3261,6 +3597,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                     else if (_viewMode == _ResultViewMode.matrix)
                       _ExamMarksMatrixTable(
                         exam: _exam,
+                        passMark: passMark,
                         students: displayStudents,
                         resultsByStudent: resultsByStudent,
                         onEditMarks: (student, res) async {
@@ -3284,6 +3621,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                     else
                       _ExamSubjectAnalyticsView(
                         exam: _exam,
+                        passMark: passMark,
                         results: results,
                         students: allStudents,
                       ),
@@ -3473,9 +3811,21 @@ class _StudentResultDetailedCard extends StatelessWidget {
                 ),
               ),
 
-              // Grade badge or Pending pill
+              // Grade & Pass/Fail badges or Pending pill
               if (result != null)
-                AbmStatusPill(label: result!.grade, color: gradeColor(context, result!.grade))
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (result!.maxTotal > 0) ...[
+                      AbmStatusPill(
+                        label: GradeScheme.resultPassed(exam, result, passMark) ? 'PASS' : 'FAIL',
+                        color: GradeScheme.resultPassed(exam, result, passMark) ? colors.green : colors.red,
+                      ),
+                      const Gap(6),
+                    ],
+                    AbmStatusPill(label: result!.grade, color: gradeColor(context, result!.grade)),
+                  ],
+                )
               else
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -3524,7 +3874,8 @@ class _StudentResultDetailedCard extends StatelessWidget {
                 final max = subj != null ? exam.subjectMaxTotal(subj) : 100;
                 final earned = (subj != null && exam.hasInternalFor(subj)) ? m.combined : m.score;
                 final pct = max > 0 ? (earned / max) * 100 : 0;
-                final isPassing = pct >= passMark;
+                final subjPass = subj?.effectivePassMark(passMark) ?? passMark;
+                final isPassing = pct >= subjPass;
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
@@ -3611,12 +3962,14 @@ class _StudentResultDetailedCard extends StatelessWidget {
 class _ExamMarksMatrixTable extends StatelessWidget {
   const _ExamMarksMatrixTable({
     required this.exam,
+    required this.passMark,
     required this.students,
     required this.resultsByStudent,
     required this.onEditMarks,
   });
 
   final Exam exam;
+  final double passMark;
   final List<StudentModel> students;
   final Map<String, ExamResult> resultsByStudent;
   final void Function(StudentModel student, ExamResult? existing) onEditMarks;
@@ -3641,9 +3994,14 @@ class _ExamMarksMatrixTable extends StatelessWidget {
             const DataColumn(label: Text('Student Name', style: TextStyle(fontWeight: FontWeight.bold))),
             const DataColumn(label: Text('Shift', style: TextStyle(fontWeight: FontWeight.bold))),
             ...exam.subjects.map(
-              (s) => DataColumn(
-                label: Text('${s.name}\n(${exam.subjectMaxTotal(s)})', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-              ),
+              (s) {
+                final pmTxt = s.passMark != null
+                    ? ' · ≥${s.passMark! % 1 == 0 ? s.passMark!.toInt() : s.passMark}%'
+                    : '';
+                return DataColumn(
+                  label: Text('${s.name}\n(${exam.subjectMaxTotal(s)}$pmTxt)', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                );
+              },
             ),
             const DataColumn(label: Text('Total', style: TextStyle(fontWeight: FontWeight.bold))),
             const DataColumn(label: Text('%', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -3676,6 +4034,8 @@ class _ExamMarksMatrixTable extends StatelessWidget {
           final hasInt = exam.hasInternalFor(subj);
           final score = mk == null ? null : (hasInt ? mk.combined : mk.score);
           final max = exam.subjectMaxTotal(subj);
+          final subjPass = subj.effectivePassMark(passMark);
+          final failed = score != null && max > 0 && (score / max) * 100 < subjPass;
           return DataCell(
             Center(
               child: Text(
@@ -3683,7 +4043,7 @@ class _ExamMarksMatrixTable extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
-                  color: score != null && max > 0 && score < (max * 0.4) ? colors.red : colors.textPrimary,
+                  color: failed ? colors.red : colors.textPrimary,
                 ),
               ),
             ),
@@ -3693,14 +4053,19 @@ class _ExamMarksMatrixTable extends StatelessWidget {
         DataCell(Text(result != null ? '${result.percentage}%' : '-', style: const TextStyle(fontWeight: FontWeight.bold))),
         DataCell(
           result != null
-              ? Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: gradeColor(context, result.grade).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(result.grade, style: TextStyle(fontWeight: FontWeight.bold, color: gradeColor(context, result.grade))),
-                )
+              ? () {
+                  final passed = GradeScheme.resultPassed(exam, result, passMark);
+                  final label = result.maxTotal > 0 ? (passed ? result.grade : 'F') : result.grade;
+                  final col = (result.maxTotal > 0 && !passed) ? colors.red : gradeColor(context, label);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: col.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: col)),
+                  );
+                }()
               : const Text('-'),
         ),
         DataCell(
@@ -3720,11 +4085,13 @@ class _ExamMarksMatrixTable extends StatelessWidget {
 class _ExamSubjectAnalyticsView extends StatelessWidget {
   const _ExamSubjectAnalyticsView({
     required this.exam,
+    required this.passMark,
     required this.results,
     required this.students,
   });
 
   final Exam exam;
+  final double passMark;
   final List<ExamResult> results;
   final List<StudentModel> students;
 
@@ -3732,6 +4099,8 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final typography = context.typography;
+    final studentIds = {for (final s in students) s.id};
+    final scopedResults = results.where((r) => studentIds.contains(r.studentId)).toList();
 
     return ListView.separated(
       shrinkWrap: true,
@@ -3740,19 +4109,24 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
       separatorBuilder: (_, _) => const Gap(12),
       itemBuilder: (_, i) {
         final subj = exam.subjects[i];
+        final max = exam.subjectMaxTotal(subj);
+        final subjPass = subj.effectivePassMark(passMark);
+        final hasInt = exam.hasInternalFor(subj);
 
         // Gather scores for this subject
         final scores = <num>[];
-        for (final r in results) {
+        for (final r in scopedResults) {
           final m = r.marks.where((mk) => mk.subject == subj.name).firstOrNull;
-          if (m != null) scores.add(m.score);
+          if (m != null) scores.add(hasInt ? m.combined : m.score);
         }
 
         final count = scores.length;
         final avg = count > 0 ? scores.reduce((a, b) => a + b) / count : 0.0;
         final highest = count > 0 ? scores.reduce((a, b) => a > b ? a : b) : 0;
         final lowest = count > 0 ? scores.reduce((a, b) => a < b ? a : b) : 0;
-        final passingCount = count > 0 ? scores.where((s) => s >= (subj.maxMarks * 0.4)).length : 0;
+        final passingCount = count > 0 && max > 0
+            ? scores.where((s) => (s / max) * 100 >= subjPass).length
+            : 0;
         final passPct = count > 0 ? (passingCount / count) * 100 : 0.0;
 
         return Container(
@@ -3962,18 +4336,24 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     final e = _exam;
     num total = 0;
     num maxTotal = 0;
+    bool anySubjFailed = false;
+    final scheme = ref.read(gradeSchemeProvider).value ?? GradeScheme.fallback;
     for (final s in e.subjects) {
       final hasInt = e.hasInternalFor(s);
       num val = _clamp(_ctrls[s.name]?.text, s.maxMarks);
       if (hasInt) {
         val += _clamp(_classCtrls[s.name]?.text, e.classInternalMax) + _clamp(_subjCtrls[s.name]?.text, e.subjectInternalMax);
       }
+      final subjMax = s.maxMarks + (hasInt ? e.internalMax : 0);
+      final subjPass = s.effectivePassMark(scheme.passMark);
+      if (subjMax > 0 && (val / subjMax) * 100 < subjPass) {
+        anySubjFailed = true;
+      }
       total += val;
-      maxTotal += s.maxMarks + (hasInt ? e.internalMax : 0);
+      maxTotal += subjMax;
     }
     final pct = maxTotal > 0 ? (total / maxTotal) * 100 : 0.0;
-    final scheme = ref.read(gradeSchemeProvider).value ?? GradeScheme.fallback;
-    final g = scheme.gradeFor(pct);
+    final g = (anySubjFailed || pct < scheme.passMark) ? scheme.failingGrade : scheme.gradeFor(pct);
     final nextTotal = (total * 10).round() / 10;
     final nextPct = (pct * 10).round() / 10;
 
@@ -4673,6 +5053,213 @@ class _GradeSchemeDialogState extends ConsumerState<_GradeSchemeDialog> {
         FilledButton(
           onPressed: _saving || _loading ? null : _save,
           child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Per-subject pass mark CRUD dialog (Create / Read / Update / Reset to Default)
+/// for a specific [Exam]. Leaving any subject empty clears its override so it
+/// inherits [defaultPassMark].
+class _SubjectPassMarksDialog extends ConsumerStatefulWidget {
+  const _SubjectPassMarksDialog({
+    required this.exam,
+    required this.defaultPassMark,
+  });
+
+  final Exam exam;
+  final double defaultPassMark;
+
+  @override
+  ConsumerState<_SubjectPassMarksDialog> createState() => _SubjectPassMarksDialogState();
+}
+
+class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog> {
+  late final Map<String, TextEditingController> _ctrls;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrls = {
+      for (final s in widget.exam.subjects)
+        s.name: TextEditingController(
+          text: s.passMark == null
+              ? ''
+              : (s.passMark! % 1 == 0 ? '${s.passMark!.toInt()}' : '${s.passMark}'),
+        ),
+    };
+  }
+
+  @override
+  void dispose() {
+    for (final c in _ctrls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final payload = <String, double?>{};
+    for (final s in widget.exam.subjects) {
+      final raw = _ctrls[s.name]?.text.trim() ?? '';
+      if (raw.isEmpty) {
+        payload[s.name] = null;
+      } else {
+        final parsed = double.tryParse(raw);
+        if (parsed == null || parsed < 0 || parsed > 100) {
+          messenger.showSnackBar(
+            SnackBar(content: Text('Enter a valid pass % (0–100) for ${s.name}, or leave blank for default.')),
+          );
+          return;
+        }
+        payload[s.name] = (parsed * 100).round() / 100;
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      final updated = await ref
+          .read(examRepositoryProvider)
+          .updateSubjectPassMarks(widget.exam.id, payload);
+      if (mounted) Navigator.of(context).pop(updated);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final def = widget.defaultPassMark;
+    final defStr = def % 1 == 0 ? '${def.toInt()}' : '$def';
+
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(LucideIcons.sliders, size: 18),
+          Gap(8),
+          Expanded(child: Text('Per-Subject Pass Marks')),
+        ],
+      ),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Override the pass % for individual subjects, or leave blank / reset to use the institute default ($defStr%). Saving recalculates exam grades automatically.',
+                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+              ),
+              const Gap(8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() {
+                            for (final c in _ctrls.values) {
+                              c.clear();
+                            }
+                          }),
+                  icon: const Icon(LucideIcons.rotateCcw, size: 14),
+                  label: Text('Reset All to $defStr%', style: const TextStyle(fontSize: 12)),
+                ),
+              ),
+              const Gap(4),
+              for (final s in widget.exam.subjects)
+                Builder(
+                  builder: (_) {
+                    final ctrl = _ctrls[s.name]!;
+                    final customVal = double.tryParse(ctrl.text.trim());
+                    final effPass = customVal != null ? customVal.clamp(0, 100).toDouble() : def;
+                    final max = widget.exam.subjectMaxTotal(s);
+                    final minScore = (max * effPass) / 100;
+                    final minStr = minScore % 1 == 0 ? '${minScore.toInt()}' : minScore.toStringAsFixed(1);
+                    final isCustom = ctrl.text.trim().isNotEmpty;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: isCustom ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isCustom ? const Color(0xFFFDE68A) : colors.border,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                const Gap(2),
+                                Text(
+                                  'Max: $max  ·  Min to pass: $minStr ($effPass%)${isCustom ? ' · Custom' : ' · Default'}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isCustom ? const Color(0xFFB45309) : colors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Gap(8),
+                          SizedBox(
+                            width: 82,
+                            child: TextField(
+                              controller: ctrl,
+                              enabled: !_saving,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
+                              textAlign: TextAlign.center,
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: const OutlineInputBorder(),
+                                hintText: '$defStr%',
+                                suffixText: '%',
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: (!_saving && isCustom)
+                                ? () => setState(() => ctrl.clear())
+                                : null,
+                            icon: const Icon(LucideIcons.rotateCcw, size: 15),
+                            tooltip: 'Reset to default ($defStr%)',
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: _saving
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Text('Save'),
         ),
       ],
     );

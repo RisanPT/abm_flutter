@@ -151,6 +151,7 @@ class TeacherModel {
       };
 
   bool get isHeadMaster => teacherType == 'Head Master' || title.toLowerCase().contains('head master');
+  bool get isNonTeachingStaff => teacherType == 'Non-Teaching Staff';
 
   bool get hasShift1 => shift.any((s) {
         final clean = s.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');

@@ -35,6 +35,7 @@ class TeacherManagementScreen extends ConsumerStatefulWidget {
 
 class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScreen> {
   final _searchController = TextEditingController();
+  final _searchFocusNode = FocusNode();
   String _query = '';
   String? _selectedTeacherId;
   String _selectedShiftFilter = 'All';
@@ -44,6 +45,7 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -74,6 +76,29 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
     await Printing.layoutPdf(onLayout: (_) => pdf.save());
   }
 
+  List<TeacherModel> _filteredTeachers(List<TeacherModel> allItems) {
+    return allItems.where((t) {
+      if (_query.isNotEmpty) {
+        final q = _query.toLowerCase();
+        final match = t.fullName.toLowerCase().contains(q) ||
+            t.employeeId.toLowerCase().contains(q) ||
+            t.email.toLowerCase().contains(q) ||
+            t.specialty.toLowerCase().contains(q);
+        if (!match) return false;
+      }
+      if (_selectedShiftFilter == 'Shift 1') {
+        return !t.isNonTeachingStaff && t.hasShift1 && !t.isDualShift;
+      } else if (_selectedShiftFilter == 'Shift 2') {
+        return !t.isNonTeachingStaff && t.hasShift2 && !t.isDualShift;
+      } else if (_selectedShiftFilter == 'Shift 1 + Shift 2') {
+        return !t.isNonTeachingStaff && t.isDualShift;
+      } else if (_selectedShiftFilter == 'Non-Teaching') {
+        return t.isNonTeachingStaff;
+      }
+      return true;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -82,6 +107,138 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
     // Unfiltered full list drives the summary stats so the "Total Teachers"
     // count / payroll stay accurate even while the directory is filtered.
     final allTeachers = ref.watch(teacherListProvider('')).value;
+
+    final dir = teachersAsync.value;
+    final allItems = allTeachers ?? dir?.items ?? const <TeacherModel>[];
+    final displayedTeachers = _filteredTeachers(allItems);
+
+    Widget buildBody() {
+      if (allTeachers == null && teachersAsync.isLoading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (allTeachers == null && teachersAsync.hasError) {
+        return Center(child: Text('Failed to load teachers. ${friendlyErrorMessage(teachersAsync.error!)}'));
+      }
+      if (allItems.isEmpty) {
+        return _TeacherEmptyState(onAdd: () => _showTeacherForm(context));
+      }
+
+      final countAll = allItems.length;
+      final countShift1 = allItems.where((t) => !t.isNonTeachingStaff && t.hasShift1 && !t.isDualShift).length;
+      final countShift2 = allItems.where((t) => !t.isNonTeachingStaff && t.hasShift2 && !t.isDualShift).length;
+      final countDual = allItems.where((t) => !t.isNonTeachingStaff && t.isDualShift).length;
+      final countNonTeaching = allItems.where((t) => t.isNonTeachingStaff).length;
+
+      final selectedTeacher = _resolveSelectedTeacher(displayedTeachers);
+      final statsSource = allItems;
+      void goToPage(int p) =>
+          ref.read(teacherDirectoryProvider(_query).notifier).goToPage(p);
+
+      final shiftCounts = {
+        'All': countAll,
+        'Shift 1': countShift1,
+        'Shift 2': countShift2,
+        'Shift 1 + Shift 2': countDual,
+        'Non-Teaching': countNonTeaching,
+      };
+
+      final pageNum = dir?.page ?? 1;
+      final totalPages = dir?.totalPages ?? 1;
+      final pageLoading = dir?.pageLoading ?? false;
+
+      if (context.isMobile) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _TeacherStatsBar(teachers: statsSource),
+            const Gap(16),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 100),
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 260, maxHeight: 400),
+                    child: _TeacherDirectory(
+                      teachers: displayedTeachers,
+                      totalCount: displayedTeachers.length,
+                      isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
+                      page: pageNum,
+                      totalPages: totalPages,
+                      pageLoading: pageLoading,
+                      onPage: goToPage,
+                      selectedTeacherId: _selectedTeacherId,
+                      selectedShift: _selectedShiftFilter,
+                      onShiftChanged: (shift) =>
+                          setState(() => _selectedShiftFilter = shift),
+                      shiftCounts: shiftCounts,
+                      onSelect: (teacher) =>
+                          setState(() => _selectedTeacherId = teacher.id),
+                      onEdit: (teacher) => _showTeacherForm(context, teacher),
+                      onDelete: (teacher) => _deleteTeacher(context, teacher),
+                    ),
+                  ),
+                  const Gap(16),
+                  if (selectedTeacher != null)
+                    _TeacherDetailsCard(
+                      teacher: selectedTeacher,
+                      onEdit: () => _showTeacherForm(context, selectedTeacher),
+                      onDelete: () => _deleteTeacher(context, selectedTeacher),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _TeacherStatsBar(teachers: statsSource),
+          const Gap(20),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 360,
+                  child: _TeacherDirectory(
+                    teachers: displayedTeachers,
+                    totalCount: displayedTeachers.length,
+                    isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
+                    page: pageNum,
+                    totalPages: totalPages,
+                    pageLoading: pageLoading,
+                    onPage: goToPage,
+                    selectedTeacherId: _selectedTeacherId,
+                    selectedShift: _selectedShiftFilter,
+                    onShiftChanged: (shift) =>
+                        setState(() => _selectedShiftFilter = shift),
+                    shiftCounts: shiftCounts,
+                    onSelect: (teacher) =>
+                        setState(() => _selectedTeacherId = teacher.id),
+                    onEdit: (teacher) => _showTeacherForm(context, teacher),
+                    onDelete: (teacher) => _deleteTeacher(context, teacher),
+                  ),
+                ),
+                const Gap(20),
+                Expanded(
+                  child: selectedTeacher == null
+                      ? const SizedBox.shrink()
+                      : _TeacherDetailsCard(
+                          teacher: selectedTeacher,
+                          onEdit: () =>
+                              _showTeacherForm(context, selectedTeacher),
+                          onDelete: () =>
+                              _deleteTeacher(context, selectedTeacher),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -94,164 +251,32 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
             context.isMobile ? 16 : 24,
             0,
           ),
-          child: teachersAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(child: Text('Failed to load teachers. ${friendlyErrorMessage(error)}')),
-          data: (dir) {
-            final allItems = allTeachers ?? dir.items;
-
-            if (allItems.isEmpty) {
-              return _TeacherEmptyState(onAdd: () => _showTeacherForm(context));
-            }
-
-            final countAll = allItems.length;
-            final countShift1 = allItems.where((t) => t.hasShift1 && !t.isDualShift).length;
-            final countShift2 = allItems.where((t) => t.hasShift2 && !t.isDualShift).length;
-            final countDual = allItems.where((t) => t.isDualShift).length;
-
-            final displayedTeachers = allItems.where((t) {
-              if (_query.isNotEmpty) {
-                final q = _query.toLowerCase();
-                final match = t.fullName.toLowerCase().contains(q) ||
-                    t.employeeId.toLowerCase().contains(q) ||
-                    t.email.toLowerCase().contains(q) ||
-                    t.specialty.toLowerCase().contains(q);
-                if (!match) return false;
-              }
-              if (_selectedShiftFilter == 'Shift 1') {
-                return t.hasShift1 && !t.isDualShift;
-              } else if (_selectedShiftFilter == 'Shift 2') {
-                return t.hasShift2 && !t.isDualShift;
-              } else if (_selectedShiftFilter == 'Shift 1 + Shift 2') {
-                return t.isDualShift;
-              }
-              return true;
-            }).toList();
-
-            final selectedTeacher = _resolveSelectedTeacher(displayedTeachers);
-            final statsSource = allItems;
-            void goToPage(int p) =>
-                ref.read(teacherDirectoryProvider(_query).notifier).goToPage(p);
-
-            final shiftCounts = {
-              'All': countAll,
-              'Shift 1': countShift1,
-              'Shift 2': countShift2,
-              'Shift 1 + Shift 2': countDual,
-            };
-
-            if (context.isMobile) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _TeacherScreenHeader(
-                    searchController: _searchController,
-                    onSearchChanged: _onSearchChanged,
-                    onAddTeacher: () => _showTeacherForm(context),
-                    onExportPdf: () => _exportTeachersPdf(displayedTeachers),
-                  ),
-                  const Gap(16),
-                  _TeacherStatsBar(teachers: statsSource),
-                  const Gap(16),
-                  Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.only(bottom: context.isMobile ? 100 : 16),
-                      children: [
-                        // Use constrained box so the directory has a sensible
-                        // height range on mobile — not a fixed 360px.
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 260, maxHeight: 400),
-                          child: _TeacherDirectory(
-                            teachers: displayedTeachers,
-                            totalCount: displayedTeachers.length,
-                            isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
-                            page: dir.page,
-                            totalPages: dir.totalPages,
-                            pageLoading: dir.pageLoading,
-                            onPage: goToPage,
-                            selectedTeacherId: _selectedTeacherId,
-                            selectedShift: _selectedShiftFilter,
-                            onShiftChanged: (shift) =>
-                                setState(() => _selectedShiftFilter = shift),
-                            shiftCounts: shiftCounts,
-                            onSelect: (teacher) =>
-                                setState(() => _selectedTeacherId = teacher.id),
-                            onEdit: (teacher) => _showTeacherForm(context, teacher),
-                            onDelete: (teacher) => _deleteTeacher(context, teacher),
-                          ),
-                        ),
-                        const Gap(16),
-                        if (selectedTeacher != null)
-                          _TeacherDetailsCard(
-                            teacher: selectedTeacher,
-                            onEdit: () => _showTeacherForm(context, selectedTeacher),
-                            onDelete: () => _deleteTeacher(context, selectedTeacher),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            }
-
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _TeacherScreenHeader(
-                  searchController: _searchController,
-                  onSearchChanged: _onSearchChanged,
-                  onAddTeacher: () => _showTeacherForm(context),
-                  onExportPdf: () => _exportTeachersPdf(displayedTeachers),
-                ),
-                const Gap(20),
-                _TeacherStatsBar(teachers: statsSource),
-                const Gap(20),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 360,
-                        child: _TeacherDirectory(
-                          teachers: displayedTeachers,
-                          totalCount: displayedTeachers.length,
-                          isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
-                          page: dir.page,
-                          totalPages: dir.totalPages,
-                          pageLoading: dir.pageLoading,
-                          onPage: goToPage,
-                          selectedTeacherId: _selectedTeacherId,
-                          selectedShift: _selectedShiftFilter,
-                          onShiftChanged: (shift) =>
-                              setState(() => _selectedShiftFilter = shift),
-                          shiftCounts: shiftCounts,
-                          onSelect: (teacher) =>
-                              setState(() => _selectedTeacherId = teacher.id),
-                          onEdit: (teacher) => _showTeacherForm(context, teacher),
-                          onDelete: (teacher) => _deleteTeacher(context, teacher),
-                        ),
-                      ),
-                      const Gap(20),
-                      Expanded(
-                        child: selectedTeacher == null
-                            ? const SizedBox.shrink()
-                            : _TeacherDetailsCard(
-                                teacher: selectedTeacher,
-                                onEdit: () =>
-                                    _showTeacherForm(context, selectedTeacher),
-                                onDelete: () =>
-                                    _deleteTeacher(context, selectedTeacher),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
+          // Keep the header & search TextField mounted outside async data
+          // loading so typing or pressing Enter never drops input focus.
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _TeacherScreenHeader(
+                searchController: _searchController,
+                searchFocusNode: _searchFocusNode,
+                onSearchChanged: _onSearchChanged,
+                onSearchSubmitted: _onSearchSubmitted,
+                onClearSearch: () {
+                  _searchDebounce?.cancel();
+                  _searchController.clear();
+                  setState(() => _query = '');
+                  _searchFocusNode.requestFocus();
+                },
+                onAddTeacher: () => _showTeacherForm(context),
+                onExportPdf: displayedTeachers.isEmpty
+                    ? null
+                    : () => _exportTeachersPdf(displayedTeachers),
+              ),
+              Gap(context.isMobile ? 16 : 20),
+              Expanded(child: buildBody()),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -272,6 +297,14 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       if (mounted) setState(() => _query = value.trim());
     });
+  }
+
+  void _onSearchSubmitted(String value) {
+    _searchDebounce?.cancel();
+    if (mounted) {
+      setState(() => _query = value.trim());
+      _searchFocusNode.requestFocus();
+    }
   }
 
   Future<void> _showTeacherForm(
@@ -344,13 +377,19 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
 class _TeacherScreenHeader extends StatelessWidget {
   const _TeacherScreenHeader({
     required this.searchController,
+    required this.searchFocusNode,
     required this.onSearchChanged,
+    required this.onSearchSubmitted,
+    required this.onClearSearch,
     required this.onAddTeacher,
     this.onExportPdf,
   });
 
   final TextEditingController searchController;
+  final FocusNode searchFocusNode;
   final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String> onSearchSubmitted;
+  final VoidCallback onClearSearch;
   final VoidCallback onAddTeacher;
   final VoidCallback? onExportPdf;
 
@@ -370,21 +409,35 @@ class _TeacherScreenHeader extends StatelessWidget {
       ],
     );
 
-    final search = TextField(
-      controller: searchController,
-      onChanged: onSearchChanged,
-      decoration: InputDecoration(
-        hintText: 'Search teachers...',
-        prefixIcon: const Icon(Icons.search),
-        filled: true,
-        fillColor: context.colors.cardBackground,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: context.colors.border),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: context.colors.border),
+    final search = ValueListenableBuilder<TextEditingValue>(
+      valueListenable: searchController,
+      builder: (context, value, _) => TextField(
+        key: const ValueKey('teacher_search_textfield'),
+        controller: searchController,
+        focusNode: searchFocusNode,
+        textInputAction: TextInputAction.search,
+        onChanged: onSearchChanged,
+        onSubmitted: onSearchSubmitted,
+        decoration: InputDecoration(
+          hintText: 'Search teachers...',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  tooltip: 'Clear search',
+                  onPressed: onClearSearch,
+                ),
+          filled: true,
+          fillColor: context.colors.cardBackground,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: context.colors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: context.colors.border),
+          ),
         ),
       ),
     );
@@ -693,6 +746,13 @@ class _TeacherDirectory extends StatelessWidget {
                   count: shiftCounts['Shift 1 + Shift 2'] ?? 0,
                   isSelected: selectedShift == 'Shift 1 + Shift 2',
                   onTap: () => onShiftChanged('Shift 1 + Shift 2'),
+                ),
+                const Gap(6),
+                _ShiftFilterPill(
+                  label: 'Non-Teaching',
+                  count: shiftCounts['Non-Teaching'] ?? 0,
+                  isSelected: selectedShift == 'Non-Teaching',
+                  onTap: () => onShiftChanged('Non-Teaching'),
                 ),
               ],
             ),
@@ -1869,14 +1929,15 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
             (value == null || value.trim().isEmpty) ? 'Title is required' : null,
       ),
       DropdownButtonFormField<String>(
-        initialValue: _teacherType,
+        initialValue: ['Teacher', 'Head Master', 'Non-Teaching Staff'].contains(_teacherType) ? _teacherType : 'Teacher',
         decoration: InputDecoration(
-          labelText: 'Teacher Type / Role',
+          labelText: 'Staff Category / Role',
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         ),
         items: const [
-          DropdownMenuItem(value: 'Teacher', child: Text('Teacher')),
-          DropdownMenuItem(value: 'Head Master', child: Text('Head Master')),
+          DropdownMenuItem(value: 'Teacher', child: Text('Teacher (Teaching)')),
+          DropdownMenuItem(value: 'Head Master', child: Text('Head Master (Teaching)')),
+          DropdownMenuItem(value: 'Non-Teaching Staff', child: Text('Non-Teaching Staff (Admin / Support)')),
         ],
         onChanged: (val) {
           if (val != null) setState(() => _teacherType = val);
@@ -1972,12 +2033,14 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
         ),
       ),
       ABMTextField(
-        label: _isEdit ? 'New Password (leave blank to keep current)' : 'Password',
+        label: _isEdit
+            ? 'New Password (leave blank to keep current)'
+            : (_teacherType == 'Non-Teaching Staff' ? 'Password (optional — no login if blank)' : 'Password'),
         hint: _isEdit ? '••••••••' : 'Enter login password',
         controller: _passwordController,
         isPassword: true,
         validator: (value) {
-          if (!_isEdit && (value == null || value.trim().isEmpty)) {
+          if (!_isEdit && _teacherType != 'Non-Teaching Staff' && (value == null || value.trim().isEmpty)) {
             return 'Password is required for new teachers';
           }
           if (value != null && value.isNotEmpty && value.length < 6) {
@@ -2132,6 +2195,7 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
 
       ref.invalidate(timetableDataProvider);
       ref.invalidate(teacherListProvider);
+      ref.invalidate(teacherDirectoryProvider);
 
       if (!mounted) return;
       Navigator.of(context).pop();

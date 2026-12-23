@@ -224,6 +224,7 @@ class _HomeTab extends ConsumerWidget {
             onEditProfile: data.profile.profileEditEnabled
                 ? () => showEditStudentProfileSheet(context, data.profile)
                 : null,
+            onChangePassword: () => showChangeStudentPasswordDialog(context, ref),
             onReportBug: () => showBugReportDialog(context, ref),
             onLogout: () => ref.read(authControllerProvider.notifier).logout());
         break;
@@ -330,6 +331,7 @@ class _TopHeader extends ConsumerWidget {
                   children: [
                     GestureDetector(
                       onTap: () => showProfileSheet(context, p,
+                          onChangePassword: () => showChangeStudentPasswordDialog(context, ref),
                           onReportBug: () => showBugReportDialog(context, ref),
                           onLogout: () => ref.read(authControllerProvider.notifier).logout()),
                       child: Stack(
@@ -1313,6 +1315,7 @@ void showProfileSheet(
   BuildContext context,
   PortalProfile p, {
   VoidCallback? onEditProfile,
+  VoidCallback? onChangePassword,
   VoidCallback? onLogout,
   VoidCallback? onReportBug,
 }) {
@@ -1333,11 +1336,13 @@ void showProfileSheet(
 
   showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (_) => Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-      child: Column(
+    builder: (sheetCtx) => SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1399,6 +1404,21 @@ void showProfileSheet(
               ),
             ),
           ],
+          if (onChangePassword != null) ...[
+            const Gap(12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  onChangePassword();
+                },
+                icon: const Icon(LucideIcons.keyRound, size: 16),
+                label: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+              ),
+            ),
+          ],
           if (onReportBug != null) ...[
             const Gap(12),
             SizedBox(
@@ -1430,6 +1450,7 @@ void showProfileSheet(
             ),
           ],
         ],
+        ),
       ),
     ),
   );
@@ -1443,6 +1464,156 @@ void showEditStudentProfileSheet(BuildContext context, PortalProfile profile) {
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
     builder: (_) => _EditStudentProfileSheet(profile: profile),
   );
+}
+
+Future<void> showChangeStudentPasswordDialog(BuildContext context, WidgetRef _) async {
+  final updated = await showDialog<bool>(
+    context: context,
+    builder: (_) => const _ChangeStudentPasswordDialog(),
+  );
+  if (updated == true && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Password updated successfully.')),
+    );
+  }
+}
+
+class _ChangeStudentPasswordDialog extends ConsumerStatefulWidget {
+  const _ChangeStudentPasswordDialog();
+
+  @override
+  ConsumerState<_ChangeStudentPasswordDialog> createState() => _ChangeStudentPasswordDialogState();
+}
+
+class _ChangeStudentPasswordDialogState extends ConsumerState<_ChangeStudentPasswordDialog> {
+  final _curCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _hideCur = true;
+  bool _hideNew = true;
+  bool _saving = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _curCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final cur = _curCtrl.text;
+    final next = _newCtrl.text;
+    final conf = _confirmCtrl.text;
+    if (cur.isEmpty) {
+      setState(() => _errorText = 'Enter your current password.');
+      return;
+    }
+    if (next.length < 6) {
+      setState(() => _errorText = 'New password must be at least 6 characters.');
+      return;
+    }
+    if (next != conf) {
+      setState(() => _errorText = 'New password and confirmation do not match.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _errorText = null;
+    });
+    try {
+      await ref.read(studentPortalRepositoryProvider).changeMyPassword(
+            currentPassword: cur,
+            newPassword: next,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _errorText = friendlyErrorMessage(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(LucideIcons.keyRound, size: 20, color: _green),
+          Gap(8),
+          Text('Change Password'),
+        ],
+      ),
+      content: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _curCtrl,
+              obscureText: _hideCur,
+              decoration: InputDecoration(
+                labelText: 'Current Password',
+                suffixIcon: IconButton(
+                  icon: Icon(_hideCur ? LucideIcons.eyeOff : LucideIcons.eye, size: 18),
+                  onPressed: () => setState(() => _hideCur = !_hideCur),
+                ),
+              ),
+            ),
+            const Gap(12),
+            TextField(
+              controller: _newCtrl,
+              obscureText: _hideNew,
+              decoration: InputDecoration(
+                labelText: 'New Password (min 6 chars)',
+                suffixIcon: IconButton(
+                  icon: Icon(_hideNew ? LucideIcons.eyeOff : LucideIcons.eye, size: 18),
+                  onPressed: () => setState(() => _hideNew = !_hideNew),
+                ),
+              ),
+            ),
+            const Gap(12),
+            TextField(
+              controller: _confirmCtrl,
+              obscureText: _hideNew,
+              decoration: const InputDecoration(labelText: 'Confirm New Password'),
+            ),
+            if (_errorText != null) ...[
+              const Gap(10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _errorText!,
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          style: FilledButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+          child: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Text('Update Password'),
+        ),
+      ],
+    );
+  }
 }
 
 class _ProfileCorrectionBanner extends StatelessWidget {

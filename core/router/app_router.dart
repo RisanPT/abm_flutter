@@ -301,7 +301,9 @@ GoRouter router(Ref ref) {
           ),
           GoRoute(
             path: RouteNames.accounts,
-            builder: (context, state) => const AccountsScreen(),
+            builder: (context, state) => AccountsScreen(
+              initialStudentId: state.uri.queryParameters['studentId'],
+            ),
           ),
           GoRoute(
             path: RouteNames.familyFees,

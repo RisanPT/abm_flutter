@@ -69,9 +69,11 @@ class BookCsvExporter {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$filename');
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'text/csv', name: filename)],
-          text: 'Books Inventory Export ($dateStamp)',
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'text/csv', name: filename)],
+            text: 'Books Inventory Export ($dateStamp)',
+          ),
         );
       }
     } catch (e) {
@@ -152,9 +154,11 @@ class BookCsvExporter {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$filename');
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'text/csv', name: filename)],
-          text: 'Books Sample Import Template',
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'text/csv', name: filename)],
+            text: 'Books Sample Import Template',
+          ),
         );
       }
     } catch (e) {

@@ -4,6 +4,8 @@ import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/settings/domain/permission_model.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
+import 'package:abm_madrasa/features/user_admin/data/admin_service.dart';
+import 'package:abm_madrasa/features/user_admin/presentation/admin_controller.dart';
 import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,8 +66,10 @@ class RolePermissionsScreen extends ConsumerStatefulWidget {
 }
 
 class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
-  // Editable roles (Super Admin / IT Admin are locked to avoid self-lockout).
-  static const _roles = [
+  // Base editable roles; custom roles fetched dynamically from /api/roles and
+  // saved RolePermission rows are appended cleanly.
+  static const _baseRoles = [
+    AppRoles.principal,
     AppRoles.headMaster,
     AppRoles.teacher,
     AppRoles.treasurer,
@@ -73,6 +77,61 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
     AppRoles.student,
   ];
   String _role = AppRoles.headMaster;
+
+  Future<void> _createCustomRole() async {
+    final ctrl = TextEditingController();
+    const presets = ['Office Admin', 'Organisation Bearer', 'Accountant', 'Coordinator'];
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Create Role'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(
+                labelText: 'Role Name',
+                hintText: 'e.g. Office Admin, Organisation Bearer',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              autofocus: true,
+            ),
+            const Gap(10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final p in presets)
+                  ActionChip(
+                    label: Text(p, style: const TextStyle(fontSize: 11)),
+                    onPressed: () => ctrl.text = p,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Create')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final created = await ref.read(adminServiceProvider).createRole(name);
+      ref.invalidate(rolesProvider);
+      ref.invalidate(permissionControllerProvider);
+      if (mounted) setState(() => _role = created);
+      messenger.showSnackBar(SnackBar(content: Text('Role "$created" created — choose its modules below.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
 
   Set<String> _permsFor(List<PermissionModel> all, String role) {
     final match = all.where((p) => p.role == role);
@@ -116,6 +175,17 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
           onRetry: () => ref.invalidate(permissionControllerProvider),
         ),
         data: (permissions) {
+          final dynamicRoles = ref.watch(rolesProvider).value ?? const <String>[];
+          final roles = <String>[..._baseRoles];
+          for (final r in [
+            ...dynamicRoles,
+            ...permissions.map((p) => p.role),
+          ]) {
+            if (r == AppRoles.itAdmin || r == AppRoles.superAdmin || r == 'Parent') continue;
+            if (!roles.contains(r)) roles.add(r);
+          }
+          if (!roles.contains(_role)) roles.add(_role);
+
           final current = _permsFor(permissions, _role);
           final allForRole = groups.expand((g) => g.$2).toList();
           final enabledCount = allForRole.where((m) => current.contains(m.name)).length;
@@ -135,24 +205,31 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: _roles.map((r) {
-                        final sel = r == _role;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(r),
-                            selected: sel,
-                            onSelected: (_) => setState(() => _role = r),
-                            selectedColor: colors.primary.withValues(alpha: 0.14),
-                            labelStyle: TextStyle(
-                              color: sel ? colors.primary : colors.textSecondary,
-                              fontWeight: sel ? FontWeight.w700 : FontWeight.normal,
+                      children: [
+                        ...roles.map((r) {
+                          final sel = r == _role;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(r),
+                              selected: sel,
+                              onSelected: (_) => setState(() => _role = r),
+                              selectedColor: colors.primary.withValues(alpha: 0.14),
+                              labelStyle: TextStyle(
+                                color: sel ? colors.primary : colors.textSecondary,
+                                fontWeight: sel ? FontWeight.w700 : FontWeight.normal,
+                              ),
+                              shape: StadiumBorder(side: BorderSide(color: sel ? colors.primary : colors.border)),
+                              backgroundColor: colors.cardBackground,
                             ),
-                            shape: StadiumBorder(side: BorderSide(color: sel ? colors.primary : colors.border)),
-                            backgroundColor: colors.cardBackground,
-                          ),
-                        );
-                      }).toList(),
+                          );
+                        }),
+                        ActionChip(
+                          avatar: Icon(LucideIcons.plus, size: 14, color: colors.primary),
+                          label: Text('New Role', style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600)),
+                          onPressed: _createCustomRole,
+                        ),
+                      ],
                     ),
                   ),
                 ),

@@ -27,7 +27,7 @@ class EventListScreen extends ConsumerWidget {
     final typography = context.typography;
     final eventsAsync = ref.watch(eventControllerProvider);
     final user = ref.watch(authControllerProvider).value;
-    final isAdmin = user?.role == AppRoles.itAdmin || user?.role == AppRoles.headMaster;
+    final isAdmin = user?.role == AppRoles.itAdmin || user?.role == AppRoles.headMaster || user?.role == AppRoles.principal;
 
     return Scaffold(
       backgroundColor: colors.background,

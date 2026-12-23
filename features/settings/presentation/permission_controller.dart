@@ -17,7 +17,7 @@ class PermissionRepository {
   }
 
   Future<PermissionModel> updatePermissions(String role, List<String> permissions) async {
-    final response = await _dio.put('/permissions/$role', data: {
+    final response = await _dio.put('/permissions/${Uri.encodeComponent(role)}', data: {
       'permissions': permissions,
     });
     return PermissionModel.fromJson(response.data);

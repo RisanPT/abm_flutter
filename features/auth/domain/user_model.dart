@@ -16,7 +16,7 @@ class AppRoles {
   // Parent login — one per family, sees all their children (portal only).
   static const parent = 'Parent';
 
-  static const coreRoles = [superAdmin, itAdmin, headMaster, teacher, treasurer, staff];
+  static const coreRoles = [superAdmin, itAdmin, headMaster, principal, teacher, treasurer, staff];
 }
 
 @freezed

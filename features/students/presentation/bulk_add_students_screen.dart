@@ -133,16 +133,15 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   // ── Import (Excel .xlsx or .csv) ─────────────────────────────────────────────
   Future<void> _importFile() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['xlsx', 'csv'],
-        withData: true, // needed on web
       );
-      if (picked == null || picked.files.isEmpty) return;
+      if (picked.isEmpty) return;
 
-      final file = picked.files.first;
-      final bytes = file.bytes;
-      if (bytes == null) {
+      final file = picked.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
         _snack('Could not read the file.');
         return;
       }
@@ -335,12 +334,10 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
       triggerBrowserDownload(bytes, filename, mime);
       return;
     }
-    await FilePicker.platform.saveFile(
+    await FilePicker.saveFile(
       dialogTitle: 'Save $filename',
       fileName: filename,
       bytes: Uint8List.fromList(bytes),
-      type: FileType.custom,
-      allowedExtensions: [filename.split('.').last],
     );
   }
 

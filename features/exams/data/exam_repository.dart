@@ -92,7 +92,37 @@ class GradeScheme {
     return bands.isNotEmpty ? bands.last.grade : 'F';
   }
 
+  /// Grade used when a student fails (either below overall passMark or failing any single subject).
+  String get failingGrade {
+    final explicit = bands.where((b) => RegExp(r'^(f|fail|raasib)$', caseSensitive: false).hasMatch(b.grade.trim()));
+    return explicit.isNotEmpty ? explicit.first.grade : 'F';
+  }
+
   bool passed(num pct) => pct >= passMark;
+
+  /// True only when the student met [passMark] overall AND in every subject of [exam].
+  bool isResultPassing(Exam? exam, ExamResult? result) =>
+      resultPassed(exam, result, passMark);
+
+  /// Shared pass/fail evaluator: requires [result] to be non-empty, overall
+  /// percentage >= [passMark], and EVERY subject in [exam] present with score % >= [passMark].
+  static bool resultPassed(Exam? exam, ExamResult? result, double passMark) {
+    if (result == null || result.maxTotal <= 0) return false;
+    if (result.percentage < passMark) return false;
+    if (exam != null && exam.subjects.isNotEmpty) {
+      final bySubj = {for (final m in result.marks) m.subject.trim(): m};
+      for (final s in exam.subjects) {
+        final m = bySubj[s.name.trim()];
+        if (m == null) return false;
+        final max = exam.subjectMaxTotal(s);
+        final earned = exam.hasInternalFor(s) ? m.combined : m.score;
+        final subjPassMark = s.effectivePassMark(passMark);
+        if (max > 0 && (earned / max) * 100 < subjPassMark) return false;
+      }
+      return true;
+    }
+    return result.marks.isNotEmpty;
+  }
 }
 
 class ExamSubject {
@@ -101,23 +131,30 @@ class ExamSubject {
     required this.maxMarks,
     this.teacher = '',
     this.internalEnabled = true,
+    this.passMark,
   });
   final String name;
   final int maxMarks;
   final String teacher;
   final bool internalEnabled;
+  final double? passMark;
+
+  double effectivePassMark(double fallbackPassMark) => passMark ?? fallbackPassMark;
+
   factory ExamSubject.fromJson(Map<String, dynamic> j) =>
       ExamSubject(
         name: (j['name'] ?? '').toString(),
         maxMarks: (j['maxMarks'] as num?)?.toInt() ?? 100,
         teacher: (j['teacher'] ?? '').toString(),
         internalEnabled: j['internalEnabled'] != false,
+        passMark: (j['passMark'] as num?)?.toDouble(),
       );
   Map<String, dynamic> toJson() => {
         'name': name,
         'maxMarks': maxMarks,
         if (teacher.isNotEmpty) 'teacher': teacher,
         'internalEnabled': internalEnabled,
+        'passMark': passMark,
       };
 }
 
@@ -462,6 +499,18 @@ class ExamRepository {
       'bands': scheme.bands.map((b) => b.toJson()).toList(),
     });
     return GradeScheme.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  /// Create or update custom per-subject pass percentages (`null` resets a subject to institute default).
+  Future<Exam> updateSubjectPassMarks(String examId, Map<String, double?> passMarks) async {
+    final r = await _dio.put('/exams/$examId/subject-pass-marks', data: {'passMarks': passMarks});
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
+  }
+
+  /// Reset one subject's custom pass percentage back to the institute default.
+  Future<Exam> resetSubjectPassMark(String examId, String subjectName) async {
+    final r = await _dio.delete('/exams/$examId/subject-pass-marks/${Uri.encodeComponent(subjectName)}');
+    return Exam.fromJson(Map<String, dynamic>.from(r.data as Map));
   }
 
   Future<List<ExamResult>> getStudentResults(String studentId) async {

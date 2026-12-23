@@ -594,7 +594,7 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
                           prefixIcon: LucideIcons.badgePercent,
                         ),
                         if (_isEdit &&
-                            const [AppRoles.itAdmin, AppRoles.superAdmin, AppRoles.headMaster]
+                            const [AppRoles.itAdmin, AppRoles.superAdmin, AppRoles.headMaster, AppRoles.principal]
                                 .contains(ref.watch(authControllerProvider).value?.role)) ...[
                           const Gap(28),
                           const SectionHeader(title: 'Student Login Access'),

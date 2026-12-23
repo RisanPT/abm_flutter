@@ -1152,10 +1152,12 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
           final dir = await getTemporaryDirectory();
           final file = File('${dir.path}/$fname');
           await file.writeAsBytes(bytes, flush: true);
-          await Share.shareXFiles(
-            [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: fname)],
-            text: '${isStudentTab ? 'Student' : 'Teacher'} daily attendance report — $_dayLabel',
-            sharePositionOrigin: origin,
+          await SharePlus.instance.share(
+            ShareParams(
+              files: [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: fname)],
+              text: '${isStudentTab ? 'Student' : 'Teacher'} daily attendance report — $_dayLabel',
+              sharePositionOrigin: origin,
+            ),
           );
         } catch (e) {
           if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
@@ -1492,10 +1494,12 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$fname');
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: fname)],
-          text: '${isStudentTab ? 'Student' : 'Teacher'} attendance report — $_monthLabel',
-          sharePositionOrigin: origin,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: fname)],
+            text: '${isStudentTab ? 'Student' : 'Teacher'} attendance report — $_monthLabel',
+            sharePositionOrigin: origin,
+          ),
         );
       } catch (e) {
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));

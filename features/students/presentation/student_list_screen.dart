@@ -1,6 +1,8 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/utils/file_export_helper.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/students/data/student_portal_repository.dart';
@@ -67,17 +69,99 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
     }
   }
 
-  // Export the FULL directory (not just the current page).
-  Future<void> _handleExportPdf() async {
+  String _activeFilterSummary() {
+    final parts = <String>[
+      selectedClass ?? 'All Classes',
+      ?selectedShift,
+      selectedStatus == 'active'
+          ? 'Active'
+          : (selectedStatus == 'inactive' ? 'Inactive' : 'All Statuses'),
+    ];
+    final q = ref.read(studentControllerProvider.notifier).query;
+    if (q != null && q.isNotEmpty) parts.add('Search: "$q"');
+    return parts.join(' · ');
+  }
+
+  // Export all students matching the active class/shift/status/search filters.
+  Future<void> _handleExportDirectory({required bool asExcel}) async {
     try {
-      final students = await ref.read(allStudentsProvider.future);
-      await _exportStudentsPdf(students);
+      final students = await ref.read(studentControllerProvider.notifier).fetchAllFiltered();
+      if (!mounted) return;
+      if (students.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No students match the current filter to export.')),
+        );
+        return;
+      }
+      final filterLabel = _activeFilterSummary();
+      if (asExcel) {
+        await _exportStudentsExcel(students, filterLabel: filterLabel);
+      } else {
+        await _exportStudentsPdf(students, filterLabel: filterLabel);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
       }
     }
+  }
+
+  Future<void> _exportStudentsExcel(List<StudentModel> students, {required String filterLabel}) async {
+    final workbook = Excel.createExcel();
+    final sheet = workbook['Students'];
+    workbook.setDefaultSheet('Students');
+    for (final k in workbook.sheets.keys.toList()) {
+      if (k != 'Students') workbook.delete(k);
+    }
+
+    sheet.appendRow([TextCellValue('Student Directory Report'), TextCellValue(filterLabel)]);
+    sheet.appendRow([TextCellValue('Total Students'), IntCellValue(students.length)]);
+    sheet.appendRow([TextCellValue('')]);
+    sheet.appendRow([
+      TextCellValue('#'),
+      TextCellValue('Student ID'),
+      TextCellValue('Full Name'),
+      TextCellValue('Gender'),
+      TextCellValue('Class'),
+      TextCellValue('Shift'),
+      TextCellValue('Guardian Name'),
+      TextCellValue('Parent Contact'),
+      TextCellValue('Father WhatsApp'),
+      TextCellValue('Mother WhatsApp'),
+      TextCellValue('Guardian Iqama ID'),
+      TextCellValue('Address'),
+    ]);
+
+    for (var i = 0; i < students.length; i++) {
+      final s = students[i];
+      sheet.appendRow([
+        IntCellValue(i + 1),
+        TextCellValue(s.admissionNumber),
+        TextCellValue(s.fullName),
+        TextCellValue(s.gender.name),
+        TextCellValue(s.classroom),
+        TextCellValue(s.shift ?? '—'),
+        TextCellValue(s.guardianName),
+        TextCellValue(s.guardianContact),
+        TextCellValue(s.fatherWhatsapp ?? ''),
+        TextCellValue(s.motherWhatsapp ?? ''),
+        TextCellValue(s.parentIqamaId ?? ''),
+        TextCellValue(s.address),
+      ]);
+    }
+
+    final bytes = workbook.encode();
+    if (bytes == null || !mounted) return;
+    final tag = '${selectedClass ?? 'All_Classes'}_${selectedShift ?? 'All_Shifts'}_$selectedStatus'
+        .replaceAll(RegExp(r'[^\w\-]+'), '_');
+    await exportFileBytes(
+      context: context,
+      bytes: bytes,
+      filename: 'Students_$tag.xlsx',
+      mimeType: kExcelMimeType,
+      shareText: 'Student Directory ($filterLabel)',
+    );
   }
 
   Future<void> _handleEditWindowDialog() async {
@@ -122,7 +206,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
     }
   }
 
-  Future<void> _exportStudentsPdf(List<StudentModel> students) async {
+  Future<void> _exportStudentsPdf(List<StudentModel> students, {required String filterLabel}) async {
     final pdf = pw.Document();
     pw.Font? arReg;
     pw.Font? arBold;
@@ -140,8 +224,8 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
         margin: const pw.EdgeInsets.all(20),
         build: (context) => [
           pw.Text('Student Directory Report', style: pw.TextStyle(font: sansBold, fontSize: 18, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 6),
-          pw.Text('Total Students: ${students.length}', style: pw.TextStyle(font: sans, fontSize: 10)),
+          pw.SizedBox(height: 4),
+          pw.Text('$filterLabel  ·  Total Students: ${students.length}', style: pw.TextStyle(font: sans, fontSize: 10)),
           pw.SizedBox(height: 12),
           pw.TableHelper.fromTextArray(
             headerDecoration: const pw.BoxDecoration(color: PdfColor.fromInt(0xFF1B3D2F)),
@@ -208,7 +292,8 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                             if (val == 'bulk') context.push(RouteNames.bulkAddStudents);
                             if (val == 'promote') _handlePromoteStudents(context);
                             if (val == 'editWindow') _handleEditWindowDialog();
-                            if (val == 'export') _handleExportPdf();
+                            if (val == 'exportPdf') _handleExportDirectory(asExcel: false);
+                            if (val == 'exportExcel') _handleExportDirectory(asExcel: true);
                           },
                           itemBuilder: (ctx) => [
                               const PopupMenuItem(
@@ -237,11 +322,19 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                                   ]),
                                 ),
                               const PopupMenuItem(
-                                value: 'export',
+                                value: 'exportPdf',
                                 child: Row(children: [
-                                  Icon(LucideIcons.download, size: 18, color: Color(0xFF163D32)),
+                                  Icon(LucideIcons.fileText, size: 18, color: Color(0xFF163D32)),
                                   Gap(10),
-                                  Text('Export Directory PDF'),
+                                  Text('Export PDF (Filtered)'),
+                                ]),
+                              ),
+                              const PopupMenuItem(
+                                value: 'exportExcel',
+                                child: Row(children: [
+                                  Icon(LucideIcons.fileSpreadsheet, size: 18, color: Color(0xFF15803D)),
+                                  Gap(10),
+                                  Text('Export Excel (Filtered)'),
                                 ]),
                               ),
                             ],
@@ -290,9 +383,18 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                       Container(
                         decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
                         child: IconButton(
-                          icon: const Icon(LucideIcons.download, color: Colors.white, size: 20),
-                          onPressed: _handleExportPdf,
-                          tooltip: 'Export PDF (all)',
+                          icon: const Icon(LucideIcons.fileText, color: Colors.white, size: 20),
+                          onPressed: () => _handleExportDirectory(asExcel: false),
+                          tooltip: 'Export PDF (Filtered)',
+                        ),
+                      ),
+                      const Gap(8),
+                      Container(
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
+                        child: IconButton(
+                          icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.white, size: 20),
+                          onPressed: () => _handleExportDirectory(asExcel: true),
+                          tooltip: 'Export Excel (Filtered)',
                         ),
                       ),
                     ],

@@ -345,17 +345,19 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/$fname');
       await file.writeAsBytes(bytes, flush: true);
-      await Share.shareXFiles(
-        [
-          XFile(
-            file.path,
-            mimeType:
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            name: fname,
-          ),
-        ],
-        text: 'Attendance sheet — $targetName ($dateKey)',
-        sharePositionOrigin: origin,
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile(
+              file.path,
+              mimeType:
+                  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              name: fname,
+            ),
+          ],
+          text: 'Attendance sheet — $targetName ($dateKey)',
+          sharePositionOrigin: origin,
+        ),
       );
     } catch (e) {
       if (mounted) {

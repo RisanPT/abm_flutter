@@ -39,7 +39,9 @@ final feeLedgerProvider = FutureProvider.family.autoDispose<FeeLedger, String>(
 // ─── Main Screen ───────────────────────────────────────────────────────────────
 
 class AccountsScreen extends ConsumerStatefulWidget {
-  const AccountsScreen({super.key});
+  const AccountsScreen({super.key, this.initialStudentId});
+
+  final String? initialStudentId;
 
   @override
   ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
@@ -52,22 +54,44 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   String _classroomFilter = 'All';
   String _statusFilter = 'all'; // 'all' | 'pending' | 'paid'
   bool _processingPayment = false;
-  Timer? _searchDebounce;
   List<AccountSummary> _pageItems = const [];
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialStudentId != null && widget.initialStudentId!.isNotEmpty) {
+      _selectedStudentId = widget.initialStudentId;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AccountsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialStudentId != oldWidget.initialStudentId &&
+        widget.initialStudentId != null &&
+        widget.initialStudentId!.isNotEmpty) {
+      setState(() => _selectedStudentId = widget.initialStudentId);
+    }
+  }
+
+  @override
   void dispose() {
-    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
-  // Debounced server-side search (resets to page 1 via a fresh provider key).
-  void _onQueryChanged(String v) {
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) setState(() => _query = v.trim());
-    });
+  // Trigger server-side search only on pressing Enter or tapping the Search button.
+  void _onQuerySubmitted(String v) {
+    setState(() => _query = v.trim());
+  }
+
+  void _onClearSearch() {
+    _searchController.clear();
+    if (_query.isNotEmpty) {
+      setState(() => _query = '');
+    } else {
+      setState(() {});
+    }
   }
 
   void _onClassroomChanged(String c) => setState(() => _classroomFilter = c);
@@ -160,7 +184,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               onProcessPayment: _handlePayment,
               searchController: _searchController,
               query: _query,
-              onQueryChanged: _onQueryChanged,
+              onQuerySubmitted: _onQuerySubmitted,
+              onClearSearch: _onClearSearch,
               classrooms: classOptions,
               classroomFilter: _classroomFilter,
               onClassroomChanged: _onClassroomChanged,
@@ -187,7 +212,8 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
                   statusFilter: _statusFilter,
                   onStatusChanged: _onStatusChanged,
                   searchController: _searchController,
-                  onQueryChanged: _onQueryChanged,
+                  onQuerySubmitted: _onQuerySubmitted,
+                  onClearSearch: _onClearSearch,
                   onSelectStudent: (id) => setState(() => _selectedStudentId = id),
                 ),
               ),
@@ -296,7 +322,8 @@ class _MobileLayout extends StatelessWidget {
     required this.onProcessPayment,
     required this.searchController,
     required this.query,
-    required this.onQueryChanged,
+    required this.onQuerySubmitted,
+    required this.onClearSearch,
     required this.classrooms,
     required this.classroomFilter,
     required this.onClassroomChanged,
@@ -316,7 +343,8 @@ class _MobileLayout extends StatelessWidget {
   final Future<void> Function(String studentId, double amount, List<String> items, {String? monthLabel, List<String>? monthLabels}) onProcessPayment;
   final TextEditingController searchController;
   final String query;
-  final void Function(String) onQueryChanged;
+  final void Function(String) onQuerySubmitted;
+  final VoidCallback onClearSearch;
   final List<String> classrooms;
   final String classroomFilter;
   final void Function(String) onClassroomChanged;
@@ -348,7 +376,8 @@ class _MobileLayout extends StatelessWidget {
       statusFilter: statusFilter,
       onStatusChanged: onStatusChanged,
       searchController: searchController,
-      onQueryChanged: onQueryChanged,
+      onQuerySubmitted: onQuerySubmitted,
+      onClearSearch: onClearSearch,
       onSelectStudent: onSelectStudent,
       isMobileFullPage: true,
     );
@@ -372,7 +401,8 @@ class _Sidebar extends StatelessWidget {
     required this.statusFilter,
     required this.onStatusChanged,
     required this.searchController,
-    required this.onQueryChanged,
+    required this.onQuerySubmitted,
+    required this.onClearSearch,
     required this.onSelectStudent,
     this.isMobileFullPage = false,
   });
@@ -390,7 +420,8 @@ class _Sidebar extends StatelessWidget {
   final String statusFilter;
   final void Function(String) onStatusChanged;
   final TextEditingController searchController;
-  final void Function(String) onQueryChanged;
+  final void Function(String) onQuerySubmitted;
+  final VoidCallback onClearSearch;
   final void Function(String id) onSelectStudent;
   final bool isMobileFullPage;
 
@@ -476,21 +507,41 @@ class _Sidebar extends StatelessWidget {
                   ),
                 ),
                 const Gap(14),
-                TextField(
-                  controller: searchController,
-                  onChanged: onQueryChanged,
-                  style: typography.bodyMedium.copyWith(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: 'Search name, ID, parent or phone...',
-                    hintStyle: typography.bodySmall.copyWith(color: Colors.white60),
-                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: Colors.white70),
-                    filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.15),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: searchController,
+                  builder: (context, val, _) => TextField(
+                    controller: searchController,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: onQuerySubmitted,
+                    style: typography.bodyMedium.copyWith(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: 'Type name/ID & press Enter...',
+                      hintStyle: typography.bodySmall.copyWith(color: Colors.white60),
+                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: Colors.white70),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (val.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(LucideIcons.x, size: 16, color: Colors.white70),
+                              tooltip: 'Clear search',
+                              onPressed: onClearSearch,
+                            ),
+                          IconButton(
+                            icon: const Icon(LucideIcons.cornerDownLeft, size: 16, color: Colors.white),
+                            tooltip: 'Search (Enter)',
+                            onPressed: () => onQuerySubmitted(searchController.text),
+                          ),
+                        ],
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.15),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                 ),
               ],
@@ -915,12 +966,106 @@ class _AccountDetailsPanelState extends ConsumerState<_AccountDetailsPanel> {
 
 // ─── Student Header Card ───────────────────────────────────────────────────────
 
-class _StudentHeaderCard extends StatelessWidget {
+class _StudentHeaderCard extends ConsumerWidget {
   const _StudentHeaderCard({required this.details});
   final StudentAccountDetails details;
 
+  Future<void> _openEditDiscountDialog(BuildContext context, WidgetRef ref) async {
+    final s = details.summary;
+    final ctrl = TextEditingController(
+      text: s.feeDiscount > 0 ? s.feeDiscount.toStringAsFixed(0) : '',
+    );
+    var hasConcession = s.hasConcession;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(LucideIcons.badgePercent, size: 20),
+              SizedBox(width: 8),
+              Text('Edit Student Fee / Discount'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${s.fullName} (${s.admissionNumber})',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: ctrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Monthly Tuition Discount (SAR)',
+                  hintText: 'e.g. 35 (0 = use auto sibling rule)',
+                  prefixText: 'SAR ',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('50% Tuition Concession'),
+                value: hasConcession,
+                onChanged: (v) => setDlg(() => hasConcession = v == true),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Updates this student\'s monthly rate and recalculates untouched Pending bills.',
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    final raw = ctrl.text.trim();
+    ctrl.dispose();
+    if (confirmed != true) return;
+    final parsed = raw.isEmpty ? 0.0 : double.tryParse(raw);
+    if (parsed == null || parsed < 0) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Enter a valid non-negative amount.')),
+        );
+      }
+      return;
+    }
+    try {
+      await ref.read(accountRepositoryProvider).setStudentFeeDiscount(
+            s.studentId,
+            feeDiscount: parsed,
+            hasConcession: hasConcession,
+          );
+      ref.invalidate(accountsDirectoryProvider);
+      ref.invalidate(studentAccountDetailsProvider(s.studentId));
+      ref.invalidate(feeLedgerProvider(s.studentId));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Student fee rate & pending bills updated.')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorMessage(e))),
+        );
+      }
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final typography = context.typography;
     final s = details.summary;
@@ -970,6 +1115,26 @@ class _StudentHeaderCard extends StatelessWidget {
                   'Guardian: ${s.guardianName}',
                   style: typography.bodySmall.copyWith(color: colors.textSecondary),
                 ),
+                if (s.effectiveDiscount > 0 || s.hasConcession) ...[
+                  const Gap(4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.teal.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      s.effectiveDiscount > 0
+                          ? 'Discount active: ${_sar(s.effectiveDiscount)}/mo'
+                          : '50% Tuition Concession active',
+                      style: typography.bodySmall.copyWith(
+                        color: Colors.teal.shade800,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -992,6 +1157,16 @@ class _StudentHeaderCard extends StatelessWidget {
                     Text('Cleared', style: typography.bodySmall.copyWith(color: Colors.green.shade600)),
                   ],
                 ),
+              const Gap(6),
+              TextButton.icon(
+                onPressed: () => _openEditDiscountDialog(context, ref),
+                icon: const Icon(LucideIcons.pencil, size: 13),
+                label: const Text('Edit Fee / Discount', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                ),
+              ),
             ],
           ),
         ],
@@ -2541,10 +2716,12 @@ class _InvoiceDialog extends StatelessWidget {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$fname');
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'application/pdf', name: fname)],
-          text: message,
-          sharePositionOrigin: origin,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/pdf', name: fname)],
+            text: message,
+            sharePositionOrigin: origin,
+          ),
         );
       } catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));

@@ -129,6 +129,86 @@ class _FamilyFeesScreenState extends ConsumerState<FamilyFeesScreen> {
     }
   }
 
+  Future<void> _configureSiblingDiscount() async {
+    final instituteId = ref.read(selectedInstituteProvider).id;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final cfg = await ref.read(accountRepositoryProvider).getInstituteFeeConfig(instituteId);
+      if (!mounted) return;
+      var enabled = cfg.siblingDiscountEnabled;
+      final fromCtrl = TextEditingController(text: cfg.siblingDiscountFromChild.toString());
+      final amtCtrl = TextEditingController(
+        text: cfg.siblingDiscountAmount > 0 ? cfg.siblingDiscountAmount.toStringAsFixed(0) : '35',
+      );
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDlg) => AlertDialog(
+            title: const Text('3rd+ Child Auto-Discount'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Enable automatic sibling discount'),
+                  subtitle: const Text('Applies automatically to the Nth+ child and updates Pending bills'),
+                  value: enabled,
+                  onChanged: (v) => setDlg(() => enabled = v),
+                ),
+                const Gap(8),
+                TextField(
+                  controller: fromCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Applies starting from child #',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const Gap(12),
+                TextField(
+                  controller: amtCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Discount amount (SAR / month)',
+                    prefixText: 'SAR ',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save & Sync')),
+            ],
+          ),
+        ),
+      );
+      final fromChild = int.tryParse(fromCtrl.text.trim()) ?? 3;
+      final amt = double.tryParse(amtCtrl.text.trim()) ?? 0;
+      fromCtrl.dispose();
+      amtCtrl.dispose();
+      if (saved != true || !mounted) return;
+      await ref.read(accountRepositoryProvider).setInstituteFeeConfig(
+            instituteId,
+            feesStartMonth: cfg.feesStartMonth,
+            waivedMonths: cfg.waivedMonths,
+            vacationPeriods: cfg.vacationPeriods,
+            siblingDiscountEnabled: enabled,
+            siblingDiscountFromChild: fromChild,
+            siblingDiscountAmount: amt,
+          );
+      ref.invalidate(familiesPageProvider);
+      ref.invalidate(familyDetailProvider);
+      messenger.showSnackBar(
+        SnackBar(content: Text(enabled ? 'Sibling rule saved & pending family bills synced!' : 'Sibling discount turned off.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -174,10 +254,21 @@ class _FamilyFeesScreenState extends ConsumerState<FamilyFeesScreen> {
                         width: 18, height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                   )
-                : AbmHeaderIconButton(
-                    icon: LucideIcons.keyRound,
-                    tooltip: 'Enable phone login for all families',
-                    onTap: _bulkEnablePhoneLogin,
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AbmHeaderIconButton(
+                        icon: LucideIcons.badgePercent,
+                        tooltip: '3rd child auto-discount settings',
+                        onTap: _configureSiblingDiscount,
+                      ),
+                      const Gap(6),
+                      AbmHeaderIconButton(
+                        icon: LucideIcons.keyRound,
+                        tooltip: 'Enable phone login for all families',
+                        onTap: _bulkEnablePhoneLogin,
+                      ),
+                    ],
                   ),
             bottom: TextField(
               controller: _searchController,
@@ -840,6 +931,8 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 _breakdownPill(context, 'Arrears', c.arrears, Colors.orange.shade700),
               if (c.advanceBalance > 0)
                 _breakdownPill(context, 'Advance credit', c.advanceBalance, Colors.green.shade600),
+              if (c.effectiveDiscount > 0)
+                _breakdownPill(context, 'Sibling/Fee discount', c.effectiveDiscount, Colors.teal.shade700),
             ],
           ),
           Align(
@@ -1187,10 +1280,12 @@ class _FamilyInvoiceDialog extends StatelessWidget {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$fname');
         await file.writeAsBytes(bytes, flush: true);
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'application/pdf', name: fname)],
-          text: message,
-          sharePositionOrigin: origin,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/pdf', name: fname)],
+            text: message,
+            sharePositionOrigin: origin,
+          ),
         );
       } catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));

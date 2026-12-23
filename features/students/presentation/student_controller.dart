@@ -55,6 +55,22 @@ class StudentController extends _$StudentController {
   int _searchSeq = 0; // guards against out-of-order search responses
 
   String get status => _status;
+  String? get classroom => _classroom;
+  String? get shift => _shift;
+  String? get query => _query;
+
+  /// Fetch ALL students matching the active directory filters (class, shift, status, search),
+  /// rather than only the current page, for PDF / Excel export.
+  Future<List<StudentModel>> fetchAllFiltered() {
+    final instituteId = ref.read(selectedInstituteProvider).id;
+    return ref.read(studentRepositoryProvider).getStudents(
+          instituteId: instituteId,
+          query: _query,
+          classroom: _classroom,
+          shift: _shift,
+          status: _status,
+        );
+  }
 
   Future<PagedResult<StudentModel>> _fetchPage(int page) {
     final instituteId = ref.read(selectedInstituteProvider).id;

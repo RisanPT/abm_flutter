@@ -321,6 +321,16 @@ class StudentPortalRepository {
     return PortalProfile.fromJson(Map<String, dynamic>.from(r.data['student'] ?? {}));
   }
 
+  Future<void> changeMyPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _dio.put('/student-portal/me/password', data: {
+      'currentPassword': currentPassword,
+      'newPassword': newPassword,
+    });
+  }
+
   Future<String> uploadMyPhoto(Uint8List bytes, String fileName) async {
     final lower = fileName.toLowerCase();
     final mime = lower.endsWith('.png')

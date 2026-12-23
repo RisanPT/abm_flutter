@@ -493,6 +493,8 @@ extension RoleStringExtension on String {
         return 'IT Admin';
       case AppRoles.headMaster:
         return 'Head Master';
+      case AppRoles.principal:
+        return 'Principal';
       case AppRoles.teacher:
         return 'Teacher';
       case AppRoles.treasurer:
@@ -518,12 +520,18 @@ extension RoleStringExtension on String {
   // CREATE / EDIT / DELETE is admin-only — mirrors the server write roles and
   // keeps schedule changes out of teacher interfaces.
   bool get canManageTimetable =>
-      this == AppRoles.superAdmin || this == AppRoles.itAdmin || this == AppRoles.headMaster;
+      this == AppRoles.superAdmin ||
+      this == AppRoles.itAdmin ||
+      this == AppRoles.headMaster ||
+      this == AppRoles.principal;
   bool canEditTimetable(Set<String> allowedModules) => canManageTimetable;
-  // Attendance date scope: admins / head master may backfill past days; a plain
+  // Attendance date scope: admins / head master / principal may backfill past days; a plain
   // teacher can only mark attendance for TODAY (mirrors the server date-lock).
   bool get canBackfillAttendance =>
-      this == AppRoles.superAdmin || this == AppRoles.itAdmin || this == AppRoles.headMaster;
+      this == AppRoles.superAdmin ||
+      this == AppRoles.itAdmin ||
+      this == AppRoles.headMaster ||
+      this == AppRoles.principal;
   bool canEditAccounts(Set<String> allowedModules) => canAccess(AppModule.accounts, allowedModules);
   bool canEditFinance(Set<String> allowedModules) => canAccess(AppModule.finance, allowedModules);
 

@@ -432,6 +432,25 @@ class AccountRepository {
       throw Exception(e.response?.data is Map ? (e.response?.data['message'] ?? 'Failed') : 'Failed to save fee config');
     }
   }
+
+  /// Sets a student's recurring monthly tuition discount / 50% concession and
+  /// immediately updates their untouched Pending monthly bills.
+  Future<void> setStudentFeeDiscount(
+    String studentId, {
+    double? feeDiscount,
+    bool? hasConcession,
+  }) async {
+    try {
+      await _dio.post('/accounts/student/$studentId/fee-discount', data: {
+        'feeDiscount': ?feeDiscount,
+        'hasConcession': ?hasConcession,
+      });
+    } on DioException catch (e) {
+      throw Exception(e.response?.data is Map
+          ? (e.response?.data['message'] ?? 'Failed to update fee discount')
+          : 'Failed to update fee discount');
+    }
+  }
 }
 
 class VacationPeriod {

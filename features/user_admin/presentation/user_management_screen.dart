@@ -136,7 +136,13 @@ class _UserTile extends ConsumerWidget {
             ),
           ),
           IconButton(
+            icon: Icon(LucideIcons.keyRound, color: Colors.orange.shade700, size: 18),
+            tooltip: 'Change / Reset Password',
+            onPressed: () => _showResetPasswordDialog(context, ref),
+          ),
+          IconButton(
             icon: Icon(Icons.edit_outlined, color: colors.primary),
+            tooltip: 'Edit User & Role',
             onPressed: () {
               showDialog(
                 context: context,
@@ -146,11 +152,75 @@ class _UserTile extends ConsumerWidget {
           ),
           IconButton(
             icon: Icon(Icons.delete_outline, color: colors.red),
+            tooltip: 'Delete User',
             onPressed: () => _confirmDelete(context, ref),
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _showResetPasswordDialog(BuildContext context, WidgetRef ref) async {
+    final pwdCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final newPwd = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            const Icon(LucideIcons.keyRound, size: 18),
+            const Gap(8),
+            Expanded(child: Text('Change Password · ${user.username}', overflow: TextOverflow.ellipsis)),
+          ],
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: pwdCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'New Password', border: OutlineInputBorder(), isDense: true),
+                validator: (v) => (v == null || v.length < 6) ? 'Minimum 6 characters' : null,
+              ),
+              const Gap(12),
+              TextFormField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Confirm Password', border: OutlineInputBorder(), isDense: true),
+                validator: (v) => v != pwdCtrl.text ? 'Passwords do not match' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, pwdCtrl.text);
+            },
+            child: const Text('Update Password'),
+          ),
+        ],
+      ),
+    );
+    pwdCtrl.dispose();
+    confirmCtrl.dispose();
+    if (newPwd == null || newPwd.isEmpty) return;
+    try {
+      await ref.read(adminControllerProvider.notifier).updateUser(id: user.id, password: newPwd);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password updated for ${user.username}')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+      }
+    }
   }
 
   void _confirmDelete(BuildContext context, WidgetRef ref) {
@@ -264,14 +334,38 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 
   Future<void> _showCreateRoleDialog() async {
     final controller = TextEditingController();
+    const presets = ['Office Admin', 'Organisation Bearer', 'Accountant', 'Coordinator'];
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Create Custom Role'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(hintText: 'Role Name (e.g. Inspector)'),
-          autofocus: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              decoration: const InputDecoration(
+                labelText: 'Role Name',
+                hintText: 'e.g. Office Admin, Organisation Bearer',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              autofocus: true,
+            ),
+            const Gap(10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final p in presets)
+                  ActionChip(
+                    label: Text(p, style: const TextStyle(fontSize: 11)),
+                    onPressed: () => controller.text = p,
+                  ),
+              ],
+            ),
+          ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),

@@ -329,9 +329,10 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                               children: [
                                 // Class / Grade filter
                                 SizedBox(
-                                  width: 170,
+                                  width: 175,
                                   child: DropdownButtonFormField<String?>(
                                     initialValue: _selectedGrade,
+                                    isExpanded: true,
                                     decoration: InputDecoration(
                                       isDense: true,
                                       labelText: 'Class / Grade',
@@ -349,8 +350,8 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                                       ),
                                     ),
                                     items: [
-                                      const DropdownMenuItem(value: null, child: Text('All Classes', style: TextStyle(fontSize: 12))),
-                                      ...distinctGrades.map((g) => DropdownMenuItem(value: g, child: Text(g, style: const TextStyle(fontSize: 12)))),
+                                      const DropdownMenuItem(value: null, child: Text('All Classes', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                                      ...distinctGrades.map((g) => DropdownMenuItem(value: g, child: Text(g, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
                                     ],
                                     onChanged: (val) => setState(() {
                                       _selectedGrade = val;
@@ -361,9 +362,10 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
 
                                 // Shift filter
                                 SizedBox(
-                                  width: 155,
+                                  width: 190,
                                   child: DropdownButtonFormField<String>(
-                                    value: _selectedShift,
+                                    initialValue: _selectedShift,
+                                    isExpanded: true,
                                     decoration: InputDecoration(
                                       isDense: true,
                                       labelText: 'Shift',
@@ -381,9 +383,9 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                                       ),
                                     ),
                                     items: const [
-                                      DropdownMenuItem(value: 'All', child: Text('All Shifts', style: TextStyle(fontSize: 12))),
-                                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1 (Morning)', style: TextStyle(fontSize: 12))),
-                                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2 (Evening)', style: TextStyle(fontSize: 12))),
+                                      DropdownMenuItem(value: 'All', child: Text('All Shifts', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1 (Morning)', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2 (Evening)', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
                                     ],
                                     onChanged: (val) => setState(() {
                                       _selectedShift = val ?? 'All';
@@ -394,9 +396,10 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
 
                                 // Term filter
                                 SizedBox(
-                                  width: 160,
+                                  width: 170,
                                   child: DropdownButtonFormField<String?>(
                                     initialValue: _selectedTerm,
+                                    isExpanded: true,
                                     decoration: InputDecoration(
                                       isDense: true,
                                       labelText: 'Evaluation Term',
@@ -414,8 +417,8 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                                       ),
                                     ),
                                     items: [
-                                      const DropdownMenuItem(value: null, child: Text('All Terms', style: TextStyle(fontSize: 12))),
-                                      ...distinctTerms.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12)))),
+                                      const DropdownMenuItem(value: null, child: Text('All Terms', style: TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)),
+                                      ...distinctTerms.map((t) => DropdownMenuItem(value: t, child: Text(t, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis))),
                                     ],
                                     onChanged: (val) => setState(() {
                                       _selectedTerm = val;

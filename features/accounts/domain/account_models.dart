@@ -12,6 +12,9 @@ class AccountSummary {
     required this.balance,
     required this.status,
     this.photoUrl,
+    this.feeDiscount = 0,
+    this.effectiveDiscount = 0,
+    this.hasConcession = false,
   });
 
   final String studentId;
@@ -26,6 +29,9 @@ class AccountSummary {
   final double balance;
   final String status;
   final String? photoUrl;
+  final double feeDiscount;
+  final double effectiveDiscount;
+  final bool hasConcession;
 
   factory AccountSummary.fromJson(Map<String, dynamic> json) => AccountSummary(
         studentId: json['studentId'] as String,
@@ -261,6 +267,9 @@ class StudentAccountDetails {
         balance: (currentDue['balance'] as num?)?.toDouble() ?? 0,
         status: currentDue['status'] as String? ?? 'Pending',
         photoUrl: student['photoUrl'] as String?,
+        feeDiscount: (student['feeDiscount'] as num?)?.toDouble() ?? 0,
+        effectiveDiscount: (student['effectiveDiscount'] as num?)?.toDouble() ?? 0,
+        hasConcession: student['hasConcession'] == true,
       ),
       monthLabel: currentDue['monthLabel'] as String? ?? '',
       lineItems: ((currentDue['lineItems'] as List?) ?? [])
@@ -428,6 +437,8 @@ class FamilyChildDetail {
     required this.totalOutstanding,
     required this.status,
     this.photoUrl,
+    this.feeDiscount = 0,
+    this.effectiveDiscount = 0,
   });
 
   final String studentId;
@@ -442,6 +453,8 @@ class FamilyChildDetail {
   final double totalOutstanding;
   final String status;
   final String? photoUrl;
+  final double feeDiscount;
+  final double effectiveDiscount;
 
   factory FamilyChildDetail.fromJson(Map<String, dynamic> j) => FamilyChildDetail(
         studentId: (j['studentId'] ?? '').toString(),
@@ -458,6 +471,8 @@ class FamilyChildDetail {
         totalOutstanding: (j['totalOutstanding'] as num?)?.toDouble() ?? 0,
         status: (j['status'] ?? 'Pending').toString(),
         photoUrl: j['photoUrl'] as String?,
+        feeDiscount: (j['feeDiscount'] as num?)?.toDouble() ?? 0,
+        effectiveDiscount: (j['effectiveDiscount'] as num?)?.toDouble() ?? 0,
       );
 }
 

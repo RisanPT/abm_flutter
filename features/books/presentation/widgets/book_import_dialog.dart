@@ -76,20 +76,19 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
     });
 
     try {
-      final picked = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['xlsx', 'xls', 'csv'],
-        withData: true,
       );
 
-      if (picked == null || picked.files.isEmpty) {
+      if (picked.isEmpty) {
         setState(() => _isParsing = false);
         return;
       }
 
-      final file = picked.files.first;
-      final bytes = file.bytes;
-      if (bytes == null) {
+      final file = picked.first;
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
         setState(() {
           _isParsing = false;
           _parsingError = 'Failed to read file content.';

@@ -74,9 +74,11 @@ class _DataBackupScreenState extends ConsumerState<DataBackupScreen> {
         final file = File('${dir.path}/$fname');
         await file.writeAsString(json);
 
-        await Share.shareXFiles(
-          [XFile(file.path, mimeType: 'application/json', name: fname)],
-          subject: 'Anas Bin Malik Madrasa — data backup ($month)',
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/json', name: fname)],
+            subject: 'Anas Bin Malik Madrasa — data backup ($month)',
+          ),
         );
       }
 

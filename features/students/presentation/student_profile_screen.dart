@@ -135,7 +135,11 @@ class _StudentProfileBody extends ConsumerWidget {
 
     final widgets = [
       StatCard(label: 'Attendance', value: '${(student.attendancePercentage ?? 0).toInt()}%', icon: LucideIcons.calendarCheck2, color: Colors.blue),
-      StatCard(label: 'Fee Status', value: feeStatus, icon: LucideIcons.wallet, color: feeColor),
+      InkWell(
+        onTap: () => context.go('${RouteNames.accounts}?studentId=${student.id}'),
+        borderRadius: BorderRadius.circular(16),
+        child: StatCard(label: 'Fee Status (Tap to Collect)', value: feeStatus, icon: LucideIcons.wallet, color: feeColor),
+      ),
     ];
 
     return context.isMobile
@@ -164,7 +168,17 @@ class _StudentProfileBody extends ConsumerWidget {
           icon: LucideIcons.users,
           children: [
             InfoRow(label: 'Guardian Name', value: student.guardianName),
-            InfoRow(label: 'Contact No.', value: student.guardianContact),
+            Row(
+              children: [
+                Expanded(child: InfoRow(label: 'Contact No.', value: student.guardianContact)),
+                if (student.guardianContact.replaceAll(RegExp(r'[^0-9]'), '').isNotEmpty)
+                  IconButton(
+                    icon: const Icon(LucideIcons.phoneCall, size: 18, color: Colors.green),
+                    tooltip: 'Call Guardian',
+                    onPressed: () => _callParent(context),
+                  ),
+              ],
+            ),
             InfoRow(label: 'Address', value: student.address),
           ],
         ),
@@ -197,13 +211,60 @@ class _StudentProfileBody extends ConsumerWidget {
 
   Widget _buildActions(BuildContext context) {
     final btns = [
-      ABMButton(text: 'Download ID Card', onPressed: () => _downloadIdCard(context), isSecondary: true),
-      ABMButton(text: 'Message Parent', onPressed: () => _messageParent(context)),
+      ABMButton(
+        text: 'Fees & Collection',
+        onPressed: () => context.go('${RouteNames.accounts}?studentId=${student.id}'),
+      ),
+      ABMButton(
+        text: 'Call Parent',
+        onPressed: () => _callParent(context),
+        isSecondary: true,
+      ),
+      ABMButton(
+        text: 'Message Parent',
+        onPressed: () => _messageParent(context),
+        isSecondary: true,
+      ),
+      ABMButton(
+        text: 'Download ID Card',
+        onPressed: () => _downloadIdCard(context),
+        isSecondary: true,
+      ),
     ];
 
     return context.isMobile
-        ? Column(children: [btns[0], const Gap(12), btns[1]])
-        : Row(children: [Expanded(child: btns[0]), const Gap(12), Expanded(child: btns[1])]);
+        ? Column(children: [
+            btns[0],
+            const Gap(10),
+            Row(children: [Expanded(child: btns[1]), const Gap(10), Expanded(child: btns[2])]),
+            const Gap(10),
+            btns[3],
+          ])
+        : Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final b in btns) SizedBox(width: 220, child: b),
+            ],
+          );
+  }
+
+  // Dial the parent's phone number using tel: URI.
+  Future<void> _callParent(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final raw = student.guardianContact.trim();
+    final digits = raw.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.replaceAll('+', '').isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('No parent phone number is on file.')));
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: digits);
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Could not open phone dialer.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
+    }
   }
 
   // Open WhatsApp to the parent's number on file.
