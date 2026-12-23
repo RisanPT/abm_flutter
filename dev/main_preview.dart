@@ -31,12 +31,22 @@ import 'preview_users.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const rawRole = String.fromEnvironment('PREVIEW_ROLE', defaultValue: 'Teacher');
+  // Role priority: ?previewRole=... in the URL (web, lets one build preview every
+  // role) > --dart-define=PREVIEW_ROLE > default. Uri.base is safe on all
+  // platforms (on web it is the page URL; elsewhere it is harmlessly empty).
+  const defineRole = String.fromEnvironment('PREVIEW_ROLE', defaultValue: 'Teacher');
+  final urlRole = Uri.base.queryParameters['previewRole'];
+  final rawRole = (urlRole != null && urlRole.trim().isNotEmpty) ? urlRole : defineRole;
+
+  // "none"/"guest"/"logout" boots signed OUT (to preview the login + public
+  // pages). Anything else boots signed in as that role.
+  final loggedOut = const {'none', 'guest', 'logout', 'loggedout'}
+      .contains(rawRole.trim().toLowerCase());
   final role = resolvePreviewRole(rawRole);
   final user = previewUserFor(role);
 
   debugPrint('================ ABM ERP — PREVIEW MODE ================');
-  debugPrint('  Role         : $role   (PREVIEW_ROLE="$rawRole")');
+  debugPrint('  Role         : ${loggedOut ? "(signed out)" : role}   (PREVIEW_ROLE="$rawRole")');
   debugPrint('  API_BASE_URL : $apiBaseUrl');
   debugPrint('  Server/DB    : NONE — every request served from in-memory data');
   debugPrint('  Live API     : never contacted');
@@ -53,12 +63,14 @@ void main() {
         dioProvider.overrideWithValue(offlineDio),
         // 2) Always "online" without probing the live backend.
         connectivityProvider.overrideWithValue(const AsyncValue<bool>.data(true)),
-        // 3) In-memory session, pre-seeded so the app boots as the chosen role.
+        // 3) In-memory session: pre-seeded for a role, or empty when signed out.
         sessionStoreProvider.overrideWithValue(
-          InMemorySessionStore(
-            token: 'preview-token-$role',
-            userJson: jsonEncode(user),
-          ),
+          loggedOut
+              ? InMemorySessionStore()
+              : InMemorySessionStore(
+                  token: 'preview-token-$role',
+                  userJson: jsonEncode(user),
+                ),
         ),
       ],
       child: const ABMMadrasaApp(),

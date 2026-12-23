@@ -8,6 +8,7 @@
 import 'package:dio/dio.dart';
 
 import 'preview_backend.dart';
+import 'preview_sample_data.dart';
 
 /// Resolve a single request to an [OfflineResponse], using in-memory data only.
 OfflineResponse resolvePreviewRequest(
@@ -30,6 +31,39 @@ OfflineResponse resolvePreviewRequest(
   // route with its correct modules.
   if (method == 'GET' && path == '/permissions') {
     return OfflineResponse(200, const <dynamic>[]);
+  }
+
+  // --- Main-screen sample data (added screen-by-screen) ---------------------
+  if (method == 'GET') {
+    switch (path) {
+      case '/institutes':
+        return OfflineResponse(200, sampleInstitutes());
+      case '/classrooms':
+        return OfflineResponse(200, sampleClassrooms());
+      case '/notifications/me':
+        return OfflineResponse(200, sampleNotifications());
+      case '/teacher/schedule':
+        return OfflineResponse(200, sampleTeacherSchedule());
+      case '/dashboard':
+        return OfflineResponse(200, sampleDashboard());
+      case '/students':
+        // Paged (directory infinite-scroll) vs bare array, by query param.
+        final paged = options.uri.queryParameters.containsKey('page');
+        return OfflineResponse(
+            200, paged ? sampleStudentsPaged() : kSampleStudents);
+    }
+    // GET /students/<id> (single student) — but not the known sub-actions.
+    final m = RegExp(r'^/students/([^/]+)$').firstMatch(path);
+    if (m != null &&
+        !const {'bulk', 'promote-students', 'public-admission'}
+            .contains(m.group(1))) {
+      final id = m.group(1);
+      final match = kSampleStudents.firstWhere(
+        (s) => s['_id'] == id,
+        orElse: () => kSampleStudents.first,
+      );
+      return OfflineResponse(200, match);
+    }
   }
 
   // --- Writes ---------------------------------------------------------------
