@@ -104,7 +104,7 @@ Map<String, dynamic> sampleDashboard() => {
       'totalStudents': 418,
       'presentToday': 372,
       'markedToday': 390,
-      'attendanceRate': 0.89,
+      'attendanceRate': 95,
       'feeCollectedThisMonth': 284500.0,
       'feeCollectedLastMonth': 261000.0,
       'feeCollectedTrend': 'up',
