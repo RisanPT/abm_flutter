@@ -52,5 +52,8 @@ class RouteNames {
   static const String websiteContent = '/website-content';
   static const String notifications = '/notifications';
   static const String notificationsCompose = '/notifications/compose';
+  // New UI-only routes added by the redesign (replace the drawer / profile pile).
+  static const String explore = '/explore';
+  static const String profile = '/profile';
 }
 

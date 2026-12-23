@@ -49,7 +49,9 @@ import 'package:abm_madrasa/features/website_management/presentation/website_man
 import 'package:abm_madrasa/features/transportation/presentation/fleet_management_screen.dart';
 import 'package:abm_madrasa/features/notifications/presentation/notifications_screen.dart';
 import 'package:abm_madrasa/features/notifications/presentation/notification_compose_screen.dart';
-import 'package:abm_madrasa/shared/widgets/main_shell_scaffold.dart';
+import 'package:abm_madrasa/features/navigation/presentation/explore_screen.dart';
+import 'package:abm_madrasa/features/navigation/presentation/profile_screen.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -185,11 +187,21 @@ GoRouter router(Ref ref) {
       ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
-        builder: (context, state, child) => MainShellScaffold(child: child),
+        builder: (context, state, child) => AbmShell(child: child),
         routes: [
           GoRoute(
             path: RouteNames.dashboard,
             builder: (context, state) => const DashboardScreen(),
+          ),
+          // New UI-only navigation routes (Explore replaces the drawer; Profile
+          // gathers settings / AI / bug report / logout). Presentation only.
+          GoRoute(
+            path: RouteNames.explore,
+            builder: (context, state) => const ExploreScreen(),
+          ),
+          GoRoute(
+            path: RouteNames.profile,
+            builder: (context, state) => const ProfileScreen(),
           ),
           GoRoute(
             path: RouteNames.students,
