@@ -69,7 +69,11 @@ Map<String, dynamic> _student(
       'attendancePercentage': attendance,
       'isActive': true,
       'photoUrl': photo,
-      'shift': shift,
+      // The app's shift vocabulary is Shift-1 / Shift-2; map the human labels
+      // the sample rows use so attendance (which filters by shift) matches.
+      'shift': shift == 'Evening'
+          ? 'Shift-2'
+          : (shift == 'Morning' ? 'Shift-1' : shift),
       'needsTransportation': transport,
       'instituteId': 'inst_demo',
     };
@@ -138,10 +142,10 @@ List<Map<String, dynamic>> sampleInstitutes() => [
 /// Classrooms (GET /classrooms → bare array of ClassroomModel). `_id`, `name`
 /// required; the rest default.
 List<Map<String, dynamic>> sampleClassrooms() => [
-      {'_id': 'cls_hifz1', 'name': 'Hifz 1', 'shift': 'Morning', 'classTeacherName': 'Ustadh Ibrahim', 'subjects': ['Hifz', 'Tajweed']},
-      {'_id': 'cls_hifz2', 'name': 'Hifz 2', 'shift': 'Morning', 'classTeacherName': 'Ustadh Yusuf', 'subjects': ['Hifz', 'Tajweed']},
-      {'_id': 'cls_naz1', 'name': 'Nazirah 1', 'shift': 'Morning', 'classTeacherName': 'Ustadha Maryam', 'subjects': ['Nazirah', 'Duʿāʾ']},
-      {'_id': 'cls_naz2', 'name': 'Nazirah 2', 'shift': 'Evening', 'classTeacherName': 'Ustadha Khadijah', 'subjects': ['Nazirah', 'Adab']},
+      {'_id': 'cls_hifz1', 'name': 'Hifz 1', 'shift': 'Shift-1', 'classTeacherName': 'Ustadh Ibrahim', 'subjects': ['Hifz', 'Tajweed']},
+      {'_id': 'cls_hifz2', 'name': 'Hifz 2', 'shift': 'Shift-1', 'classTeacherName': 'Ustadh Yusuf', 'subjects': ['Hifz', 'Tajweed']},
+      {'_id': 'cls_naz1', 'name': 'Nazirah 1', 'shift': 'Shift-1', 'classTeacherName': 'Ustadha Maryam', 'subjects': ['Nazirah', 'Duʿāʾ']},
+      {'_id': 'cls_naz2', 'name': 'Nazirah 2', 'shift': 'Shift-2', 'classTeacherName': 'Ustadha Khadijah', 'subjects': ['Nazirah', 'Adab']},
     ];
 
 /// Inbox feed (GET /notifications/me → { items:[...], unreadCount }).
@@ -155,3 +159,213 @@ Map<String, dynamic> sampleNotifications() => {
         {'_id': 'n5', 'title': 'Eid holiday notice', 'body': 'The madrasa will remain closed for the holiday as per the announced calendar.', 'type': 'Announcement', 'priority': 'Normal', 'read': true, 'postedByName': 'Office', 'postedByRole': 'Head Master', 'createdAt': '2026-12-18T10:00:00.000Z'},
       ],
     };
+
+// ── Attendance marking ────────────────────────────────────────────────────────
+// "Today" in institute (Saudi, UTC+3) time, as a UTC-midnight ISO string, so the
+// attendance screen's date-locked "today" always matches a scheduled entry.
+String _instituteTodayIso() {
+  final n = DateTime.now().toUtc().add(const Duration(hours: 3));
+  return DateTime.utc(n.year, n.month, n.day).toIso8601String();
+}
+
+/// GET /timetable → TimetableData. Classes scheduled for *today* so the
+/// attendance marking list has something to show.
+Map<String, dynamic> sampleTimetable() {
+  final iso = _instituteTodayIso();
+  Map<String, dynamic> entry(String id, String cls, String shift, int period,
+          String subject, String tId, String tName, String start, String end) =>
+      {
+        'id': id,
+        'teacherId': tId,
+        'teacherName': tName,
+        'classroomName': cls,
+        'subjectName': subject,
+        'date': iso,
+        'startTime': start,
+        'endTime': end,
+        'room': 'A$period',
+        'period': period,
+        'shift': shift,
+      };
+  return {
+    'classes': ['Hifz 1', 'Hifz 2', 'Nazirah 1', 'Nazirah 2'],
+    'teachers': [
+      {'id': 't1', 'fullName': 'Ustadh Ibrahim', 'title': 'Hifz Teacher'},
+      {'id': 't2', 'fullName': 'Ustadh Yusuf', 'title': 'Tajweed Teacher'},
+      {'id': 't3', 'fullName': 'Ustadha Maryam', 'title': 'Nazirah Teacher'},
+    ],
+    'schedule': [
+      entry('tt1', 'Hifz 1', 'Shift-1', 1, 'Hifz', 't1', 'Ustadh Ibrahim', '08:00', '08:45'),
+      entry('tt2', 'Hifz 2', 'Shift-1', 1, 'Hifz', 't2', 'Ustadh Yusuf', '08:00', '08:45'),
+      entry('tt3', 'Nazirah 1', 'Shift-1', 1, 'Nazirah', 't3', 'Ustadha Maryam', '08:00', '08:45'),
+      entry('tt4', 'Nazirah 2', 'Shift-2', 1, 'Nazirah', 't3', 'Ustadha Maryam', '14:00', '14:45'),
+    ],
+    'allClassrooms': [
+      {'_id': 'cls_hifz1', 'name': 'Hifz 1', 'subjects': ['Hifz']},
+      {'_id': 'cls_hifz2', 'name': 'Hifz 2', 'subjects': ['Hifz']},
+      {'_id': 'cls_naz1', 'name': 'Nazirah 1', 'subjects': ['Nazirah']},
+      {'_id': 'cls_naz2', 'name': 'Nazirah 2', 'subjects': ['Nazirah']},
+    ],
+  };
+}
+
+/// GET /timetable/scheduled-dates → { dates: [...] }.
+Map<String, dynamic> sampleScheduledDates() => {
+      'dates': [_instituteTodayIso()],
+    };
+
+/// GET /attendance → bare array of AttendanceModel. A few already-marked rows
+/// (varied status) for Shift-1 students; everyone else renders as unmarked.
+List<Map<String, dynamic>> sampleAttendance() {
+  final iso = _instituteTodayIso();
+  Map<String, dynamic> rec(String studentId, String status) => {
+        '_id': 'att_$studentId',
+        'studentId': studentId,
+        'date': iso,
+        'status': status,
+        'markedBy': 'Admin',
+      };
+  return [
+    rec('stu_demo_01', 'Present'),
+    rec('stu_demo_07', 'Late'),
+    rec('stu_demo_08', 'Absent'),
+    rec('stu_demo_11', 'Late'),
+  ];
+}
+
+// ── Parent portal ─────────────────────────────────────────────────────────────
+
+/// GET /parent-portal/overview → ParentOverview. Two children so the child
+/// switcher shows; one with fees due, one cleared.
+Map<String, dynamic> sampleParentOverview() => {
+      'parentUsername': 'Yusuf al-Ansari',
+      'familyKey': 'fam_demo',
+      'children': [
+        {
+          'studentId': 'stu_demo_01',
+          'fullName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+          'admissionNumber': 'ABM-1001',
+          'grade': 'Hifz 1',
+          'shift': 'Shift-1',
+          'gender': 'Male',
+          'bloodGroup': 'B+',
+          'guardianName': 'Yusuf al-Ansari',
+          'parentContact': '+966 50 123 4567',
+          'photoUrl': null,
+          'attendance': {'present': 92, 'absent': 4, 'late': 2, 'percentage': 94},
+          'financials': {'arrears': 450, 'currentDue': 300, 'balance': 750, 'advanceBalance': 0},
+          'lastHifz': {'sabaqSurah': 'Al-Baqarah', 'sabaqFrom': '1', 'sabaqTo': '5'},
+          'activeHomeworkCount': 2,
+          'pendingLeaveCount': 0,
+        },
+        {
+          'studentId': 'stu_demo_02',
+          'fullName': 'عائشة بنت إبراهيم',
+          'admissionNumber': 'ABM-1002',
+          'grade': 'Nazirah 2',
+          'shift': 'Shift-1',
+          'gender': 'Female',
+          'bloodGroup': 'O+',
+          'guardianName': 'Ibrahim Saleh',
+          'parentContact': '+966 50 765 4321',
+          'photoUrl': null,
+          'attendance': {'present': 98, 'absent': 1, 'late': 1, 'percentage': 98},
+          'financials': {'arrears': 0, 'currentDue': 0, 'balance': 0, 'advanceBalance': 150},
+          'lastHifz': null,
+          'activeHomeworkCount': 0,
+          'pendingLeaveCount': 1,
+        },
+      ],
+    };
+
+/// GET `/parent-portal/child/<id>` → ParentChildDetails. Rich enough to render the
+/// home snippets (recent Hifz + active homework).
+Map<String, dynamic> sampleParentChildDetails(String studentId) {
+  final isFirst = studentId == 'stu_demo_01';
+  return {
+    'profile': {
+      'fullName': isFirst
+          ? 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari'
+          : 'عائشة بنت إبراهيم',
+      'admissionNumber': isFirst ? 'ABM-1001' : 'ABM-1002',
+      'grade': isFirst ? 'Hifz 1' : 'Nazirah 2',
+      'shift': 'Shift-1',
+      'gender': isFirst ? 'Male' : 'Female',
+      'bloodGroup': isFirst ? 'B+' : 'O+',
+      'guardianName': isFirst ? 'Yusuf al-Ansari' : 'Ibrahim Saleh',
+      'parentContact': isFirst ? '+966 50 123 4567' : '+966 50 765 4321',
+    },
+    'attendanceSummary': {
+      'total': isFirst ? 98 : 100,
+      'present': isFirst ? 92 : 98,
+      'absent': isFirst ? 4 : 1,
+      'percentage': isFirst ? 94 : 98,
+    },
+    'recentAttendance': [
+      {'date': _instituteTodayIso(), 'status': 'Present'},
+      {'date': '2026-12-22T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-21T00:00:00.000Z', 'status': 'Late'},
+    ],
+    'feesSummary': {
+      'totalDue': isFirst ? 3600 : 3600,
+      'totalPaid': isFirst ? 2850 : 3750,
+      'balance': isFirst ? 750 : 0,
+      'arrears': isFirst ? 450 : 0,
+      'currentDue': isFirst ? 300 : 0,
+      'advanceBalance': isFirst ? 0 : 150,
+    },
+    'fees': const [],
+    'reports': const [],
+    'hifz': {
+      'records': isFirst
+          ? [
+              {
+                'id': 'hifz1',
+                'date': _instituteTodayIso(),
+                'sabaqSurah': 'Al-Baqarah',
+                'sabaqFrom': '1',
+                'sabaqTo': '5',
+                'quality': 'Excellent',
+                'notes': 'MashaAllah, fluent recitation with good tajweed.',
+              },
+            ]
+          : const [],
+    },
+    'homework': isFirst
+        ? [
+            {
+              'id': 'hw1',
+              'subject': 'Tajweed',
+              'title': 'Practice Qalqalah letters',
+              'dueDate': '2026-12-26T00:00:00.000Z',
+              'completed': false,
+            },
+            {
+              'id': 'hw2',
+              'subject': 'Hifz',
+              'title': 'Revise Surah Al-Fatihah',
+              'dueDate': '2026-12-25T00:00:00.000Z',
+              'completed': true,
+            },
+          ]
+        : const [],
+    'timetable': const [],
+    'leaves': const [],
+  };
+}
+
+/// GET `/accounts/parent/child/<id>/ledger` → FeeLedger.
+Map<String, dynamic> sampleParentLedger(String studentId) {
+  final isFirst = studentId == 'stu_demo_01';
+  return {
+    'arrears': isFirst ? 450 : 0,
+    'currentDue': isFirst ? 300 : 0,
+    'advanceBalance': isFirst ? 0 : 150,
+    'totalOutstanding': isFirst ? 750 : 0,
+    'months': [
+      {'monthLabel': 'Oct 2026', 'totalDue': 600, 'totalPaid': 600, 'balance': 0, 'status': 'Paid', 'isPast': true, 'receiptNumber': 'RCPT-1021'},
+      {'monthLabel': 'Nov 2026', 'totalDue': 600, 'totalPaid': isFirst ? 150 : 600, 'balance': isFirst ? 450 : 0, 'status': isFirst ? 'Partial' : 'Paid', 'isPast': true},
+      {'monthLabel': 'Dec 2026', 'totalDue': 600, 'totalPaid': isFirst ? 300 : 600, 'balance': isFirst ? 300 : 0, 'status': isFirst ? 'Pending' : 'Paid', 'isCurrent': true},
+    ],
+  };
+}

@@ -4,7 +4,6 @@ import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/core/theme/color/color_palatte.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
 import 'package:abm_madrasa/core/utils/web_download.dart';
 import 'package:abm_madrasa/features/attendance/domain/attendance_model.dart';
@@ -12,10 +11,10 @@ import 'package:abm_madrasa/features/attendance/presentation/attendance_controll
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
-import 'package:abm_madrasa/shared/widgets/abm_pattern_painter.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:abm_madrasa/shared/widgets/confirm_dialog.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -739,7 +738,6 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final user = ref.watch(authControllerProvider).value;
     final allowedModules = user != null
         ? ref.read(permissionControllerProvider.notifier).getPermissionsForRole(user.role)
@@ -753,7 +751,7 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
     final classroomsAsync = ref.watch(attendanceClassroomsProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8F7),
+      backgroundColor: AbmTokens.canvas,
       body: classroomsAsync.when(
         data: (classrooms) {
           if (classrooms.isNotEmpty) {
@@ -779,49 +777,15 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
                   dateLocked: !canBackfill,
                 ),
                 Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: colors.primary.withValues(alpha: 0.08),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              LucideIcons.school,
-                              size: 44,
-                              color: colors.primary,
-                            ),
-                          ),
-                          const Gap(16),
-                          Text(
-                            'No classrooms found',
-                            style: context.typography.h3.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                          const Gap(8),
-                          Text(
-                            'Add classrooms to this institute to start marking attendance.',
-                            style: context.typography.bodyMedium.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                          const Gap(24),
-                          if (canManageTeachers)
-                            ABMButton(
-                              text: 'Manage Classrooms',
-                              icon: LucideIcons.layers,
-                              onPressed: () => context.go(RouteNames.classrooms),
-                            ),
-                        ],
-                      ),
-                    ),
+                  child: AbmEmpty(
+                    icon: LucideIcons.school,
+                    title: 'No classrooms found',
+                    message:
+                        'Add classrooms to this institute to start marking attendance.',
+                    actionLabel: canManageTeachers ? 'Manage classrooms' : null,
+                    onAction: canManageTeachers
+                        ? () => context.go(RouteNames.classrooms)
+                        : null,
                   ),
                 ),
               ],
@@ -1004,73 +968,24 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
                         // Student List
                         Expanded(
                           child: filteredRecords.isEmpty
-                              ? Center(
-                                  child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                      horizontal: 24,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(16),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            shape: BoxShape.circle,
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: 0.04,
-                                                ),
-                                                blurRadius: 10,
-                                              ),
-                                            ],
-                                          ),
-                                          child: Icon(
-                                            empty.icon,
-                                            size: 38,
-                                            color: colors.textSecondary
-                                                .withValues(alpha: 0.7),
-                                          ),
-                                        ),
-                                        const Gap(14),
-                                        Text(
-                                          empty.message,
-                                          style: context.typography.bodyMedium
-                                              .copyWith(
-                                            color: colors.textSecondary,
-                                            height: 1.4,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        if (_searchQuery.isNotEmpty ||
-                                            _selectedStatusFilter != 'All') ...[
-                                          const Gap(14),
-                                          TextButton.icon(
-                                            onPressed: () {
-                                              setState(() {
-                                                _searchQuery = '';
-                                                _selectedStatusFilter = 'All';
-                                              });
-                                            },
-                                            icon: const Icon(
-                                              LucideIcons.xCircle,
-                                              size: 16,
-                                            ),
-                                            label: const Text('Clear Filters'),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
+                              ? AbmEmpty(
+                                  icon: empty.icon,
+                                  title: empty.message,
+                                  actionLabel: (_searchQuery.isNotEmpty ||
+                                          _selectedStatusFilter != 'All')
+                                      ? 'Clear filters'
+                                      : null,
+                                  onAction: (_searchQuery.isNotEmpty ||
+                                          _selectedStatusFilter != 'All')
+                                      ? () => setState(() {
+                                            _searchQuery = '';
+                                            _selectedStatusFilter = 'All';
+                                          })
+                                      : null,
                                 )
                               : ListView.builder(
-                                  padding: EdgeInsets.fromLTRB(
-                                    context.isMobile ? 12 : 20,
-                                    10,
-                                    context.isMobile ? 12 : 20,
-                                    100, // Keep bottom list items clear of floating save bar
+                                  padding: const EdgeInsets.only(
+                                    bottom: AbmTokens.s16,
                                   ),
                                   itemCount: filteredRecords.length,
                                   itemBuilder: (context, index) {
@@ -1112,28 +1027,16 @@ class _AttendanceMarkScreenState extends ConsumerState<AttendanceMarkScreen> {
                       ],
                     );
                   },
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                  error: (err, _) => Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        friendlyErrorMessage(err),
-                        textAlign: TextAlign.center,
-                        style: context.typography.bodyMedium.copyWith(
-                          color: colors.red,
-                        ),
-                      ),
-                    ),
-                  ),
+                  loading: () => const AbmListSkeleton(rows: 7),
+                  error: (err, _) =>
+                      AbmError(message: friendlyErrorMessage(err)),
                 ),
               ),
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text(friendlyErrorMessage(err))),
+        loading: () => const AbmListSkeleton(rows: 7),
+        error: (err, _) => AbmError(message: friendlyErrorMessage(err)),
       ),
     );
   }
@@ -1175,211 +1078,123 @@ class _AttendanceCompactHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
-    final isMobile = context.isMobile;
     final canManageTeachers =
         user?.role.canAccess(AppModule.teachers, allowedModules) ?? false;
-
-    // Formatting date cleanly
+    final isMobile = context.isMobile;
     final dateFormatted = DateFormat(isMobile ? 'd MMM' : 'EEE, d MMM')
         .format(selectedDate);
+    final isStudent = selectedType == 'Student';
 
     return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: abmGreenGradient(context),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: ColorPalette.primary.withValues(alpha: 0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: AbmPatternPainter(
-                color: Colors.white.withValues(alpha: 0.04),
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: isMobile ? 8 : 12,
-                bottom: isMobile ? 12 : 16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Top Title & Quick Action (scoped horizontal clearance for shell overlay buttons)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: isMobile ? 64 : 20,
-                      right: isMobile ? 116 : 20,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Attendance',
-                                style: typography.h3.copyWith(
-                                  color: Colors.white,
-                                  fontSize: isMobile ? 21 : 25,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const Gap(2),
-                              Text(
-                                selectedType == 'Student'
-                                    ? 'Student Roster • $selectedShift'
-                                    : 'Teacher Attendance • $selectedShift • $dateFormatted',
-                                style: typography.caption.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: isMobile ? 12 : 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => context.push(
-                            selectedType == 'Teacher'
-                                ? RouteNames.teacherAttendanceReport
-                                : RouteNames.studentAttendanceReport,
-                          ),
-                          icon: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              LucideIcons.barChart3,
-                              color: Colors.white,
-                              size: 17,
-                            ),
-                          ),
-                          tooltip: 'View Reports',
-                        ),
-                      ],
-                    ),
+      color: AbmTokens.canvas,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AbmTopBar(
+              title: 'Attendance',
+              subtitle: isStudent
+                  ? 'Roster · $selectedShift'
+                  : 'Teachers · $selectedShift · $dateFormatted',
+              actions: [
+                AbmIconButton(
+                  icon: LucideIcons.barChart3,
+                  tooltip: 'View reports',
+                  onTap: () => context.push(
+                    isStudent
+                        ? RouteNames.studentAttendanceReport
+                        : RouteNames.teacherAttendanceReport,
                   ),
+                ),
+                if (onDownload != null)
+                  AbmIconButton(
+                    icon: LucideIcons.download,
+                    tooltip: 'Export',
+                    onTap: onDownload!,
+                  ),
+              ],
+            ),
 
-                  // Mode Toggle (Students / Teachers) - only shown if permitted
-                  if (canManageTeachers) ...[
-                    const Gap(10),
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isMobile ? 14 : 20,
+            // Mode toggle (Students / Teachers)
+            if (canManageTeachers)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SegmentPill(
+                        title: 'Students',
+                        icon: LucideIcons.graduationCap,
+                        isSelected: isStudent,
+                        onTap: () => onTypeChanged('Student'),
                       ),
-                      child: Container(
-                        height: 38,
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _SegmentPill(
-                                title: 'Students',
-                                icon: LucideIcons.graduationCap,
-                                isSelected: selectedType == 'Student',
-                                onTap: () => onTypeChanged('Student'),
-                              ),
-                            ),
-                            const Gap(4),
-                            Expanded(
-                              child: _SegmentPill(
-                                title: 'Teachers',
-                                icon: LucideIcons.briefcase,
-                                isSelected: selectedType == 'Teacher',
-                                onTap: () => onTypeChanged('Teacher'),
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                    const SizedBox(width: AbmTokens.s8),
+                    Expanded(
+                      child: _SegmentPill(
+                        title: 'Teachers',
+                        icon: LucideIcons.briefcase,
+                        isSelected: !isStudent,
+                        onTap: () => onTypeChanged('Teacher'),
                       ),
                     ),
                   ],
+                ),
+              ),
 
-                  const Gap(10),
-
-                  // 100% visible, non-scrolling filter row across full device width
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isMobile ? 14 : 20,
+            // Class / shift / date selectors
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
+              child: Row(
+                children: [
+                  if (isStudent) ...[
+                    Expanded(
+                      flex: 11,
+                      child: _HeaderFilterChip(
+                        icon: LucideIcons.school,
+                        label: selectedClassroom?.isNotEmpty == true
+                            ? selectedClassroom!
+                            : 'Select class',
+                        tooltip: 'Change classroom',
+                        onTap: onOpenClassroomPicker,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        // Class Selector (Only for students)
-                        if (selectedType == 'Student') ...[
-                          Expanded(
-                            flex: 11,
-                            child: _HeaderFilterChip(
-                              icon: LucideIcons.school,
-                              label: selectedClassroom?.isNotEmpty == true
-                                  ? selectedClassroom!
-                                  : 'Select Class',
-                              tooltip: 'Change Classroom',
-                              onTap: onOpenClassroomPicker,
-                            ),
-                          ),
-                          const Gap(8),
-                        ],
-
-                        // Shift Selector Pill
-                        Expanded(
-                          flex: 9,
-                          child: _HeaderFilterChip(
-                            icon: LucideIcons.clock,
-                            label: selectedShift,
-                            tooltip: 'Switch Shift',
-                            onTap: () {
-                              onShiftChanged(
-                                selectedShift == 'Shift-1' ? 'Shift-2' : 'Shift-1',
-                              );
-                            },
-                          ),
-                        ),
-                        const Gap(8),
-
-                        // Date Selector Pill - Prominent, Highlighted, Always Visible!
-                        Expanded(
-                          flex: 12,
-                          child: _HeaderFilterChip(
-                            icon: LucideIcons.calendar,
-                            label: dateFormatted,
-                            trailingIcon: dateLocked
-                                ? LucideIcons.lock
-                                : LucideIcons.chevronDown,
-                            tooltip: dateLocked
-                                ? 'Locked to Today'
-                                : 'Select Attendance Date',
-                            highlight: true,
-                            onTap: onSelectDate,
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: AbmTokens.s8),
+                  ],
+                  Expanded(
+                    flex: 9,
+                    child: _HeaderFilterChip(
+                      icon: LucideIcons.clock,
+                      label: selectedShift,
+                      tooltip: 'Switch shift',
+                      onTap: () => onShiftChanged(
+                          selectedShift == 'Shift-1' ? 'Shift-2' : 'Shift-1'),
+                    ),
+                  ),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(
+                    flex: 12,
+                    child: _HeaderFilterChip(
+                      icon: LucideIcons.calendar,
+                      label: dateFormatted,
+                      trailingIcon: dateLocked
+                          ? LucideIcons.lock
+                          : LucideIcons.chevronDown,
+                      tooltip: dateLocked ? 'Locked to today' : 'Select date',
+                      highlight: true,
+                      onTap: onSelectDate,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-        ],
+            const AbmHairline(),
+          ],
+        ),
       ),
     );
   }
@@ -1401,47 +1216,29 @@ class _SegmentPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
+    final fg = isSelected ? AbmTokens.onBrand : AbmTokens.muted;
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: title,
+      borderRadius: AbmTokens.brFull,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
-        ),
+        duration: AbmTokens.fast,
+        height: 40,
         alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AbmTokens.brand : AbmTokens.fill,
+          borderRadius: AbmTokens.brFull,
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 15,
-              color: isSelected
-                  ? ColorPalette.primary
-                  : Colors.white.withValues(alpha: 0.85),
-            ),
-            const Gap(6),
+            Icon(icon, size: 16, color: fg),
+            const SizedBox(width: AbmTokens.s8),
             Text(
               title,
-              style: context.typography.bodySmallSemiBold.copyWith(
-                color: isSelected
-                    ? ColorPalette.primary
-                    : Colors.white.withValues(alpha: 0.85),
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              ),
+              style: AbmType.name.copyWith(color: fg),
             ),
           ],
         ),
@@ -1470,55 +1267,39 @@ class _HeaderFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7.5),
-          decoration: BoxDecoration(
-            color: highlight
-                ? ColorPalette.secondary.withValues(alpha: 0.35)
-                : Colors.white.withValues(alpha: 0.18),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: highlight
-                  ? ColorPalette.secondary.withValues(alpha: 0.7)
-                  : Colors.white.withValues(alpha: 0.28),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: Colors.white),
-              const Gap(5),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.typography.bodySmallSemiBold.copyWith(
-                    color: Colors.white,
-                    fontWeight: highlight ? FontWeight.w700 : FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                ),
+    final fg = highlight ? AbmTokens.brand : AbmTokens.ink;
+    final chip = AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: tooltip ?? label,
+      borderRadius: AbmTokens.br8,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+        decoration: BoxDecoration(
+          color: highlight ? AbmTokens.brandSoft : AbmTokens.fill,
+          borderRadius: AbmTokens.br8,
+          border: highlight ? Border.all(color: AbmTokens.brand.withValues(alpha: 0.4)) : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: fg),
+            const SizedBox(width: AbmTokens.s4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AbmType.tiny.copyWith(color: fg, fontWeight: FontWeight.w600),
               ),
-              if (trailingIcon != null) ...[
-                const Gap(3),
-                Icon(
-                  trailingIcon,
-                  size: 12,
-                  color: Colors.white.withValues(alpha: 0.8),
-                ),
-              ],
+            ),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: AbmTokens.s4),
+              Icon(trailingIcon, size: 13, color: AbmTokens.muted),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -1555,32 +1336,18 @@ class _AttendanceControlBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isMobile = context.isMobile;
-
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        isMobile ? 12 : 20,
-        10,
-        isMobile ? 12 : 20,
-        4,
-      ),
+      color: AbmTokens.canvas,
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
       child: Column(
         children: [
-          // Search Bar
+          // Search
           Container(
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+            height: 44,
+            decoration: const BoxDecoration(
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br8,
             ),
             child: TextField(
               onChanged: onSearchChanged,
@@ -1590,41 +1357,32 @@ class _AttendanceControlBar extends StatelessWidget {
                   selection: TextSelection.collapsed(offset: searchQuery.length),
                 ),
               ),
-              style: context.typography.bodySmallMedium.copyWith(
-                color: const Color(0xFF163D32),
-              ),
+              style: AbmType.body,
               decoration: InputDecoration(
                 isDense: true,
                 hintText: isTeacher
-                    ? 'Search by teacher name or employee ID...'
-                    : 'Search by student name or roll number...',
-                hintStyle: context.typography.bodySmall.copyWith(
-                  color: colors.textSecondary.withValues(alpha: 0.7),
-                ),
-                prefixIcon: Icon(
-                  LucideIcons.search,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
+                    ? 'Search staff or ID'
+                    : 'Search name or roll no.',
+                hintStyle: AbmType.secondary,
+                prefixIcon:
+                    const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
                 suffixIcon: searchQuery.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(LucideIcons.x, size: 16),
+                        icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
                         onPressed: () => onSearchChanged(''),
                         visualDensity: VisualDensity.compact,
                       )
                     : null,
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 11,
-                ),
+                    horizontal: AbmTokens.s12, vertical: 12),
               ),
             ),
           ),
 
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s12),
 
-          // Interactive Filter Chips Row & All Present Action
+          // Filter tabs + Mark-all-present
           Row(
             children: [
               Expanded(
@@ -1634,33 +1392,33 @@ class _AttendanceControlBar extends StatelessWidget {
                   child: Row(
                     children: [
                       _StatusFilterTab(
-                        label: isTeacher ? 'All Staff' : 'All',
+                        label: isTeacher ? 'All staff' : 'All',
                         count: totalCount,
-                        color: ColorPalette.primary,
+                        color: AbmTokens.brand,
                         isSelected: selectedFilter == 'All',
                         onTap: () => onFilterSelected('All'),
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                       _StatusFilterTab(
                         label: 'Present',
                         count: presentCount,
-                        color: const Color(0xFF16A34A),
+                        color: AbmTokens.success,
                         isSelected: selectedFilter == 'Present',
                         onTap: () => onFilterSelected('Present'),
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                       _StatusFilterTab(
                         label: 'Late',
                         count: lateCount,
-                        color: const Color(0xFFD97706),
+                        color: AbmTokens.warning,
                         isSelected: selectedFilter == 'Late',
                         onTap: () => onFilterSelected('Late'),
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                       _StatusFilterTab(
                         label: 'Absent',
                         count: absentCount,
-                        color: const Color(0xFFDC2626),
+                        color: AbmTokens.danger,
                         isSelected: selectedFilter == 'Absent',
                         onTap: () => onFilterSelected('Absent'),
                       ),
@@ -1669,45 +1427,31 @@ class _AttendanceControlBar extends StatelessWidget {
                 ),
               ),
               if (onMarkAllPresent != null) ...[
-                const Gap(8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      onMarkAllPresent!();
-                    },
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF16A34A).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            LucideIcons.checkCheck,
-                            size: 14,
-                            color: Color(0xFF16A34A),
-                          ),
-                          const Gap(4),
-                          Text(
-                            'All Present',
-                            style: context.typography.caption.copyWith(
-                              color: const Color(0xFF16A34A),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
+                const SizedBox(width: AbmTokens.s8),
+                AbmPressable(
+                  onTap: onMarkAllPresent,
+                  haptic: true,
+                  semanticLabel: 'Mark all present',
+                  borderRadius: AbmTokens.br8,
+                  child: Container(
+                    height: 36,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.successSoft,
+                      borderRadius: AbmTokens.br8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.checkCheck,
+                            size: 15, color: AbmTokens.success),
+                        const SizedBox(width: AbmTokens.s4),
+                        Text('All present',
+                            style: AbmType.tiny.copyWith(
+                                color: AbmTokens.success,
+                                fontWeight: FontWeight.w700)),
+                      ],
                     ),
                   ),
                 ),
@@ -1715,9 +1459,9 @@ class _AttendanceControlBar extends StatelessWidget {
             ],
           ),
 
-          // Segmented Progress Bar (visual breakdown)
+          // Segmented progress bar
           if (totalCount > 0) ...[
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s12),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: SizedBox(
@@ -1725,24 +1469,15 @@ class _AttendanceControlBar extends StatelessWidget {
                 child: Row(
                   children: [
                     if (presentCount > 0)
-                      Expanded(
-                        flex: presentCount,
-                        child: Container(color: const Color(0xFF16A34A)),
-                      ),
+                      Expanded(flex: presentCount, child: Container(color: AbmTokens.success)),
                     if (lateCount > 0)
-                      Expanded(
-                        flex: lateCount,
-                        child: Container(color: const Color(0xFFD97706)),
-                      ),
+                      Expanded(flex: lateCount, child: Container(color: AbmTokens.warning)),
                     if (absentCount > 0)
-                      Expanded(
-                        flex: absentCount,
-                        child: Container(color: const Color(0xFFDC2626)),
-                      ),
+                      Expanded(flex: absentCount, child: Container(color: AbmTokens.danger)),
                     if (totalCount - presentCount - lateCount - absentCount > 0)
                       Expanded(
                         flex: totalCount - presentCount - lateCount - absentCount,
-                        child: Container(color: Colors.grey.shade300),
+                        child: Container(color: AbmTokens.hairline),
                       ),
                   ],
                 ),
@@ -1773,65 +1508,38 @@ class _StatusFilterTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? color : Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? color : colors.border,
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.brFull,
+      child: AnimatedContainer(
+        duration: AbmTokens.fast,
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+        decoration: BoxDecoration(
+          color: isSelected ? color : AbmTokens.fill,
+          borderRadius: AbmTokens.brFull,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: AbmType.tiny.copyWith(
+                color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.25),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: context.typography.bodySmallSemiBold.copyWith(
-                  color: isSelected ? Colors.white : const Color(0xFF374151),
-                  fontSize: 12,
-                ),
+            const SizedBox(width: AbmTokens.s8),
+            Text(
+              '$count',
+              style: AbmType.tiny.copyWith(
+                color: isSelected ? AbmTokens.onBrand : color,
+                fontWeight: FontWeight.w700,
               ),
-              const Gap(6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.25)
-                      : color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$count',
-                  style: context.typography.caption.copyWith(
-                    color: isSelected ? Colors.white : color,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1858,30 +1566,27 @@ class _AttendanceCard extends ConsumerWidget {
   Color _getStatusAccentColor(AttendanceStatus status) {
     switch (status) {
       case AttendanceStatus.present:
-        return const Color(0xFF16A34A);
+        return AbmTokens.success;
       case AttendanceStatus.late:
-        return const Color(0xFFD97706);
+        return AbmTokens.warning;
       case AttendanceStatus.absent:
-        return const Color(0xFFDC2626);
+        return AbmTokens.danger;
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final isMobile = context.isMobile;
     final isTeacher =
         record.teacherId != null && record.teacherId!.isNotEmpty;
     final name = isTeacher
         ? (record.teacherName ?? 'Unknown Teacher')
         : (record.studentName ?? 'Unknown Student');
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final statusColor = _getStatusAccentColor(record.status);
 
-    // Extracted so it can sit inline (desktop) or on its own row (mobile),
-    // which frees the name column to show the full name.
     final statusSwitch = _StatusSwitch(
       status: record.status,
+      expand: isMobile,
       onChanged: (newStatus) {
         final targetId = isTeacher ? record.teacherId! : record.studentId!;
         ref
@@ -1902,255 +1607,139 @@ class _AttendanceCard extends ConsumerWidget {
       },
     );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border.withValues(alpha: 0.8)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    final info = Row(
+      children: [
+        // Status-tinted initial avatar
+        Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: statusColor.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Text(
+            name.isNotEmpty ? name[0].toUpperCase() : '?',
+            style: AbmType.name.copyWith(color: statusColor),
+          ),
+        ),
+        const SizedBox(width: AbmTokens.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Dynamic status indicator strip on the left edge
-              Container(
-                width: 5,
-                color: statusColor,
-              ),
-
-              // Card Content
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isMobile ? 12 : 14,
-                    vertical: isMobile ? 10 : 12,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                      // Avatar with Initial & mini badge
-                      Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: isMobile ? 20 : 22,
-                            backgroundColor:
-                                statusColor.withValues(alpha: 0.12),
-                            child: Text(
-                              initial,
-                              style: context.typography.bodyMediumSemiBold
-                                  .copyWith(
-                                color: statusColor,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              width: 13,
-                              height: 13,
-                              decoration: BoxDecoration(
-                                color: statusColor,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const Gap(12),
-
-                      // Student / Teacher Details
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              name,
-                              style: context.typography.bodyMediumSemiBold
-                                  .copyWith(
-                                color: const Color(0xFF163D32),
-                                fontSize: isMobile ? 14.5 : 15.5,
-                              ),
-                              // Show the full name — wrap to a second line rather
-                              // than clipping long names at ~13 chars. On mobile the
-                              // status switch drops below (see layout) so the name
-                              // gets the full card width.
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const Gap(3),
-                            if (!isTeacher) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF3F4F6),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'Adm: ${record.admissionNumber?.isNotEmpty == true ? record.admissionNumber : record.studentId ?? 'N/A'}',
-                                  style: context.typography.caption.copyWith(
-                                    color: const Color(0xFF6B7280),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                            ] else ...[
-                              Builder(
-                                builder: (context) {
-                                  final emp =
-                                      record.employeeId?.isNotEmpty == true
-                                          ? record.employeeId!
-                                          : '—';
-                                  final ct = record.createdAt;
-                                  final timeStr = ct != null
-                                      ? ' · ${DateFormat('h:mm a').format(ct.add(const Duration(hours: 3)))}'
-                                      : '';
-                                  final notMarked = record.id == null ||
-                                      record.id!.isEmpty;
-
-                                  return Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'ID: $emp$timeStr',
-                                        style: context.typography.caption
-                                            .copyWith(
-                                          color: const Color(0xFF6B7280),
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      if (notMarked) ...[
-                                        const Gap(6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFFFEF3C7),
-                                            borderRadius:
-                                                BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            'Pending',
-                                            style: context.typography.caption
-                                                .copyWith(
-                                              color: const Color(0xFFB45309),
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                      // Desktop: status switch sits inline to the right.
-                      if (!isMobile) const Gap(10),
-                      if (!isMobile) statusSwitch,
-                        ],
-                      ),
-                      // Mobile: drop the status switch to its own row so the name
-                      // above can use the full card width and show in full.
-                      if (isMobile) const Gap(10),
-                      if (isMobile)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: statusSwitch,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              Text(name,
+                  style: AbmType.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              isTeacher ? _teacherSub() : _studentSub(),
             ],
           ),
         ),
+        if (!isMobile) ...[const SizedBox(width: AbmTokens.s12), statusSwitch],
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
+      decoration: const BoxDecoration(border: AbmTokens.hairTop),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          info,
+          if (isMobile) ...[
+            const SizedBox(height: AbmTokens.s12),
+            statusSwitch,
+          ],
+        ],
       ),
+    );
+  }
+
+  Widget _studentSub() => Text(
+        'Adm: ${record.admissionNumber?.isNotEmpty == true ? record.admissionNumber : record.studentId ?? 'N/A'}',
+        style: AbmType.tiny,
+      );
+
+  Widget _teacherSub() {
+    final emp = record.employeeId?.isNotEmpty == true ? record.employeeId! : '—';
+    final ct = record.createdAt;
+    final timeStr = ct != null
+        ? ' · ${DateFormat('h:mm a').format(ct.add(const Duration(hours: 3)))}'
+        : '';
+    final notMarked = record.id == null || record.id!.isEmpty;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text('ID: $emp$timeStr',
+              style: AbmType.tiny, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        if (notMarked) ...[
+          const SizedBox(width: AbmTokens.s8),
+          const AbmStatusPill(label: 'Pending', color: AbmTokens.warning),
+        ],
+      ],
     );
   }
 }
 
-/// Segmented Status Switcher with P, L, A buttons
+/// Segmented Present / Late / Absent control. Large and labelled; on mobile it
+/// expands full-width (thumb reach), on desktop it sits compact inline.
 class _StatusSwitch extends StatelessWidget {
-  const _StatusSwitch({required this.status, required this.onChanged});
+  const _StatusSwitch({
+    required this.status,
+    required this.onChanged,
+    this.expand = false,
+  });
 
   final AttendanceStatus status;
   final ValueChanged<AttendanceStatus> onChanged;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
+    final buttons = <Widget>[
+      _StatusButton(
+        label: 'Present',
+        icon: LucideIcons.check,
+        activeColor: AbmTokens.success,
+        isSelected: status == AttendanceStatus.present,
+        expand: expand,
+        onTap: () => onChanged(AttendanceStatus.present),
+      ),
+      _StatusButton(
+        label: 'Late',
+        icon: LucideIcons.clock,
+        activeColor: AbmTokens.warning,
+        isSelected: status == AttendanceStatus.late,
+        expand: expand,
+        onTap: () => onChanged(AttendanceStatus.late),
+      ),
+      _StatusButton(
+        label: 'Absent',
+        icon: LucideIcons.x,
+        activeColor: AbmTokens.danger,
+        isSelected: status == AttendanceStatus.absent,
+        expand: expand,
+        onTap: () => onChanged(AttendanceStatus.absent),
+      ),
+    ];
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          _StatusButton(
-            label: 'P',
-            tooltip: 'Present',
-            icon: LucideIcons.check,
-            activeColor: const Color(0xFF16A34A),
-            isSelected: status == AttendanceStatus.present,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(AttendanceStatus.present);
-            },
-          ),
-          const Gap(4),
-          _StatusButton(
-            label: 'L',
-            tooltip: 'Late',
-            icon: LucideIcons.clock,
-            activeColor: const Color(0xFFD97706),
-            isSelected: status == AttendanceStatus.late,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(AttendanceStatus.late);
-            },
-          ),
-          const Gap(4),
-          _StatusButton(
-            label: 'A',
-            tooltip: 'Absent',
-            icon: LucideIcons.x,
-            activeColor: const Color(0xFFDC2626),
-            isSelected: status == AttendanceStatus.absent,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(AttendanceStatus.absent);
-            },
-          ),
+          for (var i = 0; i < buttons.length; i++) ...[
+            if (i > 0) const SizedBox(width: AbmTokens.s4),
+            expand ? Expanded(child: buttons[i]) : buttons[i],
+          ],
         ],
       ),
     );
@@ -2160,66 +1749,57 @@ class _StatusSwitch extends StatelessWidget {
 class _StatusButton extends StatelessWidget {
   const _StatusButton({
     required this.label,
-    required this.tooltip,
     required this.icon,
     required this.activeColor,
     required this.isSelected,
     required this.onTap,
+    this.expand = false,
   });
 
   final String label;
-  final String tooltip;
   final IconData icon;
   final Color activeColor;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeInOut,
-          height: 38,
-          constraints: const BoxConstraints(minWidth: 40),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: activeColor.withValues(alpha: 0.3),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? Colors.white : const Color(0xFF6B7280),
-              ),
-              const Gap(3),
-              Text(
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: AnimatedContainer(
+        duration: AbmTokens.fast,
+        height: 44,
+        constraints: const BoxConstraints(minWidth: 44),
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? activeColor : Colors.transparent,
+          borderRadius: AbmTokens.br8,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon,
+                size: 16,
+                color: isSelected ? AbmTokens.onBrand : AbmTokens.muted),
+            const SizedBox(width: AbmTokens.s4),
+            Flexible(
+              child: Text(
                 label,
-                style: context.typography.bodySmallSemiBold.copyWith(
-                  color: isSelected ? Colors.white : const Color(0xFF4B5563),
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  fontSize: 12.5,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AbmType.tiny.copyWith(
+                  color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -2248,159 +1828,98 @@ class _AttendanceBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isMobile = context.isMobile;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Container(
       padding: EdgeInsets.fromLTRB(
-        isMobile ? 14 : 20,
-        10,
-        isMobile ? 14 : 20,
-        // Ensure proper bottom padding above device navigation area
-        MediaQuery.of(context).padding.bottom > 0
-            ? MediaQuery.of(context).padding.bottom + 4
-            : 12,
+        AbmTokens.s16,
+        AbmTokens.s12,
+        AbmTokens.s16,
+        bottomInset > 0 ? bottomInset + 4 : AbmTokens.s12,
       ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: colors.border)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AbmTokens.canvas,
+        border: AbmTokens.hairTop,
       ),
       child: Row(
         children: [
-          // Metrics Summary Pill
+          // Counts summary
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      '$totalCount',
-                      style: context.typography.bodyLargeSemiBold.copyWith(
-                        color: const Color(0xFF163D32),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      ' Listed',
-                      style: context.typography.bodySmall.copyWith(
-                        color: colors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
+                    Text('$totalCount', style: AbmType.name),
+                    Text(' listed', style: AbmType.secondary),
                   ],
                 ),
-                const Gap(2),
+                const SizedBox(height: 2),
                 Row(
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF16A34A),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const Gap(4),
-                    Text(
-                      '$presentCount P',
-                      style: context.typography.caption.copyWith(
-                        color: const Color(0xFF16A34A),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    const _Dot(AbmTokens.success),
+                    const SizedBox(width: AbmTokens.s4),
+                    Text('$presentCount',
+                        style: AbmType.tiny.copyWith(
+                            color: AbmTokens.success, fontWeight: FontWeight.w700)),
                     if (lateCount > 0) ...[
-                      const Gap(8),
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFD97706),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const Gap(4),
-                      Text(
-                        '$lateCount L',
-                        style: context.typography.caption.copyWith(
-                          color: const Color(0xFFD97706),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      const SizedBox(width: AbmTokens.s12),
+                      const _Dot(AbmTokens.warning),
+                      const SizedBox(width: AbmTokens.s4),
+                      Text('$lateCount',
+                          style: AbmType.tiny.copyWith(
+                              color: AbmTokens.warning,
+                              fontWeight: FontWeight.w700)),
                     ],
-                    const Gap(8),
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFDC2626),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const Gap(4),
-                    Text(
-                      '$absentCount A',
-                      style: context.typography.caption.copyWith(
-                        color: const Color(0xFFDC2626),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    const SizedBox(width: AbmTokens.s12),
+                    const _Dot(AbmTokens.danger),
+                    const SizedBox(width: AbmTokens.s4),
+                    Text('$absentCount',
+                        style: AbmType.tiny.copyWith(
+                            color: AbmTokens.danger, fontWeight: FontWeight.w700)),
                   ],
                 ),
               ],
             ),
           ),
 
-          const Gap(10),
+          const SizedBox(width: AbmTokens.s12),
 
-          // Download / Export Icon Button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onDownload,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
-                ),
-                child: const Icon(
-                  LucideIcons.download,
-                  size: 19,
-                  color: Color(0xFF374151),
-                ),
-              ),
-            ),
+          AbmIconButton(
+            icon: LucideIcons.download,
+            tooltip: 'Export',
+            onTap: onDownload,
           ),
 
-          const Gap(10),
+          const SizedBox(width: AbmTokens.s8),
 
-          // Primary Save Records Button
           SizedBox(
-            width: isMobile ? 155 : 185,
-            child: ABMButton(
-              text: 'Save Records',
-              icon: LucideIcons.checkCheck,
-              height: 46,
-              fontSize: 14,
-              iconSize: 17,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              isLoading: saving,
-              onPressed: onSave,
+            width: isMobile ? 150 : 185,
+            child: AbmButton(
+              label: saving ? 'Saving…' : 'Save records',
+              icon: saving ? null : LucideIcons.checkCheck,
+              expand: true,
+              onPressed: saving ? null : onSave,
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Small status dot for the save-bar counts.
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
 }

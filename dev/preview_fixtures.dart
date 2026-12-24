@@ -46,11 +46,31 @@ OfflineResponse resolvePreviewRequest(
         return OfflineResponse(200, sampleTeacherSchedule());
       case '/dashboard':
         return OfflineResponse(200, sampleDashboard());
+      case '/timetable':
+        return OfflineResponse(200, sampleTimetable());
+      case '/timetable/scheduled-dates':
+        return OfflineResponse(200, sampleScheduledDates());
+      case '/attendance':
+        return OfflineResponse(200, sampleAttendance());
+      case '/parent-portal/overview':
+      case '/accounts/parent/overview':
+        return OfflineResponse(200, sampleParentOverview());
       case '/students':
         // Paged (directory infinite-scroll) vs bare array, by query param.
         final paged = options.uri.queryParameters.containsKey('page');
         return OfflineResponse(
             200, paged ? sampleStudentsPaged() : kSampleStudents);
+    }
+
+    // Parent portal child detail + ledger (path carries the student id).
+    final pc = RegExp(r'^/parent-portal/child/([^/]+)$').firstMatch(path);
+    if (pc != null) {
+      return OfflineResponse(200, sampleParentChildDetails(pc.group(1)!));
+    }
+    final pl =
+        RegExp(r'^/accounts/parent/child/([^/]+)/ledger$').firstMatch(path);
+    if (pl != null) {
+      return OfflineResponse(200, sampleParentLedger(pl.group(1)!));
     }
     // GET /students/<id> (single student) — but not the known sub-actions.
     final m = RegExp(r'^/students/([^/]+)$').firstMatch(path);
