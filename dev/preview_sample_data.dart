@@ -91,13 +91,13 @@ Map<String, dynamic> sampleStudentsPaged() => {
 /// Today's classes for the Teacher "My Classes" screen (GET /teacher/schedule →
 /// { classes: [...] }). Some already marked, some not.
 Map<String, dynamic> sampleTeacherSchedule() {
-  const date = '2026-12-23T00:00:00.000Z';
+  const date = '2026-12-24T00:00:00.000Z'; // today (Thursday)
   return {
     'classes': [
-      {'id': 'cls_1', 'date': date, 'shift': 'Morning', 'classroomName': 'Hifz 1', 'period': 1, 'subjectName': 'Hifz', 'startTime': '08:00', 'endTime': '08:45', 'room': 'A1', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
-      {'id': 'cls_2', 'date': date, 'shift': 'Morning', 'classroomName': 'Nazirah 2', 'period': 2, 'subjectName': 'Nazirah', 'startTime': '08:45', 'endTime': '09:30', 'room': 'A2', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': true},
-      {'id': 'cls_3', 'date': date, 'shift': 'Morning', 'classroomName': 'Hifz 2', 'period': 3, 'subjectName': 'Tajweed', 'startTime': '09:45', 'endTime': '10:30', 'room': 'B1', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
-      {'id': 'cls_4', 'date': date, 'shift': 'Morning', 'classroomName': 'Nazirah 1', 'period': 4, 'subjectName': 'Duʿāʾ & Adab', 'startTime': '10:30', 'endTime': '11:15', 'room': 'B2', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
+      {'id': 'cls_1', 'date': date, 'shift': 'Shift-1', 'classroomName': 'Hifz 1', 'period': 1, 'subjectName': 'Hifz — New Sabaq', 'startTime': '07:30', 'endTime': '08:15', 'room': 'Room 2', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
+      {'id': 'cls_2', 'date': date, 'shift': 'Shift-1', 'classroomName': 'Nazirah 2', 'period': 2, 'subjectName': 'Tajweed', 'startTime': '08:20', 'endTime': '09:05', 'room': 'Room 2', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
+      {'id': 'cls_3', 'date': date, 'shift': 'Shift-2', 'classroomName': 'Hifz 2', 'period': 1, 'subjectName': 'Hifz — Revision', 'startTime': '13:30', 'endTime': '14:15', 'room': 'Room 5', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': true},
+      {'id': 'cls_4', 'date': date, 'shift': 'Shift-1', 'classroomName': 'Nazirah 1', 'period': 3, 'subjectName': 'Duʿāʾ & Adab', 'startTime': '09:10', 'endTime': '09:55', 'room': 'Room 2', 'status': 'Published', 'attendanceEnabled': true, 'alreadyMarked': false},
     ],
   };
 }
