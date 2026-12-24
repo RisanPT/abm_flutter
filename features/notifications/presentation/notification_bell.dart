@@ -1,6 +1,6 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/notifications/data/notification_repository.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,11 +33,15 @@ class NotificationBell extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.all(2),
               constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-              decoration: BoxDecoration(color: context.colors.red, borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 1.4)),
+              decoration: BoxDecoration(
+                color: AbmTokens.danger,
+                borderRadius: AbmTokens.brFull,
+                border: Border.all(color: AbmTokens.onBrand, width: 1.4),
+              ),
               alignment: Alignment.center,
               child: Text(
                 count > 9 ? '9+' : '$count',
-                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700, height: 1),
+                style: AbmType.badge.copyWith(height: 1),
               ),
             ),
           ),

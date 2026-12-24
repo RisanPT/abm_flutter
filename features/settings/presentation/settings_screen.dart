@@ -1,19 +1,19 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:abm_madrasa/features/user_admin/presentation/user_management_screen.dart';
 import 'package:abm_madrasa/features/settings/presentation/attendance_cutoff_screen.dart';
 import 'package:abm_madrasa/features/settings/presentation/evaluation_terms_screen.dart';
 import 'package:abm_madrasa/features/settings/presentation/attendance_geofence_screen.dart';
 import 'package:abm_madrasa/features/notifications/presentation/bug_report.dart';
 import 'package:abm_madrasa/core/network/dio_client.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -21,17 +21,12 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final userAsync = ref.watch(authControllerProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        children: [
-          AbmGradientHeader(title: 'Settings', leading: const SizedBox(width: 40)),
-          Expanded(
-            child: userAsync.when(
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(title: 'Settings', showBack: true),
+      body: userAsync.when(
         data: (user) {
           if (user == null) return const Center(child: Text('User not found'));
 
@@ -42,16 +37,16 @@ class SettingsScreen extends ConsumerWidget {
           final isItAdmin = user.role == AppRoles.itAdmin || user.role == AppRoles.superAdmin;
 
           return ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             children: [
               _ProfileSection(user: user),
-              const Gap(32),
+              const SizedBox(height: AbmTokens.s24),
               if (isAdmin) ...[
-                Text('User Administration', style: typography.h4.copyWith(color: colors.textPrimary)),
-                const Gap(16),
+                const AbmSectionHeader(title: 'User administration'),
+                const SizedBox(height: AbmTokens.s12),
                 _SettingsTile(
-                  icon: Icons.person_add_outlined,
-                  title: 'Role Assignment',
+                  icon: LucideIcons.userPlus,
+                  title: 'Role assignment',
                   subtitle: 'Manage user roles and permissions',
                   onTap: () {
                     Navigator.of(context).push(
@@ -59,17 +54,17 @@ class SettingsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s8),
                 _SettingsTile(
-                  icon: Icons.admin_panel_settings_outlined,
-                  title: 'Module Permissions',
+                  icon: LucideIcons.shieldCheck,
+                  title: 'Module permissions',
                   subtitle: 'Configure module access per role',
                   onTap: () => context.push(RouteNames.permissions),
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s8),
                 _SettingsTile(
-                  icon: Icons.timer_outlined,
-                  title: 'Attendance Cut-off Times',
+                  icon: LucideIcons.timer,
+                  title: 'Attendance cut-off times',
                   subtitle: 'Auto-absent time per shift & weekday',
                   onTap: () {
                     Navigator.of(context).push(
@@ -77,10 +72,10 @@ class SettingsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s8),
                 _SettingsTile(
-                  icon: Icons.location_on_outlined,
-                  title: 'Attendance Location',
+                  icon: LucideIcons.mapPin,
+                  title: 'Attendance location',
                   subtitle: 'Restrict check-in to the madrasa premises',
                   onTap: () {
                     Navigator.of(context).push(
@@ -88,10 +83,10 @@ class SettingsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s8),
                 _SettingsTile(
-                  icon: Icons.checklist_outlined,
-                  title: 'Evaluation Terms',
+                  icon: LucideIcons.listChecks,
+                  title: 'Evaluation terms',
                   subtitle: 'Customize progress-report term options',
                   onTap: () {
                     Navigator.of(context).push(
@@ -100,28 +95,28 @@ class SettingsScreen extends ConsumerWidget {
                   },
                 ),
                 if (isItAdmin) ...[
-                  const Gap(12),
+                  const SizedBox(height: AbmTokens.s8),
                   _SettingsTile(
-                    icon: Icons.backup_outlined,
-                    title: 'Data Backup',
+                    icon: LucideIcons.database,
+                    title: 'Data backup',
                     subtitle: 'Export all data as JSON · automatic monthly',
                     onTap: () => context.push(RouteNames.dataBackup),
                   ),
                 ],
-                const Gap(32),
+                const SizedBox(height: AbmTokens.s24),
               ],
-              Text('App Settings', style: typography.h4.copyWith(color: colors.textPrimary)),
-              const Gap(16),
+              const AbmSectionHeader(title: 'App settings'),
+              const SizedBox(height: AbmTokens.s12),
               _SettingsTile(
-                icon: Icons.notifications_none_outlined,
+                icon: LucideIcons.bell,
                 title: 'Notifications',
                 subtitle: 'View your inbox and send notices',
                 onTap: () => context.push(RouteNames.notifications),
               ),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s8),
               _SettingsTile(
-                icon: Icons.security_outlined,
-                title: 'Change Password & Security',
+                icon: LucideIcons.lock,
+                title: 'Change password & security',
                 subtitle: 'Update your login password and username',
                 onTap: () {
                   Navigator.of(context).push(
@@ -129,22 +124,22 @@ class SettingsScreen extends ConsumerWidget {
                   );
                 },
               ),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s8),
               _SettingsTile(
-                icon: Icons.bug_report_outlined,
-                title: 'Report a Bug',
+                icon: LucideIcons.bug,
+                title: 'Report a bug',
                 subtitle: 'Tell the IT team about an issue',
                 onTap: () => showBugReportDialog(context, ref),
               ),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s8),
               _SettingsTile(
-                icon: Icons.help_outline,
-                title: 'Help & Support',
+                icon: LucideIcons.helpCircle,
+                title: 'Help & support',
                 subtitle: 'Get help or contact support',
                 onTap: () => showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Help & Support'),
+                    title: const Text('Help & support'),
                     content: const Text(
                       'Need help using the app?\n\n'
                       '• For account or password issues, contact your madrasa office.\n'
@@ -167,14 +162,19 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              const Gap(32),
-              ElevatedButton.icon(
+              const SizedBox(height: AbmTokens.s24),
+              AbmButton(
+                label: 'Log out',
+                icon: LucideIcons.logOut,
+                danger: true,
+                expand: true,
                 onPressed: () async {
                   final confirmed = await showDialog<bool>(
                     context: context,
                     barrierDismissible: true,
                     builder: (ctx) => AlertDialog(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AbmTokens.r20)),
                       contentPadding: EdgeInsets.zero,
                       content: Padding(
                         padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
@@ -184,28 +184,22 @@ class SettingsScreen extends ConsumerWidget {
                             Container(
                               width: 60,
                               height: 60,
-                              decoration: BoxDecoration(
-                                color: Colors.red.withValues(alpha: 0.1),
+                              decoration: const BoxDecoration(
+                                color: AbmTokens.dangerSoft,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.logout_rounded, color: Colors.red, size: 28),
+                              child: const Icon(LucideIcons.logOut,
+                                  color: AbmTokens.danger, size: 26),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: AbmTokens.s16),
+                            Text('Log out', style: AbmType.title),
+                            const SizedBox(height: AbmTokens.s8),
                             Text(
-                              'Logout',
-                              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Are you sure you want to logout? You will need to sign in again to continue.',
+                              'Are you sure you want to log out? You will need to sign in again to continue.',
                               textAlign: TextAlign.center,
-                              style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-                                color: Colors.grey.shade600,
-                              ),
+                              style: AbmType.secondary,
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: AbmTokens.s24),
                             Row(
                               children: [
                                 Expanded(
@@ -214,26 +208,28 @@ class SettingsScreen extends ConsumerWidget {
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(vertical: 14),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius:
+                                            BorderRadius.circular(AbmTokens.r12),
                                       ),
                                     ),
                                     child: const Text('Cancel'),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AbmTokens.s12),
                                 Expanded(
                                   child: ElevatedButton(
                                     onPressed: () => Navigator.of(ctx).pop(true),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.red,
-                                      foregroundColor: Colors.white,
+                                      backgroundColor: AbmTokens.danger,
+                                      foregroundColor: AbmTokens.onBrand,
                                       padding: const EdgeInsets.symmetric(vertical: 14),
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius:
+                                            BorderRadius.circular(AbmTokens.r12),
                                       ),
                                       elevation: 0,
                                     ),
-                                    child: const Text('Logout'),
+                                    child: const Text('Log out'),
                                   ),
                                 ),
                               ],
@@ -247,22 +243,12 @@ class SettingsScreen extends ConsumerWidget {
                     await ref.read(authControllerProvider.notifier).logout();
                   }
                 },
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Logout'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.red.withValues(alpha: 0.1),
-                  foregroundColor: colors.red,
-                  elevation: 0,
-                ),
               ),
             ],
           );
         },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text(friendlyErrorMessage(err))),
-            ),
-          ),
-        ],
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => AbmError(message: friendlyErrorMessage(err)),
       ),
     );
   }
@@ -274,42 +260,34 @@ class _ProfileSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.05)),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 35,
-            backgroundColor: colors.primary.withValues(alpha: 0.1),
-            backgroundImage: user.photoUrl != null ? NetworkImage(user.photoUrl!) : null,
-            child: user.photoUrl == null 
-              ? Icon(Icons.person, size: 35, color: colors.primary)
-              : null,
-          ),
-          const Gap(20),
+          AbmAvatar(name: user.username, photoUrl: user.photoUrl, radius: 30),
+          const SizedBox(width: AbmTokens.s16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.username, style: typography.h4.copyWith(color: colors.textPrimary)),
-                const Gap(4),
+                Text(user.username, style: AbmType.section),
+                const SizedBox(height: AbmTokens.s4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AbmTokens.s8, vertical: 2),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Text(
                     user.role.toUpperCase(),
-                    style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.bold),
+                    style: AbmType.tiny.copyWith(
+                        color: AbmTokens.brand, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -336,40 +314,42 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
-    return InkWell(
+    return AbmPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AbmTokens.br12,
+      semanticLabel: title,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AbmTokens.s12),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.primary.withValues(alpha: 0.05)),
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.hairline),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br8,
               ),
-              child: Icon(icon, color: colors.primary),
+              child: Icon(icon, color: AbmTokens.brand, size: 20),
             ),
-            const Gap(16),
+            const SizedBox(width: AbmTokens.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: typography.bodySemiBold.copyWith(color: colors.textPrimary)),
-                  Text(subtitle, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  Text(title, style: AbmType.name),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: AbmType.secondary),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: colors.textSecondary),
+            const Icon(LucideIcons.chevronRight,
+                color: AbmTokens.muted, size: 20),
           ],
         ),
       ),
@@ -412,7 +392,7 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
-    
+
     final dio = ref.read(dioProvider);
     try {
       final payload = <String, dynamic>{
@@ -425,12 +405,12 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
       await dio.put('/auth/profile', data: payload);
 
       ref.invalidate(authControllerProvider);
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Profile updated successfully!'),
-            backgroundColor: Colors.green,
+            backgroundColor: AbmTokens.success,
           ),
         );
         Navigator.pop(context);
@@ -446,52 +426,58 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
     }
   }
 
+  InputDecoration _dec(String label, {String? hint, Widget? suffix}) =>
+      InputDecoration(
+        labelText: label,
+        hintText: hint,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        suffixIcon: suffix,
+        border: OutlineInputBorder(
+            borderRadius: AbmTokens.br12,
+            borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br12,
+            borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br12,
+            borderSide: const BorderSide(color: AbmTokens.brand)),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Text('Change Password & Security', style: typography.h3.copyWith(color: colors.primary)),
-      ),
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(
+          title: 'Change password & security', showBack: true),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AbmTokens.s16),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Update Credentials', style: typography.h4),
-              const Gap(16),
+              const AbmSectionHeader(title: 'Update credentials'),
+              const SizedBox(height: AbmTokens.s16),
               TextFormField(
                 controller: _usernameController,
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  filled: true,
-                  fillColor: colors.cardBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                validator: (val) => val == null || val.isEmpty ? 'Username required' : null,
+                decoration: _dec('Username'),
+                validator: (val) =>
+                    val == null || val.isEmpty ? 'Username required' : null,
               ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               TextFormField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'New Password',
-                  hintText: 'Leave blank to keep current (min 6 chars)',
-                  filled: true,
-                  fillColor: colors.cardBackground,
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+                decoration: _dec(
+                  'New password',
+                  hint: 'Leave blank to keep current (min 6 chars)',
+                  suffix: IconButton(
+                    icon: Icon(
+                        _obscurePassword ? LucideIcons.eye : LucideIcons.eyeOff,
+                        size: 20),
+                    onPressed: () =>
+                        setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
                 validator: (val) {
@@ -501,30 +487,24 @@ class _ProfileSettingsScreenState extends ConsumerState<ProfileSettingsScreen> {
                   return null;
                 },
               ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               TextFormField(
                 controller: _confirmPasswordController,
                 obscureText: _obscurePassword,
-                decoration: InputDecoration(
-                  labelText: 'Confirm New Password',
-                  hintText: 'Re-enter new password',
-                  filled: true,
-                  fillColor: colors.cardBackground,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
+                decoration: _dec('Confirm new password',
+                    hint: 'Re-enter new password'),
                 validator: (val) {
-                  if (_passwordController.text.isNotEmpty && val != _passwordController.text) {
+                  if (_passwordController.text.isNotEmpty &&
+                      val != _passwordController.text) {
                     return 'Passwords do not match';
                   }
                   return null;
                 },
               ),
-              const Gap(32),
-              ABMButton(
-                text: 'Save Changes',
-                isLoading: _isSaving,
+              const SizedBox(height: AbmTokens.s24),
+              AbmButton(
+                label: _isSaving ? 'Saving…' : 'Save changes',
+                expand: true,
                 onPressed: _isSaving ? null : _saveProfile,
               ),
             ],

@@ -1,5 +1,4 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/features/accounts/data/finance_repository.dart' show FeeLedger, LedgerMonth;
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
@@ -13,10 +12,8 @@ import 'package:abm_madrasa/features/students/data/student_portal_repository.dar
     show PortalProfile;
 import 'package:abm_madrasa/features/students/presentation/report_card_pdf.dart';
 import 'package:abm_madrasa/features/students/presentation/student_portal_screen.dart' show showStudentIdCard;
-import 'package:abm_madrasa/shared/ui/abm_components.dart'
-    hide AbmStatusPill, AbmListRow, AbmStatTile;
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
@@ -26,8 +23,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 // Brand Madrasa Colors
 const _green = Color(0xFF1B3D2F);
-const _greenLight = Color(0xFFE8F3EE);
-const _gold = Color(0xFFB8860B);
 
 class ParentDashboardScreen extends ConsumerStatefulWidget {
   const ParentDashboardScreen({super.key});
@@ -1110,67 +1105,64 @@ class _ChildHifzSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: _greenLight, borderRadius: BorderRadius.circular(10)),
-                    child: const Icon(LucideIcons.bookOpen, size: 20, color: _green),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    child: const Icon(LucideIcons.bookOpen, size: 20, color: AbmTokens.brand),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Hifz & Quran Progress', style: t.h4.copyWith(color: colors.textPrimary)),
-                        Text('${details.profile.fullName} • ${details.hifzRecords.length} records logged', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                        Text('Hifz & Quran Progress', style: AbmType.section),
+                        Text('${details.profile.fullName} • ${details.hifzRecords.length} records logged', style: AbmType.secondary),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: details.hifzRecords.isEmpty
-                  ? const AbmEmptyState(
+                  ? const AbmEmpty(
                       icon: LucideIcons.bookOpen,
                       title: 'No Hifz records logged',
                       message: 'Memorization records will appear here once the teacher logs them.',
                     )
                   : ListView.separated(
                       controller: scroll,
-                      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + MediaQuery.paddingOf(context).bottom),
+                      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
                       itemCount: details.hifzRecords.length,
-                      separatorBuilder: (_, _) => const Gap(10),
+                      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
                       itemBuilder: (context, i) {
                         final h = details.hifzRecords[i];
                         final dStr = h.date != null ? DateFormat('EEEE, dd MMM yyyy').format(h.date!) : '-';
                         return Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(AbmTokens.s16),
                           decoration: BoxDecoration(
-                            color: colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: colors.border),
+                            color: AbmTokens.canvas,
+                            borderRadius: AbmTokens.br12,
+                            border: Border.all(color: AbmTokens.hairline),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1178,77 +1170,67 @@ class _ChildHifzSheet extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(dStr, style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
+                                  Text(dStr, style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
                                   if (h.quality.isNotEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: _qualityColor(h.quality).withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        h.quality,
-                                        style: t.bodySmallSemiBold.copyWith(color: _qualityColor(h.quality), fontSize: 11),
-                                      ),
-                                    ),
+                                    AbmStatusPill(label: h.quality, color: _qualityColor(h.quality)),
                                 ],
                               ),
-                              const Gap(8),
+                              const SizedBox(height: AbmTokens.s8),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(color: _green, borderRadius: BorderRadius.circular(4)),
-                                    child: const Text('Sabaq', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                                    decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.br8),
+                                    child: Text('Sabaq', style: AbmType.badge),
                                   ),
-                                  const Gap(8),
+                                  const SizedBox(width: AbmTokens.s8),
                                   Expanded(
                                     child: Text(
                                       h.sabaqLabel,
-                                      style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                                      style: AbmType.name,
                                     ),
                                   ),
                                 ],
                               ),
                               if (h.sabqi.isNotEmpty) ...[
-                                const Gap(6),
+                                const SizedBox(height: AbmTokens.s8),
                                 Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: _gold, borderRadius: BorderRadius.circular(4)),
-                                      child: const Text('Sabqi', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                                      decoration: const BoxDecoration(color: AbmTokens.gold, borderRadius: AbmTokens.br8),
+                                      child: Text('Sabqi', style: AbmType.badge),
                                     ),
-                                    const Gap(8),
-                                    Text(h.sabqi, style: t.bodySmall.copyWith(color: colors.textPrimary)),
+                                    const SizedBox(width: AbmTokens.s8),
+                                    Text(h.sabqi, style: AbmType.secondary.copyWith(color: AbmTokens.ink)),
                                   ],
                                 ),
                               ],
                               if (h.manzil.isNotEmpty) ...[
-                                const Gap(6),
+                                const SizedBox(height: AbmTokens.s8),
                                 Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(color: Colors.blueGrey, borderRadius: BorderRadius.circular(4)),
-                                      child: const Text('Manzil', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                                      decoration: const BoxDecoration(color: AbmTokens.muted, borderRadius: AbmTokens.br8),
+                                      child: Text('Manzil', style: AbmType.badge),
                                     ),
-                                    const Gap(8),
-                                    Text(h.manzil, style: t.bodySmall.copyWith(color: colors.textPrimary)),
+                                    const SizedBox(width: AbmTokens.s8),
+                                    Text(h.manzil, style: AbmType.secondary.copyWith(color: AbmTokens.ink)),
                                   ],
                                 ),
                               ],
                               if (h.notes.isNotEmpty) ...[
-                                const Gap(8),
+                                const SizedBox(height: AbmTokens.s8),
                                 Container(
                                   width: double.infinity,
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: colors.background,
-                                    borderRadius: BorderRadius.circular(8),
+                                  padding: const EdgeInsets.all(AbmTokens.s8),
+                                  decoration: const BoxDecoration(
+                                    color: AbmTokens.fill,
+                                    borderRadius: AbmTokens.br8,
                                   ),
-                                  child: Text('Remarks: ${h.notes}', style: t.bodySmall.copyWith(color: colors.textSecondary, fontStyle: FontStyle.italic)),
+                                  child: Text('Remarks: ${h.notes}', style: AbmType.secondary.copyWith(fontStyle: FontStyle.italic)),
                                 ),
                               ],
                             ],
@@ -1265,10 +1247,10 @@ class _ChildHifzSheet extends StatelessWidget {
 
   Color _qualityColor(String q) {
     return switch (q.toLowerCase()) {
-      'excellent' => Colors.green,
-      'good' => Colors.blue,
-      'average' => Colors.orange,
-      _ => Colors.redAccent,
+      'excellent' => AbmTokens.success,
+      'good' => AbmTokens.brand,
+      'average' => AbmTokens.warning,
+      _ => AbmTokens.danger,
     };
   }
 }
@@ -1280,69 +1262,66 @@ class _ChildReportsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(10)),
-                    child: Icon(LucideIcons.award, size: 20, color: Colors.amber.shade800),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(color: AbmTokens.goldSoft, borderRadius: AbmTokens.br8),
+                    child: const Icon(LucideIcons.award, size: 20, color: AbmTokens.gold),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Exam Results & Progress Reports', style: t.h4.copyWith(color: colors.textPrimary)),
-                        Text('${details.profile.fullName} • ${details.reports.length} report cards available', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                        Text('Exam Results & Progress Reports', style: AbmType.section),
+                        Text('${details.profile.fullName} • ${details.reports.length} report cards available', style: AbmType.secondary),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: details.reports.isEmpty
-                  ? const AbmEmptyState(
+                  ? const AbmEmpty(
                       icon: LucideIcons.award,
                       title: 'No reports published',
                       message: 'Exam report cards will appear here once published by the madrasa administration.',
                     )
                   : ListView.separated(
                       controller: scroll,
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32),
                       itemCount: details.reports.length,
-                      separatorBuilder: (_, _) => const Gap(14),
+                      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s16),
                       itemBuilder: (context, i) {
                         final r = details.reports[i];
                         final totalMarks = r.grades.fold<num>(0, (s, g) => s + g.mark);
                         final avg = r.grades.isNotEmpty ? (totalMarks / r.grades.length).round() : 0;
 
                         return Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AbmTokens.s16),
                           decoration: BoxDecoration(
-                            color: colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: colors.border),
+                            color: AbmTokens.canvas,
+                            borderRadius: AbmTokens.br12,
+                            border: Border.all(color: AbmTokens.hairline),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1353,44 +1332,40 @@ class _ChildReportsSheet extends StatelessWidget {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(r.term.isEmpty ? 'Term Exam' : r.term, style: t.bodyLargeSemiBold.copyWith(color: colors.textPrimary)),
-                                      Text('Academic Year: ${r.academicYear.isEmpty ? '-' : r.academicYear}', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                                      Text(r.term.isEmpty ? 'Term Exam' : r.term, style: AbmType.name),
+                                      Text('Academic Year: ${r.academicYear.isEmpty ? '-' : r.academicYear}', style: AbmType.secondary),
                                     ],
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(color: _greenLight, borderRadius: BorderRadius.circular(10)),
-                                    child: Text('$avg% Avg', style: t.bodyMediumSemiBold.copyWith(color: _green)),
-                                  ),
+                                  AbmStatusPill(label: '$avg% Avg', color: AbmTokens.brand),
                                 ],
                               ),
-                              const Gap(12),
+                              const SizedBox(height: AbmTokens.s12),
                               // Marks Table
                               Container(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: colors.border),
+                                  borderRadius: AbmTokens.br8,
+                                  border: Border.all(color: AbmTokens.hairline),
                                 ),
                                 child: Column(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      color: colors.background,
+                                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                                      color: AbmTokens.fill,
                                       child: Row(
                                         children: [
-                                          Expanded(flex: 3, child: Text('Subject', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary))),
-                                          Expanded(child: Text('Marks', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary), textAlign: TextAlign.center)),
-                                          Expanded(child: Text('Grade', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary), textAlign: TextAlign.right)),
+                                          Expanded(flex: 3, child: Text('Subject', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600))),
+                                          Expanded(child: Text('Marks', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.center)),
+                                          Expanded(child: Text('Grade', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600), textAlign: TextAlign.right)),
                                         ],
                                       ),
                                     ),
                                     ...r.grades.map((g) => Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                                       child: Row(
                                         children: [
-                                          Expanded(flex: 3, child: Text(g.subject, style: t.bodyMedium.copyWith(color: colors.textPrimary))),
-                                          Expanded(child: Text('${g.mark}', style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary), textAlign: TextAlign.center)),
-                                          Expanded(child: Text(g.grade, style: t.bodyMediumSemiBold.copyWith(color: colors.primary), textAlign: TextAlign.right)),
+                                          Expanded(flex: 3, child: Text(g.subject, style: AbmType.body)),
+                                          Expanded(child: Text('${g.mark}', style: AbmType.name, textAlign: TextAlign.center)),
+                                          Expanded(child: Text(g.grade, style: AbmType.name.copyWith(color: AbmTokens.brand), textAlign: TextAlign.right)),
                                         ],
                                       ),
                                     )),
@@ -1398,24 +1373,17 @@ class _ChildReportsSheet extends StatelessWidget {
                                 ),
                               ),
                               if (r.remarks.isNotEmpty) ...[
-                                const Gap(10),
-                                Text('Teacher Remarks: "${r.remarks}"', style: t.bodySmall.copyWith(color: colors.textSecondary, fontStyle: FontStyle.italic)),
+                                const SizedBox(height: AbmTokens.s12),
+                                Text('Teacher Remarks: "${r.remarks}"', style: AbmType.secondary.copyWith(fontStyle: FontStyle.italic)),
                               ],
-                              const Gap(14),
+                              const SizedBox(height: AbmTokens.s16),
                               // Download Official PDF Report Card
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  icon: const Icon(LucideIcons.downloadCloud, size: 16),
-                                  label: const Text('Download Official PDF Report Card'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: _green,
-                                    side: const BorderSide(color: _green),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                  ),
-                                  onPressed: () => shareReportCard(details.profile, r),
-                                ),
+                              AbmButton(
+                                label: 'Download Official PDF Report Card',
+                                onPressed: () => shareReportCard(details.profile, r),
+                                kind: AbmButtonKind.secondary,
+                                icon: LucideIcons.downloadCloud,
+                                expand: true,
                               ),
                             ],
                           ),
@@ -1437,68 +1405,65 @@ class _ChildHomeworkSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(10)),
-                    child: Icon(LucideIcons.fileText, size: 20, color: Colors.blue.shade700),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    child: const Icon(LucideIcons.fileText, size: 20, color: AbmTokens.brand),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Homework & Madrasa Diary', style: t.h4.copyWith(color: colors.textPrimary)),
-                        Text('${details.profile.fullName} • ${details.profile.grade}', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                        Text('Homework & Madrasa Diary', style: AbmType.section),
+                        Text('${details.profile.fullName} • ${details.profile.grade}', style: AbmType.secondary),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: details.homework.isEmpty
-                  ? const AbmEmptyState(
+                  ? const AbmEmpty(
                       icon: LucideIcons.fileText,
                       title: 'No homework assigned',
                       message: 'No active assignments for this classroom.',
                     )
                   : ListView.separated(
                       controller: scroll,
-                      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + MediaQuery.paddingOf(context).bottom),
+                      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
                       itemCount: details.homework.length,
-                      separatorBuilder: (_, _) => const Gap(12),
+                      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
                       itemBuilder: (context, i) {
                         final hw = details.homework[i];
                         final due = hw.dueDate != null ? DateFormat('EEEE, dd MMM yyyy').format(hw.dueDate!) : 'No due date';
 
                         return Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AbmTokens.s16),
                           decoration: BoxDecoration(
-                            color: colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: colors.border),
+                            color: AbmTokens.canvas,
+                            borderRadius: AbmTokens.br12,
+                            border: Border.all(color: AbmTokens.hairline),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1506,48 +1471,38 @@ class _ChildHomeworkSheet extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(6)),
-                                    child: Text(hw.subject.isEmpty ? 'General' : hw.subject, style: t.bodySmallSemiBold.copyWith(color: Colors.blue.shade800, fontSize: 11)),
-                                  ),
+                                  AbmStatusPill(label: hw.subject.isEmpty ? 'General' : hw.subject, color: AbmTokens.brand),
                                   if (hw.completed)
-                                    Row(
-                                      children: [
-                                        const Icon(LucideIcons.checkCircle2, size: 14, color: Colors.green),
-                                        const Gap(4),
-                                        Text('Completed', style: t.bodySmallSemiBold.copyWith(color: Colors.green, fontSize: 11)),
-                                      ],
-                                    ),
+                                    const AbmStatusPill(label: 'Completed', color: AbmTokens.success, icon: LucideIcons.checkCircle2),
                                 ],
                               ),
-                              const Gap(8),
-                              Text(hw.title, style: t.bodyLargeSemiBold.copyWith(color: colors.textPrimary)),
+                              const SizedBox(height: AbmTokens.s8),
+                              Text(hw.title, style: AbmType.name),
                               if (hw.description.isNotEmpty) ...[
-                                const Gap(4),
-                                Text(hw.description, style: t.bodyMedium.copyWith(color: colors.textSecondary)),
+                                const SizedBox(height: AbmTokens.s4),
+                                Text(hw.description, style: AbmType.body.copyWith(color: AbmTokens.muted)),
                               ],
-                              const Gap(10),
+                              const SizedBox(height: AbmTokens.s12),
                               Row(
                                 children: [
-                                  Icon(LucideIcons.calendar, size: 13, color: colors.textSecondary),
-                                  const Gap(4),
-                                  Text('Due: $due', style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11)),
+                                  const Icon(LucideIcons.calendar, size: 13, color: AbmTokens.muted),
+                                  const SizedBox(width: AbmTokens.s4),
+                                  Text('Due: $due', style: AbmType.secondary),
                                   if (hw.assignedByName.isNotEmpty) ...[
-                                    const Gap(10),
-                                    Text('• By: ${hw.assignedByName}', style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11)),
+                                    const SizedBox(width: AbmTokens.s12),
+                                    Text('• By: ${hw.assignedByName}', style: AbmType.secondary),
                                   ],
                                 ],
                               ),
                               if (hw.attachmentUrl.isNotEmpty) ...[
-                                const Gap(10),
+                                const SizedBox(height: AbmTokens.s12),
                                 InkWell(
                                   onTap: () => launchUrl(Uri.parse(hw.attachmentUrl), mode: LaunchMode.externalApplication),
                                   child: Row(
                                     children: [
-                                      const Icon(LucideIcons.paperclip, size: 14, color: Colors.blue),
-                                      const Gap(4),
-                                      Text('View Attached File', style: t.bodySmallSemiBold.copyWith(color: Colors.blue)),
+                                      const Icon(LucideIcons.paperclip, size: 14, color: AbmTokens.brand),
+                                      const SizedBox(width: AbmTokens.s4),
+                                      Text('View Attached File', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                     ],
                                   ),
                                 ),
@@ -1592,39 +1547,36 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s8),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.teal.shade50, borderRadius: BorderRadius.circular(10)),
-                    child: Icon(LucideIcons.calendarCheck2, size: 20, color: Colors.teal.shade800),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    child: const Icon(LucideIcons.calendarCheck2, size: 20, color: AbmTokens.brand),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Attendance & Leaves', style: t.h4.copyWith(color: colors.textPrimary)),
-                        Text(widget.details.profile.fullName, style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                        Text('Attendance & Leaves', style: AbmType.section),
+                        Text(widget.details.profile.fullName, style: AbmType.secondary),
                       ],
                     ),
                   ),
@@ -1633,15 +1585,15 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
             ),
             TabBar(
               controller: _tabCtrl,
-              labelColor: _green,
-              unselectedLabelColor: colors.textSecondary,
-              indicatorColor: _green,
+              labelColor: AbmTokens.brand,
+              unselectedLabelColor: AbmTokens.muted,
+              indicatorColor: AbmTokens.brand,
               tabs: const [
                 Tab(text: 'Attendance History'),
                 Tab(text: 'Leave Requests'),
               ],
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: TabBarView(
                 controller: _tabCtrl,
@@ -1660,37 +1612,35 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
   }
 
   Widget _buildAttendanceTab(BuildContext context, ScrollController scroll) {
-    final colors = context.colors;
-    final t = context.typography;
     final sum = widget.details.attendanceSummary;
 
     return ListView(
       controller: scroll,
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
       children: [
         // Attendance Summary Box
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AbmTokens.s16),
           decoration: BoxDecoration(
-            color: colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.border),
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.hairline),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _statItem(context, 'Rate', '${sum.percentage}%', colors.green),
-              _statItem(context, 'Present', '${sum.present}', colors.green),
-              _statItem(context, 'Absent', '${sum.absent}', Colors.red.shade600),
-              _statItem(context, 'Total Days', '${sum.total}', colors.textSecondary),
+              _statItem(context, 'Rate', '${sum.percentage}%', AbmTokens.success),
+              _statItem(context, 'Present', '${sum.present}', AbmTokens.success),
+              _statItem(context, 'Absent', '${sum.absent}', AbmTokens.danger),
+              _statItem(context, 'Total Days', '${sum.total}', AbmTokens.muted),
             ],
           ),
         ),
-        const Gap(16),
-        Text('Daily Records', style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-        const Gap(8),
+        const SizedBox(height: AbmTokens.s16),
+        Text('Daily Records', style: AbmType.name),
+        const SizedBox(height: AbmTokens.s8),
         if (widget.details.recentAttendance.isEmpty)
-          const AbmEmptyState(
+          const AbmEmpty(
             icon: LucideIcons.calendar,
             title: 'No attendance records yet',
             message: 'Attendance entries will show up here daily.',
@@ -1700,15 +1650,15 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
             final dStr = a.date != null ? DateFormat('EEEE, dd MMM yyyy').format(a.date!) : '-';
             final isPres = a.status.toLowerCase() == 'present';
             final isLate = a.status.toLowerCase() == 'late';
-            final statusColor = isPres ? colors.green : (isLate ? Colors.orange : Colors.red.shade600);
+            final statusColor = isPres ? AbmTokens.success : (isLate ? AbmTokens.warning : AbmTokens.danger);
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
               decoration: BoxDecoration(
-                color: colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.border),
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br12,
+                border: Border.all(color: AbmTokens.hairline),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1717,18 +1667,11 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
                     children: [
                       Icon(isPres ? LucideIcons.checkCircle : (isLate ? LucideIcons.clock : LucideIcons.xCircle),
                           size: 16, color: statusColor),
-                      const Gap(10),
-                      Text(dStr, style: t.bodyMedium.copyWith(color: colors.textPrimary)),
+                      const SizedBox(width: AbmTokens.s12),
+                      Text(dStr, style: AbmType.body),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(a.status, style: t.bodySmallSemiBold.copyWith(color: statusColor, fontSize: 11)),
-                  ),
+                  AbmStatusPill(label: a.status, color: statusColor),
                 ],
               ),
             );
@@ -1738,33 +1681,22 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
   }
 
   Widget _buildLeaveTab(BuildContext context, ScrollController scroll) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return ListView(
       controller: scroll,
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
       children: [
         // Action: Apply for Leave Button
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            icon: const Icon(LucideIcons.plusCircle, size: 18),
-            label: Text('Apply for Leave for ${widget.child.fullName}'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => _openApplyLeaveDialog(context),
-          ),
+        AbmButton(
+          label: 'Apply for Leave for ${widget.child.fullName}',
+          onPressed: () => _openApplyLeaveDialog(context),
+          icon: LucideIcons.plusCircle,
+          expand: true,
         ),
-        const Gap(16),
-        Text('Past Leave Requests', style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-        const Gap(8),
+        const SizedBox(height: AbmTokens.s16),
+        Text('Past Leave Requests', style: AbmType.name),
+        const SizedBox(height: AbmTokens.s8),
         if (widget.details.leaves.isEmpty)
-          const AbmEmptyState(
+          const AbmEmpty(
             icon: LucideIcons.fileCheck,
             title: 'No leave applications',
             message: 'Tap the button above to request medical or family leave for your child.',
@@ -1774,18 +1706,18 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
             final fromStr = l.fromDate != null ? DateFormat('dd MMM').format(l.fromDate!) : '-';
             final toStr = l.toDate != null ? DateFormat('dd MMM yyyy').format(l.toDate!) : '-';
             final statusColor = switch (l.status.toLowerCase()) {
-              'approved' => Colors.green,
-              'rejected' => Colors.redAccent,
-              _ => Colors.orange,
+              'approved' => AbmTokens.success,
+              'rejected' => AbmTokens.danger,
+              _ => AbmTokens.warning,
             };
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
+              margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+              padding: const EdgeInsets.all(AbmTokens.s16),
               decoration: BoxDecoration(
-                color: colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.border),
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br12,
+                border: Border.all(color: AbmTokens.hairline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1793,24 +1725,17 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('$fromStr — $toStr', style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(l.status, style: t.bodySmallSemiBold.copyWith(color: statusColor, fontSize: 11)),
-                      ),
+                      Text('$fromStr — $toStr', style: AbmType.name),
+                      AbmStatusPill(label: l.status, color: statusColor),
                     ],
                   ),
                   if (l.reason.isNotEmpty) ...[
-                    const Gap(6),
-                    Text('Reason: ${l.reason}', style: t.bodyMedium.copyWith(color: colors.textSecondary)),
+                    const SizedBox(height: AbmTokens.s8),
+                    Text('Reason: ${l.reason}', style: AbmType.body.copyWith(color: AbmTokens.muted)),
                   ],
                   if (l.decisionNote.isNotEmpty) ...[
-                    const Gap(6),
-                    Text('Madrasa Note: "${l.decisionNote}"', style: t.bodySmall.copyWith(color: colors.textSecondary, fontStyle: FontStyle.italic)),
+                    const SizedBox(height: AbmTokens.s8),
+                    Text('Madrasa Note: "${l.decisionNote}"', style: AbmType.secondary.copyWith(fontStyle: FontStyle.italic)),
                   ],
                 ],
               ),
@@ -1828,12 +1753,11 @@ class _ChildAttendanceLeaveSheetState extends State<_ChildAttendanceLeaveSheet> 
   }
 
   Widget _statItem(BuildContext context, String label, String value, Color color) {
-    final t = context.typography;
     return Column(
       children: [
-        Text(value, style: t.h4.copyWith(color: color, fontWeight: FontWeight.bold)),
-        const Gap(2),
-        Text(label, style: t.bodySmall.copyWith(color: context.colors.textSecondary, fontSize: 11)),
+        Text(value, style: AbmType.section.copyWith(color: color)),
+        const SizedBox(height: 2),
+        Text(label, style: AbmType.secondary),
       ],
     );
   }
@@ -1896,23 +1820,22 @@ class _ApplyLeaveDialogState extends ConsumerState<_ApplyLeaveDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return AlertDialog(
-      title: Text('Apply for Leave', style: t.h4.copyWith(color: colors.textPrimary)),
+      backgroundColor: AbmTokens.canvas,
+      title: Text('Apply for Leave', style: AbmType.section),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Child: ${widget.child.fullName} (${widget.child.grade})', style: t.bodySmallSemiBold.copyWith(color: colors.primary)),
-            const Gap(16),
-            Text('From Date', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-            const Gap(4),
-            OutlinedButton.icon(
-              icon: const Icon(LucideIcons.calendar, size: 16),
-              label: Text(DateFormat('dd MMM yyyy').format(_fromDate)),
+            Text('Child: ${widget.child.fullName} (${widget.child.grade})', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+            const SizedBox(height: AbmTokens.s16),
+            Text('From Date', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: AbmTokens.s4),
+            AbmButton(
+              label: DateFormat('dd MMM yyyy').format(_fromDate),
+              kind: AbmButtonKind.secondary,
+              icon: LucideIcons.calendar,
               onPressed: () async {
                 final d = await showDatePicker(
                   context: context,
@@ -1928,12 +1851,13 @@ class _ApplyLeaveDialogState extends ConsumerState<_ApplyLeaveDialog> {
                 }
               },
             ),
-            const Gap(12),
-            Text('To Date (Inclusive)', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-            const Gap(4),
-            OutlinedButton.icon(
-              icon: const Icon(LucideIcons.calendar, size: 16),
-              label: Text(DateFormat('dd MMM yyyy').format(_toDate)),
+            const SizedBox(height: AbmTokens.s12),
+            Text('To Date (Inclusive)', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: AbmTokens.s4),
+            AbmButton(
+              label: DateFormat('dd MMM yyyy').format(_toDate),
+              kind: AbmButtonKind.secondary,
+              icon: LucideIcons.calendar,
               onPressed: () async {
                 final d = await showDatePicker(
                   context: context,
@@ -1944,29 +1868,29 @@ class _ApplyLeaveDialogState extends ConsumerState<_ApplyLeaveDialog> {
                 if (d != null) setState(() => _toDate = d);
               },
             ),
-            const Gap(14),
-            Text('Reason for Leave', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-            const Gap(4),
+            const SizedBox(height: AbmTokens.s16),
+            Text('Reason for Leave', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: AbmTokens.s4),
             TextField(
               controller: _reasonCtrl,
               maxLines: 3,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 hintText: 'e.g. Fever & doctor appointment, family travel, etc.',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border: OutlineInputBorder(borderRadius: AbmTokens.br8),
               ),
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        AbmButton(
+          label: 'Cancel',
+          kind: AbmButtonKind.text,
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+        AbmButton(
+          label: _submitting ? 'Submitting…' : 'Submit Application',
           onPressed: _submitting ? null : _submit,
-          child: _submitting ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Submit Application'),
         ),
       ],
     );
@@ -1980,68 +1904,65 @@ class _ChildTimetableSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scroll) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s12),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.purple.shade50, borderRadius: BorderRadius.circular(10)),
-                    child: Icon(LucideIcons.calendar, size: 20, color: Colors.purple.shade800),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    child: const Icon(LucideIcons.calendar, size: 20, color: AbmTokens.brand),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Class Timetable & Schedule', style: t.h4.copyWith(color: colors.textPrimary)),
-                        Text('${details.profile.fullName} • ${details.profile.grade}', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                        Text('Class Timetable & Schedule', style: AbmType.section),
+                        Text('${details.profile.fullName} • ${details.profile.grade}', style: AbmType.secondary),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: details.timetable.isEmpty
-                  ? const AbmEmptyState(
+                  ? const AbmEmpty(
                       icon: LucideIcons.calendar,
                       title: 'No timetable scheduled',
                       message: 'Class periods will appear here once published.',
                     )
                   : ListView.separated(
                       controller: scroll,
-                      padding: EdgeInsets.fromLTRB(16, 14, 16, 28 + MediaQuery.paddingOf(context).bottom),
+                      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
                       itemCount: details.timetable.length,
-                      separatorBuilder: (_, _) => const Gap(14),
+                      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s16),
                       itemBuilder: (context, i) {
                         final d = details.timetable[i];
                         final dStr = d.date != null ? DateFormat('EEEE, dd MMM').format(d.date!) : d.weekday;
 
                         return Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(AbmTokens.s16),
                           decoration: BoxDecoration(
-                            color: colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: d.isToday ? _green : colors.border, width: d.isToday ? 2 : 1),
+                            color: AbmTokens.canvas,
+                            borderRadius: AbmTokens.br12,
+                            border: Border.all(color: d.isToday ? AbmTokens.brand : AbmTokens.hairline, width: d.isToday ? 2 : 1),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2049,22 +1970,22 @@ class _ChildTimetableSheet extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(dStr, style: t.bodyLargeSemiBold.copyWith(color: d.isToday ? _green : colors.textPrimary)),
+                                  Text(dStr, style: AbmType.name.copyWith(color: d.isToday ? AbmTokens.brand : AbmTokens.ink)),
                                   if (d.isToday)
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(color: _green, borderRadius: BorderRadius.circular(6)),
-                                      child: const Text('Today', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                                      decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.br8),
+                                      child: Text('Today', style: AbmType.badge),
                                     ),
                                 ],
                               ),
-                              const Gap(10),
+                              const SizedBox(height: AbmTokens.s12),
                               ...d.periods.map((p) => Container(
-                                margin: const EdgeInsets.only(bottom: 6),
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: colors.background,
-                                  borderRadius: BorderRadius.circular(10),
+                                margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+                                padding: const EdgeInsets.all(AbmTokens.s12),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.fill,
+                                  borderRadius: AbmTokens.br8,
                                 ),
                                 child: Row(
                                   children: [
@@ -2072,22 +1993,22 @@ class _ChildTimetableSheet extends StatelessWidget {
                                       width: 26,
                                       height: 26,
                                       alignment: Alignment.center,
-                                      decoration: BoxDecoration(color: _greenLight, shape: BoxShape.circle),
-                                      child: Text('${p.period}', style: t.bodySmallSemiBold.copyWith(color: _green, fontSize: 11)),
+                                      decoration: const BoxDecoration(color: AbmTokens.brandSoft, shape: BoxShape.circle),
+                                      child: Text('${p.period}', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                     ),
-                                    const Gap(10),
+                                    const SizedBox(width: AbmTokens.s12),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          Text(p.subjectName, style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+                                          Text(p.subjectName, style: AbmType.name),
                                           if (p.teacherName.isNotEmpty)
-                                            Text('Ustadh: ${p.teacherName}', style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11)),
+                                            Text('Ustadh: ${p.teacherName}', style: AbmType.secondary),
                                         ],
                                       ),
                                     ),
                                     if (p.startTime.isNotEmpty)
-                                      Text('${p.startTime} - ${p.endTime}', style: t.bodySmallSemiBold.copyWith(color: colors.primary, fontSize: 11)),
+                                      Text('${p.startTime} - ${p.endTime}', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                   ],
                                 ),
                               )),
@@ -2153,8 +2074,6 @@ class _LedgerSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final t = context.typography;
     final ledgerAsync = ref.watch(parentChildLedgerProvider(child.studentId));
 
     return DraggableScrollableSheet(
@@ -2163,33 +2082,33 @@ class _LedgerSheet extends ConsumerWidget {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) => Container(
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
         ),
         child: Column(
           children: [
-            const Gap(10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(999))),
+            const SizedBox(height: AbmTokens.s12),
+            Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s8),
               child: Row(
                 children: [
-                  Icon(LucideIcons.receipt, size: 20, color: colors.primary),
-                  const Gap(10),
+                  const Icon(LucideIcons.receipt, size: 20, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Text('${child.fullName} — Fee Ledger',
-                        style: t.h4.copyWith(color: colors.textPrimary),
+                        style: AbmType.section,
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             Expanded(
               child: ledgerAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => AbmErrorView(
+                loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+                error: (e, _) => AbmError(
                   message: friendlyErrorMessage(e),
                   onRetry: () => ref.invalidate(parentChildLedgerProvider(child.studentId)),
                 ),
@@ -2215,93 +2134,73 @@ class _LedgerBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
     final months = ledger.months.reversed.toList();
     final paidMonths = months.where((m) => m.totalPaid > 0 || m.status.toLowerCase() == 'paid').toList();
 
     return ListView(
       controller: scrollController,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 28 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s32 + MediaQuery.paddingOf(context).bottom),
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AbmTokens.s16),
           decoration: BoxDecoration(
-            color: colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.border),
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.hairline),
           ),
           child: Row(
             children: [
-              Expanded(child: _summaryCell(context, 'Overdue', sar(ledger.arrears), ledger.arrears > 0 ? Colors.red.shade600 : colors.green)),
-              Container(width: 1, height: 36, color: colors.border),
-              Expanded(child: _summaryCell(context, 'This month', sar(ledger.currentDue), ledger.currentDue > 0 ? colors.warning : colors.green)),
-              Container(width: 1, height: 36, color: colors.border),
-              Expanded(child: _summaryCell(context, 'Total due', sar(ledger.totalOutstanding), ledger.totalOutstanding > 0 ? Colors.red.shade600 : colors.green)),
+              Expanded(child: _summaryCell(context, 'Overdue', sar(ledger.arrears), ledger.arrears > 0 ? AbmTokens.danger : AbmTokens.success)),
+              Container(width: 1, height: 36, color: AbmTokens.hairline),
+              Expanded(child: _summaryCell(context, 'This month', sar(ledger.currentDue), ledger.currentDue > 0 ? AbmTokens.warning : AbmTokens.success)),
+              Container(width: 1, height: 36, color: AbmTokens.hairline),
+              Expanded(child: _summaryCell(context, 'Total due', sar(ledger.totalOutstanding), ledger.totalOutstanding > 0 ? AbmTokens.danger : AbmTokens.success)),
             ],
           ),
         ),
         if (paidMonths.isNotEmpty) ...[
-          const Gap(14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(LucideIcons.downloadCloud, size: 16),
-              label: Text('Download Latest Invoice (${paidMonths.first.monthLabel})'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _green,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () => printOrDownloadFeeInvoice(child: child, month: paidMonths.first),
-            ),
+          const SizedBox(height: AbmTokens.s16),
+          AbmButton(
+            label: 'Download Latest Invoice (${paidMonths.first.monthLabel})',
+            onPressed: () => printOrDownloadFeeInvoice(child: child, month: paidMonths.first),
+            icon: LucideIcons.downloadCloud,
+            expand: true,
           ),
         ],
-        const Gap(16),
-        Text('Month-by-month Invoices', style: t.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-        const Gap(8),
+        const SizedBox(height: AbmTokens.s16),
+        Text('Month-by-month Invoices', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: AbmTokens.s8),
         ...months.map((m) => _MonthRow(month: m, child: child)),
-        const Gap(18),
+        const SizedBox(height: AbmTokens.s16),
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(AbmTokens.s16),
           decoration: BoxDecoration(
-            color: colors.primary.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.primary.withValues(alpha: 0.15)),
+            color: AbmTokens.brand.withValues(alpha: 0.05),
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.15)),
           ),
           child: Column(
             children: [
               Text(
                 'To pay fees, submit payment receipts, or for billing questions, reach the accounts office:',
-                style: t.bodySmall.copyWith(color: colors.textSecondary),
+                style: AbmType.secondary,
                 textAlign: TextAlign.center,
               ),
-              const Gap(10),
+              const SizedBox(height: AbmTokens.s12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(LucideIcons.phone, size: 15),
-                    label: const Text('Call Office'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _green,
-                      side: const BorderSide(color: _green),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    ),
+                  AbmButton(
+                    label: 'Call Office',
+                    kind: AbmButtonKind.secondary,
+                    icon: LucideIcons.phone,
                     onPressed: () => launchUrl(Uri.parse('tel:+966500000000')),
                   ),
-                  const Gap(10),
-                  OutlinedButton.icon(
-                    icon: const Icon(LucideIcons.messageCircle, size: 15),
-                    label: const Text('WhatsApp'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF25D366),
-                      side: const BorderSide(color: Color(0xFF25D366)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    ),
+                  const SizedBox(width: AbmTokens.s12),
+                  AbmButton(
+                    label: 'WhatsApp',
+                    kind: AbmButtonKind.secondary,
+                    icon: LucideIcons.messageCircle,
                     onPressed: () => launchUrl(Uri.parse('https://wa.me/966500000000'), mode: LaunchMode.externalApplication),
                   ),
                 ],
@@ -2314,12 +2213,11 @@ class _LedgerBody extends StatelessWidget {
   }
 
   Widget _summaryCell(BuildContext context, String label, String value, Color color) {
-    final t = context.typography;
     return Column(
       children: [
-        Text(value, style: t.bodyLargeSemiBold.copyWith(color: color)),
-        const Gap(2),
-        Text(label, style: t.bodySmall.copyWith(color: context.colors.textSecondary, fontSize: 11)),
+        Text(value, style: AbmType.name.copyWith(color: color)),
+        const SizedBox(height: 2),
+        Text(label, style: AbmType.secondary),
       ],
     );
   }
@@ -2332,17 +2230,15 @@ class _MonthRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
     final isPaidOrPartial = month.totalPaid > 0 || month.status.toLowerCase() == 'paid';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Row(
         children: [
@@ -2350,37 +2246,37 @@ class _MonthRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(month.monthLabel, style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-                const Gap(2),
+                Text(month.monthLabel, style: AbmType.name),
+                const SizedBox(height: 2),
                 Text('Paid ${sar(month.totalPaid)} of ${sar(month.totalDue)}',
-                    style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                    style: AbmType.secondary),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              AbmStatusPill.status(context, month.waived ? 'Waived' : month.status),
+              AbmStatusPill.status(month.waived ? 'Waived' : month.status),
               if (isPaidOrPartial) ...[
-                const Gap(6),
+                const SizedBox(height: AbmTokens.s8),
                 InkWell(
                   onTap: () => printOrDownloadFeeInvoice(child: child, month: month),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: AbmTokens.br8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
                     decoration: BoxDecoration(
-                      color: _greenLight,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: _green.withValues(alpha: 0.2)),
+                      color: AbmTokens.brandSoft,
+                      borderRadius: AbmTokens.br8,
+                      border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.downloadCloud, size: 12, color: _green),
-                        const Gap(4),
+                        const Icon(LucideIcons.downloadCloud, size: 12, color: AbmTokens.brand),
+                        const SizedBox(width: AbmTokens.s4),
                         Text(
                           'PDF Invoice',
-                          style: t.bodySmallSemiBold.copyWith(color: _green, fontSize: 10),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),

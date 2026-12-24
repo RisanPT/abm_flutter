@@ -1,11 +1,11 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 const List<String> kDefaultEvaluationTerms = ['Exam-1', 'Exam-2', 'Term-1', 'Term-2'];
@@ -128,7 +128,7 @@ class _EvaluationTermsScreenState extends ConsumerState<EvaluationTermsScreen> {
       if (mounted) {
         setState(() => _terms = saved.isNotEmpty ? saved : _terms);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Evaluation terms saved'), backgroundColor: Color(0xFF2F855A)),
+          const SnackBar(content: Text('Evaluation terms saved'), backgroundColor: AbmTokens.success),
         );
       }
     } catch (e) {
@@ -140,25 +140,31 @@ class _EvaluationTermsScreenState extends ConsumerState<EvaluationTermsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(title: Text('Evaluation Terms', style: typography.h3.copyWith(color: colors.primary))),
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(title: 'Evaluation Terms', showBack: true),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: AbmTokens.brand))
           : _error != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
+              ? AbmError(
+                  message: _error!,
+                  onRetry: () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _load();
+                  },
+                )
               : ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AbmTokens.s16),
                   children: [
                     Text(
                       'These are the terms teachers pick when uploading a progress report (e.g. Exam-1, Term-1). '
                       'Add, rename, reorder or remove them, then Save. Existing reports keep their saved term.',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                      style: AbmType.secondary,
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     // Add a new term.
                     Row(
                       children: [
@@ -169,52 +175,50 @@ class _EvaluationTermsScreenState extends ConsumerState<EvaluationTermsScreen> {
                             decoration: InputDecoration(
                               hintText: 'New term name (e.g. Mid-Term)',
                               filled: true,
-                              fillColor: colors.cardBackground,
+                              fillColor: AbmTokens.fill,
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(color: colors.border),
+                                borderRadius: AbmTokens.br12,
+                                borderSide: const BorderSide(color: AbmTokens.hairline),
                               ),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: AbmTokens.br12,
+                                borderSide: const BorderSide(color: AbmTokens.hairline),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: AbmTokens.br12,
+                                borderSide: const BorderSide(color: AbmTokens.brand),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
                             ),
                             onSubmitted: (_) => _add(),
                           ),
                         ),
-                        const Gap(10),
-                        SizedBox(
-                          height: 52,
-                          child: ElevatedButton.icon(
-                            onPressed: _add,
-                            icon: const Icon(LucideIcons.plus, size: 18),
-                            label: const Text('Add'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
-                          ),
-                        ),
+                        const SizedBox(width: AbmTokens.s12),
+                        AbmButton(label: 'Add', icon: LucideIcons.plus, onPressed: _add),
                       ],
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     if (_terms.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Center(
-                          child: Text('No terms yet — add one above.',
-                              style: typography.bodyMedium.copyWith(color: colors.textSecondary)),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: AbmTokens.s24),
+                        child: AbmEmpty(
+                          icon: LucideIcons.listChecks,
+                          title: 'No terms yet',
+                          message: 'Add one above to get started.',
                         ),
                       )
                     else
                       Container(
                         decoration: BoxDecoration(
-                          color: colors.cardBackground,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: colors.primary.withValues(alpha: 0.06)),
+                          color: AbmTokens.canvas,
+                          borderRadius: AbmTokens.br12,
+                          border: Border.all(color: AbmTokens.hairline),
                         ),
                         child: ReorderableListView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
                           itemCount: _terms.length,
                           onReorder: (oldIndex, newIndex) {
                             setState(() {
@@ -227,18 +231,18 @@ class _EvaluationTermsScreenState extends ConsumerState<EvaluationTermsScreen> {
                             final term = _terms[index];
                             return ListTile(
                               key: ValueKey('$term-$index'),
-                              leading: Icon(LucideIcons.gripVertical, size: 18, color: colors.textSecondary),
-                              title: Text(term, style: typography.bodyMedium.copyWith(color: colors.textPrimary)),
+                              leading: const Icon(LucideIcons.gripVertical, size: 18, color: AbmTokens.muted),
+                              title: Text(term, style: AbmType.body),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
-                                    icon: Icon(LucideIcons.pencil, size: 18, color: colors.primary),
+                                    icon: const Icon(LucideIcons.pencil, size: 18, color: AbmTokens.brand),
                                     tooltip: 'Rename',
                                     onPressed: () => _rename(index),
                                   ),
                                   IconButton(
-                                    icon: Icon(LucideIcons.trash2, size: 18, color: colors.red),
+                                    icon: const Icon(LucideIcons.trash2, size: 18, color: AbmTokens.danger),
                                     tooltip: 'Remove',
                                     onPressed: () => setState(() => _terms.removeAt(index)),
                                   ),
@@ -248,9 +252,13 @@ class _EvaluationTermsScreenState extends ConsumerState<EvaluationTermsScreen> {
                           },
                         ),
                       ),
-                    const Gap(24),
-                    ABMButton(text: 'Save', isLoading: _saving, onPressed: _saving ? null : _save),
-                    const Gap(24),
+                    const SizedBox(height: AbmTokens.s24),
+                    AbmButton(
+                      label: _saving ? 'Saving…' : 'Save',
+                      expand: true,
+                      onPressed: _saving ? null : _save,
+                    ),
+                    const SizedBox(height: AbmTokens.s24),
                   ],
                 ),
     );

@@ -55,6 +55,14 @@ OfflineResponse resolvePreviewRequest(
       case '/parent-portal/overview':
       case '/accounts/parent/overview':
         return OfflineResponse(200, sampleParentOverview());
+      case '/student-portal/me':
+        return OfflineResponse(200, sampleStudentPortal());
+      case '/student-portal/me/timetable':
+        return OfflineResponse(200, sampleStudentTimetable());
+      case '/student-portal/me/materials':
+        return OfflineResponse(200, sampleStudentMaterials());
+      case '/student-portal/edit-window':
+        return OfflineResponse(200, const {'enabled': false, 'until': null});
       case '/students':
         // Paged (directory infinite-scroll) vs bare array, by query param.
         final paged = options.uri.queryParameters.containsKey('page');

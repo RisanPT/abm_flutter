@@ -3,9 +3,10 @@ import 'dart:typed_data';
 
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/features/notifications/data/notification_repository.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -91,7 +92,7 @@ class _BugReportDialogState extends ConsumerState<_BugReportDialog> {
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bug report sent to IT. Thank you!'), backgroundColor: Color(0xFF2F855A)),
+        const SnackBar(content: Text('Bug report sent to IT. Thank you!'), backgroundColor: AbmTokens.success),
       );
     } catch (e) {
       if (!mounted) return;
@@ -100,68 +101,98 @@ class _BugReportDialogState extends ConsumerState<_BugReportDialog> {
     }
   }
 
+  InputDecoration _fieldDecoration(String label, {String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        labelStyle: AbmType.secondary,
+        hintStyle: AbmType.secondary,
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: BorderSide(color: AbmTokens.hairline),
+        ),
+        border: const OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: BorderSide(color: AbmTokens.hairline),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      backgroundColor: AbmTokens.canvas,
       title: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AbmTokens.s8),
             decoration: BoxDecoration(
-              color: const Color(0xFFC0392B).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+              color: AbmTokens.danger.withValues(alpha: 0.12),
+              borderRadius: AbmTokens.br8,
             ),
-            child: const Icon(LucideIcons.bug, color: Color(0xFFC0392B), size: 20),
+            child: const Icon(LucideIcons.bug, color: AbmTokens.danger, size: 20),
           ),
-          const Gap(12),
-          const Expanded(child: Text('Report a Bug')),
+          const SizedBox(width: AbmTokens.s12),
+          Expanded(child: Text('Report a Bug', style: AbmType.section)),
         ],
       ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 'Noticed something wrong? Tell the IT team — a screenshot helps them understand it faster.',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: AbmType.secondary,
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             TextField(
               controller: _titleC,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'What happened? (short title)'),
+              style: AbmType.body,
+              decoration: _fieldDecoration('What happened? (short title)'),
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
             TextField(
               controller: _bodyC,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Details (optional)',
-                hintText: 'Which screen, what you tapped, what you expected…',
+              style: AbmType.body,
+              decoration: _fieldDecoration(
+                'Details (optional)',
+                hint: 'Which screen, what you tapped, what you expected…',
               ),
             ),
-            const Gap(14),
+            const SizedBox(height: AbmTokens.s16),
             _buildScreenshotSection(context),
+            const SizedBox(height: AbmTokens.s24),
+            Row(
+              children: [
+                AbmButton(
+                  label: 'Cancel',
+                  kind: AbmButtonKind.text,
+                  onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: AbmTokens.s12),
+                Expanded(
+                  child: AbmButton(
+                    label: _sending ? 'Sending…' : 'Send',
+                    icon: LucideIcons.send,
+                    expand: true,
+                    onPressed: _sending ? null : _send,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _sending ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton.icon(
-          onPressed: _sending ? null : _send,
-          icon: _sending
-              ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(LucideIcons.send, size: 16),
-          label: Text(_sending ? 'Sending…' : 'Send'),
-        ),
-      ],
     );
   }
 
@@ -169,10 +200,11 @@ class _BugReportDialogState extends ConsumerState<_BugReportDialog> {
     if (_imageBytes == null) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
+        child: AbmButton(
+          label: 'Attach screenshot',
+          kind: AbmButtonKind.secondary,
+          icon: LucideIcons.imagePlus,
           onPressed: _sending ? null : _pickScreenshot,
-          icon: const Icon(LucideIcons.imagePlus, size: 18),
-          label: const Text('Attach screenshot'),
         ),
       );
     }
@@ -180,7 +212,7 @@ class _BugReportDialogState extends ConsumerState<_BugReportDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AbmTokens.br8,
           child: Image.memory(
             _imageBytes!,
             height: 130,
@@ -188,18 +220,22 @@ class _BugReportDialogState extends ConsumerState<_BugReportDialog> {
             fit: BoxFit.cover,
           ),
         ),
-        const Gap(6),
+        const SizedBox(height: AbmTokens.s8),
         Row(
           children: [
-            TextButton.icon(
+            AbmButton(
+              label: 'Change',
+              kind: AbmButtonKind.text,
+              icon: LucideIcons.refreshCw,
               onPressed: _sending ? null : _pickScreenshot,
-              icon: const Icon(LucideIcons.refreshCw, size: 15),
-              label: const Text('Change'),
             ),
-            TextButton.icon(
+            const SizedBox(width: AbmTokens.s8),
+            AbmButton(
+              label: 'Remove',
+              kind: AbmButtonKind.text,
+              danger: true,
+              icon: LucideIcons.trash2,
               onPressed: _sending ? null : () => setState(() { _imageBytes = null; _imageName = ''; }),
-              icon: const Icon(LucideIcons.trash2, size: 15, color: Color(0xFFC0392B)),
-              label: const Text('Remove', style: TextStyle(color: Color(0xFFC0392B))),
             ),
           ],
         ),

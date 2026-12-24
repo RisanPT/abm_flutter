@@ -1,5 +1,7 @@
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/assistant/services/erp_ai_service.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -168,20 +170,12 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border.withValues(alpha: 0.8)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r20),
+        border: AbmTokens.hairAll,
+        boxShadow: AbmTokens.sheetShadow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -196,7 +190,10 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
           Expanded(
             child: ListView.builder(
               controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AbmTokens.s16,
+                vertical: AbmTokens.s12,
+              ),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
                 return _buildMessageBubble(context, _messages[index]);
@@ -215,14 +212,15 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AbmTokens.s16,
+        vertical: AbmTokens.s12,
+      ),
       decoration: BoxDecoration(
-        color: colors.primary,
+        color: AbmTokens.brand,
         border: Border(
-          bottom: BorderSide(color: colors.white.withValues(alpha: 0.1)),
+          bottom: BorderSide(color: AbmTokens.onBrand.withValues(alpha: 0.1)),
         ),
       ),
       child: Row(
@@ -231,17 +229,17 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: colors.secondary.withValues(alpha: 0.22),
+              color: AbmTokens.gold.withValues(alpha: 0.22),
               shape: BoxShape.circle,
-              border: Border.all(color: colors.secondary.withValues(alpha: 0.6)),
+              border: Border.all(color: AbmTokens.gold.withValues(alpha: 0.6)),
             ),
-            child: Icon(
+            child: const Icon(
               LucideIcons.sparkles,
-              color: colors.secondary,
+              color: AbmTokens.gold,
               size: 20,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,29 +250,22 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
                     Flexible(
                       child: Text(
                         'Madrasa Assistant',
-                        style: context.typography.bodyLargeSemiBold.copyWith(
-                          color: colors.white,
-                          fontSize: 15,
-                        ),
+                        style: AbmType.name.copyWith(color: AbmTokens.onBrand),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AbmTokens.s8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                          horizontal: AbmTokens.s8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: colors.secondary.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AbmTokens.gold.withValues(alpha: 0.25),
+                        borderRadius: AbmTokens.brFull,
                       ),
                       child: Text(
                         'AI',
-                        style: context.typography.caption.copyWith(
-                          color: colors.secondary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 10,
-                        ),
+                        style: AbmType.badge.copyWith(color: AbmTokens.gold),
                       ),
                     ),
                   ],
@@ -282,32 +273,24 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
                 const SizedBox(height: 2),
                 Text(
                   'Instant guide for teachers & staff',
-                  style: context.typography.bodySmall.copyWith(
-                    color: colors.white.withValues(alpha: 0.72),
-                    fontSize: 12,
+                  style: AbmType.tiny.copyWith(
+                    color: AbmTokens.onBrand.withValues(alpha: 0.72),
                   ),
                 ),
               ],
             ),
           ),
-          Tooltip(
-            message: 'Clear conversation',
-            child: IconButton(
-              icon: Icon(
-                LucideIcons.rotateCcw,
-                color: colors.white.withValues(alpha: 0.75),
-                size: 18,
-              ),
-              onPressed: _clearChat,
-            ),
+          AbmIconButton(
+            icon: LucideIcons.rotateCcw,
+            tooltip: 'Clear conversation',
+            color: AbmTokens.onBrand.withValues(alpha: 0.75),
+            onTap: _clearChat,
           ),
-          IconButton(
-            icon: Icon(
-              LucideIcons.x,
-              color: colors.white.withValues(alpha: 0.85),
-              size: 20,
-            ),
-            onPressed: () => Navigator.of(context).pop(),
+          AbmIconButton(
+            icon: LucideIcons.x,
+            tooltip: 'Close',
+            color: AbmTokens.onBrand.withValues(alpha: 0.85),
+            onTap: () => Navigator.of(context).pop(),
           ),
         ],
       ),
@@ -315,52 +298,37 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   Widget _buildSuggestionChips(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      decoration: BoxDecoration(
-        color: colors.background.withValues(alpha: 0.5),
-        border: Border(bottom: BorderSide(color: colors.border.withValues(alpha: 0.5))),
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s8),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        border: AbmTokens.hairBottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.helpCircle, size: 13, color: colors.textSecondary),
-              const SizedBox(width: 6),
+              const Icon(LucideIcons.helpCircle,
+                  size: 13, color: AbmTokens.muted),
+              const SizedBox(width: AbmTokens.s4),
               Text(
                 'Frequently Asked Questions:',
-                style: context.typography.caption.copyWith(
-                  color: colors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 11,
-                ),
+                style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AbmTokens.s8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: _quickSuggestions.map((q) {
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    label: Text(q),
-                    labelStyle: context.typography.bodySmall.copyWith(
-                      color: colors.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    backgroundColor: colors.white,
-                    side: BorderSide(color: colors.border),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    onPressed: () => _handleSend(q),
+                  padding: const EdgeInsets.only(right: AbmTokens.s8),
+                  child: AbmChip(
+                    label: q,
+                    onTap: () => _handleSend(q),
                   ),
                 );
               }).toList(),
@@ -372,11 +340,10 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   Widget _buildMessageBubble(BuildContext context, ChatMessage msg) {
-    final colors = context.colors;
     final isUser = msg.isUser;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: AbmTokens.s12),
       child: Row(
         mainAxisAlignment:
             isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -386,15 +353,15 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
             Container(
               width: 30,
               height: 30,
-              margin: const EdgeInsets.only(right: 8, top: 2),
-              decoration: BoxDecoration(
-                color: colors.primary,
+              margin: const EdgeInsets.only(right: AbmTokens.s8, top: 2),
+              decoration: const BoxDecoration(
+                color: AbmTokens.brand,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
+              child: const Icon(
                 LucideIcons.sparkles,
                 size: 15,
-                color: colors.secondary,
+                color: AbmTokens.gold,
               ),
             ),
           ],
@@ -405,67 +372,32 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                    horizontal: AbmTokens.s12,
+                    vertical: AbmTokens.s12,
                   ),
                   decoration: BoxDecoration(
-                    color: isUser
-                        ? colors.primary
-                        : colors.cardBackground,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(16),
-                      topRight: const Radius.circular(16),
-                      bottomLeft: Radius.circular(isUser ? 16 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 16),
-                    ),
+                    color: isUser ? AbmTokens.brand : AbmTokens.fill,
+                    borderRadius: AbmTokens.br12,
                     border: Border.all(
-                      color: isUser
-                          ? colors.primary
-                          : colors.border.withValues(alpha: 0.8),
+                      color: isUser ? AbmTokens.brand : AbmTokens.hairline,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
                   ),
                   child: _buildFormattedText(
-                    context,
                     msg.text,
-                    isUser ? colors.white : colors.textPrimary,
+                    isUser ? AbmTokens.onBrand : AbmTokens.ink,
                   ),
                 ),
                 // Deep Link Action Buttons
                 if (!isUser && msg.actions.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AbmTokens.s8),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
                     children: msg.actions.map((act) {
-                      return ElevatedButton.icon(
-                        icon: const Icon(LucideIcons.arrowUpRight, size: 14),
-                        label: Text(act.label),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.white,
-                          foregroundColor: colors.primary,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          side: BorderSide(
-                            color: colors.secondary.withValues(alpha: 0.8),
-                            width: 1.2,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          textStyle: context.typography.bodySmallSemiBold.copyWith(
-                            fontSize: 12,
-                          ),
-                        ),
+                      return AbmButton(
+                        label: act.label,
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.arrowUpRight,
                         onPressed: () {
                           // Close dialog and navigate
                           Navigator.of(context).pop();
@@ -479,20 +411,20 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
             ),
           ),
           if (isUser) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AbmTokens.s8),
             Container(
               width: 30,
               height: 30,
               margin: const EdgeInsets.only(top: 2),
               decoration: BoxDecoration(
-                color: colors.secondary.withValues(alpha: 0.2),
+                color: AbmTokens.gold.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
-                border: Border.all(color: colors.secondary),
+                border: Border.all(color: AbmTokens.gold),
               ),
-              child: Icon(
+              child: const Icon(
                 LucideIcons.user,
                 size: 15,
-                color: colors.primary,
+                color: AbmTokens.brand,
               ),
             ),
           ],
@@ -502,10 +434,13 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   /// Simple rich text parser for bold `**` and line breaks
-  Widget _buildFormattedText(
-      BuildContext context, String text, Color defaultColor) {
+  Widget _buildFormattedText(String text, Color defaultColor) {
     final lines = text.split('\n');
     final spans = <InlineSpan>[];
+
+    final baseStyle = AbmType.body.copyWith(color: defaultColor);
+    final boldStyle =
+        AbmType.body.copyWith(color: defaultColor, fontWeight: FontWeight.w700);
 
     for (int i = 0; i < lines.length; i++) {
       final line = lines[i];
@@ -517,19 +452,14 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
           spans.add(
             TextSpan(
               text: line.substring(lastIndex, match.start),
-              style: TextStyle(color: defaultColor, fontSize: 13.5, height: 1.45),
+              style: baseStyle,
             ),
           );
         }
         spans.add(
           TextSpan(
             text: match.group(1),
-            style: TextStyle(
-              color: defaultColor,
-              fontWeight: FontWeight.w700,
-              fontSize: 13.5,
-              height: 1.45,
-            ),
+            style: boldStyle,
           ),
         );
         lastIndex = match.end;
@@ -539,7 +469,7 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
         spans.add(
           TextSpan(
             text: line.substring(lastIndex),
-            style: TextStyle(color: defaultColor, fontSize: 13.5, height: 1.45),
+            style: baseStyle,
           ),
         );
       }
@@ -555,37 +485,33 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   Widget _buildTypingIndicator(BuildContext context) {
-    final colors = context.colors;
-
     return Padding(
-      padding: const EdgeInsets.only(left: 20, bottom: 12),
+      padding: const EdgeInsets.only(left: AbmTokens.s16, bottom: AbmTokens.s12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
             decoration: BoxDecoration(
-              color: colors.background,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colors.border),
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br12,
+              border: AbmTokens.hairAll,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 12,
                   height: 12,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: colors.primary,
+                    color: AbmTokens.brand,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AbmTokens.s8),
                 Text(
                   'Gemini is typing...',
-                  style: context.typography.bodySmall.copyWith(
-                    color: colors.textSecondary,
-                    fontSize: 12,
-                  ),
+                  style: AbmType.tiny,
                 ),
               ],
             ),
@@ -596,67 +522,53 @@ class _ErpAssistantChatViewState extends State<ErpAssistantChatView> {
   }
 
   Widget _buildInputBar(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: BoxDecoration(
-        color: colors.white,
-        border: Border(
-          top: BorderSide(color: colors.border.withValues(alpha: 0.8)),
-        ),
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s12),
+      decoration: const BoxDecoration(
+        color: AbmTokens.canvas,
+        border: AbmTokens.hairTop,
       ),
       child: Row(
         children: [
           Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: colors.border),
-              ),
-              child: TextField(
-                controller: _textController,
-                focusNode: _focusNode,
-                style: TextStyle(color: colors.textPrimary, fontSize: 13.5),
-                decoration: InputDecoration(
-                  hintText: 'Ask how to do anything in the ERP...',
-                  hintStyle: TextStyle(
-                    color: colors.textSecondary.withValues(alpha: 0.7),
-                    fontSize: 13,
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 11,
-                  ),
+            child: TextField(
+              controller: _textController,
+              focusNode: _focusNode,
+              style: AbmType.body,
+              decoration: InputDecoration(
+                hintText: 'Ask how to do anything in the ERP...',
+                hintStyle: AbmType.secondary,
+                filled: true,
+                fillColor: AbmTokens.fill,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AbmTokens.s16,
+                  vertical: AbmTokens.s12,
                 ),
-                onSubmitted: (_) => _handleSend(),
+                border: const OutlineInputBorder(
+                  borderRadius: AbmTokens.br12,
+                  borderSide: BorderSide(color: AbmTokens.hairline),
+                ),
+                enabledBorder: const OutlineInputBorder(
+                  borderRadius: AbmTokens.br12,
+                  borderSide: BorderSide(color: AbmTokens.hairline),
+                ),
+                focusedBorder: const OutlineInputBorder(
+                  borderRadius: AbmTokens.br12,
+                  borderSide: BorderSide(color: AbmTokens.brand),
+                ),
               ),
+              onSubmitted: (_) => _handleSend(),
             ),
           ),
-          const SizedBox(width: 10),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: _isLoading ? null : () => _handleSend(),
-              borderRadius: BorderRadius.circular(22),
-              child: Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _isLoading
-                      ? colors.primary.withValues(alpha: 0.5)
-                      : colors.primary,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  LucideIcons.send,
-                  color: colors.white,
-                  size: 17,
-                ),
-              ),
-            ),
+          const SizedBox(width: AbmTokens.s8),
+          AbmIconButton(
+            icon: LucideIcons.send,
+            tooltip: 'Send',
+            color: _isLoading
+                ? AbmTokens.brand.withValues(alpha: 0.5)
+                : AbmTokens.brand,
+            onTap: () => _handleSend(),
           ),
         ],
       ),

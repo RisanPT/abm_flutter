@@ -1,11 +1,12 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 /// Admin: location-restricted teacher attendance. Teachers can only mark their
@@ -60,7 +61,7 @@ class _AttendanceGeofenceScreenState extends ConsumerState<AttendanceGeofenceScr
   }
 
   void _snack(String m, {bool error = false}) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m), backgroundColor: error ? Colors.red.shade600 : null),
+        SnackBar(content: Text(m), backgroundColor: error ? AbmTokens.danger : null),
       );
 
   Future<void> _save() async {
@@ -100,80 +101,106 @@ class _AttendanceGeofenceScreenState extends ConsumerState<AttendanceGeofenceScr
     }
   }
 
+  InputDecoration _dec({
+    String? label,
+    String? hint,
+    String? helper,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+  }) =>
+      InputDecoration(
+        labelText: label,
+        hintText: hint,
+        helperText: helper,
+        isDense: true,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        prefixIcon: prefixIcon,
+        suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: const BorderSide(color: AbmTokens.hairline),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: const BorderSide(color: AbmTokens.hairline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AbmTokens.br8,
+          borderSide: const BorderSide(color: AbmTokens.brand),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
     final hasLocation = _lat != null && _lng != null;
 
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(title: const Text('Attendance Location')),
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(title: 'Attendance Location', showBack: true),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: AbmTokens.brand))
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AbmTokens.s16),
               children: [
                 Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.all(AbmTokens.s12),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br12,
                   ),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.mapPin, size: 18, color: colors.primary),
-                      const Gap(10),
+                      const Icon(LucideIcons.mapPin, size: 18, color: AbmTokens.brand),
+                      const SizedBox(width: AbmTokens.s12),
                       Expanded(
                         child: Text(
                           'When on, teachers can only mark their attendance while inside the perimeter you set here.',
-                          style: t.bodySmall.copyWith(color: colors.textSecondary),
+                          style: AbmType.secondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 SwitchListTile(
                   value: _enabled,
                   onChanged: _saving ? null : (v) => setState(() => _enabled = v),
                   contentPadding: EdgeInsets.zero,
-                  title: Text('Restrict attendance to the madrasa location',
-                      style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+                  activeThumbColor: AbmTokens.brand,
+                  title: Text('Restrict attendance to the madrasa location', style: AbmType.name),
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AbmTokens.s12),
                   decoration: BoxDecoration(
-                    color: hasLocation ? colors.green.withValues(alpha: 0.08) : colors.warning.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    color: hasLocation ? AbmTokens.successSoft : AbmTokens.warningSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Row(
                     children: [
                       Icon(hasLocation ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
-                          size: 16, color: hasLocation ? colors.green : colors.warning),
-                      const Gap(8),
+                          size: 16, color: hasLocation ? AbmTokens.success : AbmTokens.warning),
+                      const SizedBox(width: AbmTokens.s8),
                       Expanded(
                         child: Text(
                           hasLocation
                               ? 'Location set: ${_lat!.toStringAsFixed(6)}, ${_lng!.toStringAsFixed(6)}'
                               : 'No location set yet — paste a Google Maps link or enter coordinates below.',
-                          style: t.bodySmall.copyWith(color: colors.textPrimary),
+                          style: AbmType.secondary.copyWith(color: AbmTokens.ink),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Gap(20),
-                Text('Set the location', style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-                const Gap(10),
+                const SizedBox(height: AbmTokens.s24),
+                Text('Set the location', style: AbmType.name),
+                const SizedBox(height: AbmTokens.s12),
                 TextField(
                   controller: _mapsCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Google Maps link',
-                    hintText: 'https://maps.app.goo.gl/…',
-                    border: const OutlineInputBorder(),
-                    isDense: true,
+                  decoration: _dec(
+                    label: 'Google Maps link',
+                    hint: 'https://maps.app.goo.gl/…',
                     prefixIcon: const Icon(LucideIcons.link, size: 18),
                     suffixIcon: IconButton(
                       icon: const Icon(LucideIcons.clipboard, size: 18),
@@ -185,63 +212,56 @@ class _AttendanceGeofenceScreenState extends ConsumerState<AttendanceGeofenceScr
                     ),
                   ),
                 ),
-                const Gap(6),
+                const SizedBox(height: AbmTokens.s8),
                 Text('Paste the location the office shared on Google Maps; we read its coordinates automatically.',
-                    style: t.bodySmall.copyWith(color: colors.textSecondary)),
-                const Gap(14),
+                    style: AbmType.secondary),
+                const SizedBox(height: AbmTokens.s16),
                 Row(
                   children: [
-                    Expanded(child: Divider(color: colors.border)),
+                    const Expanded(child: Divider(color: AbmTokens.hairline)),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text('or enter manually', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+                      child: Text('or enter manually', style: AbmType.secondary),
                     ),
-                    Expanded(child: Divider(color: colors.border)),
+                    const Expanded(child: Divider(color: AbmTokens.hairline)),
                   ],
                 ),
-                const Gap(14),
+                const SizedBox(height: AbmTokens.s16),
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _latCtrl,
                         keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
-                        decoration: const InputDecoration(labelText: 'Latitude', border: OutlineInputBorder(), isDense: true),
+                        decoration: _dec(label: 'Latitude'),
                       ),
                     ),
-                    const Gap(12),
+                    const SizedBox(width: AbmTokens.s12),
                     Expanded(
                       child: TextField(
                         controller: _lngCtrl,
                         keyboardType: const TextInputType.numberWithOptions(signed: true, decimal: true),
-                        decoration: const InputDecoration(labelText: 'Longitude', border: OutlineInputBorder(), isDense: true),
+                        decoration: _dec(label: 'Longitude'),
                       ),
                     ),
                   ],
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 TextField(
                   controller: _radiusCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Allowed radius (metres)',
-                    helperText: 'How far from the point a teacher may be (20–5000 m).',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                    prefixIcon: Icon(LucideIcons.circleDot, size: 18),
+                  decoration: _dec(
+                    label: 'Allowed radius (metres)',
+                    helper: 'How far from the point a teacher may be (20–5000 m).',
+                    prefixIcon: const Icon(LucideIcons.circleDot, size: 18),
                   ),
                 ),
-                const Gap(24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _saving ? null : _save,
-                    icon: _saving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(LucideIcons.save, size: 18),
-                    label: Text(_saving ? 'Saving…' : 'Save'),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                  ),
+                const SizedBox(height: AbmTokens.s24),
+                AbmButton(
+                  label: _saving ? 'Saving…' : 'Save',
+                  icon: LucideIcons.save,
+                  expand: true,
+                  onPressed: _saving ? null : _save,
                 ),
               ],
             ),

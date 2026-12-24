@@ -1,11 +1,11 @@
 import 'package:abm_madrasa/core/network/dio_client.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -114,7 +114,7 @@ class _OnlineAdmissionScreenState extends ConsumerState<OnlineAdmissionScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Submission failed. ${friendlyErrorMessage(e)}'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Submission failed. ${friendlyErrorMessage(e)}'), backgroundColor: AbmTokens.danger),
         );
       }
     } finally {
@@ -124,81 +124,57 @@ class _OnlineAdmissionScreenState extends ConsumerState<OnlineAdmissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     if (_submittedStudentId != null) {
       return _SuccessScreen(studentId: _submittedStudentId!);
     }
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 180,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [colors.primary, const Color(0xFF2E7D52)],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.end,
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(
+        title: 'Online Admission',
+        subtitle: 'Anas Bin Malik Madrasa • Registration Form',
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+              AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _FormSection(
+                      title: 'Student Information',
+                      icon: LucideIcons.user,
                       children: [
-                        Text('Online Admission', style: typography.h3.copyWith(color: Colors.white)),
-                        Text('Anas Bin Malik Madrasa • Registration Form',
-                            style: typography.bodySmall.copyWith(color: Colors.white70)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.all(24),
-            sliver: SliverToBoxAdapter(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 700),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _FormSection(
-                          title: 'Student Information',
-                          icon: LucideIcons.user,
+                        _label('Full Name *'),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: _dec('Enter student full name'),
+                          textInputAction: TextInputAction.next,
+                          textCapitalization: TextCapitalization.words,
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                        ),
+                        const SizedBox(height: AbmTokens.s16),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            ABMTextField(
-                              label: 'Full Name *',
-                              controller: _nameController,
-                              hint: 'Enter student full name',
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
-                            ),
-                            const Gap(16),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _label('Date of Birth *'),
+                                  GestureDetector(
                                     onTap: _pickDob,
                                     child: AbsorbPointer(
                                       child: TextFormField(
-                                        decoration: InputDecoration(
-                                          labelText: 'Date of Birth *',
-                                          filled: true,
-                                          fillColor: colors.cardBackground,
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                          suffixIcon: const Icon(LucideIcons.calendar, size: 18),
+                                        decoration: _dec(
+                                          'Select date',
+                                          suffixIcon: const Icon(LucideIcons.calendar,
+                                              size: 18, color: AbmTokens.muted),
                                         ),
                                         controller: TextEditingController(
                                           text: _dob != null ? '${_dob!.day}/${_dob!.month}/${_dob!.year}' : '',
@@ -206,154 +182,178 @@ class _OnlineAdmissionScreenState extends ConsumerState<OnlineAdmissionScreen> {
                                       ),
                                     ),
                                   ),
-                                ),
-                                const Gap(16),
-                                Expanded(
-                                  child: DropdownButtonFormField<String>(
-                                    value: _gender,
-                                    decoration: InputDecoration(
-                                      labelText: 'Gender *',
-                                      filled: true,
-                                      fillColor: colors.cardBackground,
-                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                                    ),
-                                    items: ['Male', 'Female'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AbmTokens.s16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _label('Gender *'),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: _gender,
+                                    decoration: _dec('Select'),
+                                    items: ['Male', 'Female']
+                                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                        .toList(),
                                     onChanged: (v) => setState(() => _gender = v!),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AbmTokens.s16),
+                        _label('Apply for Grade *'),
+                        DropdownButtonFormField<String>(
+                          initialValue: _grade,
+                          isExpanded: true,
+                          decoration: _dec('Select grade'),
+                          items: _grades.map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                          onChanged: (v) => setState(() => _grade = v!),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AbmTokens.s24),
+                    _FormSection(
+                      title: 'Guardian & Contact',
+                      icon: LucideIcons.users,
+                      children: [
+                        _label('Guardian Name *'),
+                        TextFormField(
+                          controller: _guardianController,
+                          decoration: _dec('Father / Mother / Guardian'),
+                          textInputAction: TextInputAction.next,
+                          textCapitalization: TextCapitalization.words,
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                        const SizedBox(height: AbmTokens.s16),
+                        _label('Contact Number *'),
+                        TextFormField(
+                          controller: _contactController,
+                          decoration: _dec('+966 5X XXX XXXX'),
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                        ),
+                        const SizedBox(height: AbmTokens.s16),
+                        _label('Residential Address'),
+                        TextFormField(
+                          controller: _addressController,
+                          decoration: _dec('Street, City, Country'),
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AbmTokens.s24),
+                    _FormSection(
+                      title: 'Parent Identification',
+                      icon: LucideIcons.fileText,
+                      children: [
+                        _label('Parent Passport ID'),
+                        TextFormField(
+                          controller: _passportController,
+                          decoration: _dec('Used for family concession detection'),
+                          onChanged: (v) => _checkSiblings(v),
+                        ),
+                        const SizedBox(height: AbmTokens.s8),
+                        Center(child: Text('OR', style: AbmType.secondary)),
+                        const SizedBox(height: AbmTokens.s8),
+                        _label('Parent Iqama ID'),
+                        TextFormField(
+                          controller: _iqamaController,
+                          decoration: _dec('Saudi Iqama Number'),
+                          onChanged: (v) => _checkSiblings(v),
+                        ),
+                        if (_showConcessionHint) ...[
+                          const SizedBox(height: AbmTokens.s12),
+                          Container(
+                            padding: const EdgeInsets.all(AbmTokens.s12),
+                            decoration: BoxDecoration(
+                              color: AbmTokens.successSoft,
+                              borderRadius: AbmTokens.br12,
+                              border: Border.all(color: AbmTokens.success.withValues(alpha: 0.25)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(LucideIcons.badgeCheck, color: AbmTokens.success, size: 20),
+                                const SizedBox(width: AbmTokens.s12),
+                                Expanded(
+                                  child: Text(
+                                    'Family fee concession will be applied — $_siblingCount sibling(s) already enrolled.',
+                                    style: AbmType.secondary.copyWith(
+                                        color: AbmTokens.success, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ],
                             ),
-                            const Gap(16),
-                            DropdownButtonFormField<String>(
-                              value: _grade,
-                              decoration: InputDecoration(
-                                labelText: 'Apply for Grade *',
-                                filled: true,
-                                fillColor: colors.cardBackground,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              items: _grades.map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
-                              onChanged: (v) => setState(() => _grade = v!),
-                            ),
-                          ],
-                        ),
-                        const Gap(24),
-                        _FormSection(
-                          title: 'Guardian & Contact',
-                          icon: LucideIcons.users,
-                          children: [
-                            ABMTextField(
-                              label: 'Guardian Name *',
-                              controller: _guardianController,
-                              hint: 'Father / Mother / Guardian',
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                            ),
-                            const Gap(16),
-                            ABMTextField(
-                              label: 'Contact Number *',
-                              controller: _contactController,
-                              hint: '+966 5X XXX XXXX',
-                              keyboardType: TextInputType.phone,
-                              validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                            ),
-                            const Gap(16),
-                            ABMTextField(
-                              label: 'Residential Address',
-                              controller: _addressController,
-                              hint: 'Street, City, Country',
-                            ),
-                          ],
-                        ),
-                        const Gap(24),
-                        _FormSection(
-                          title: 'Parent Identification',
-                          icon: LucideIcons.fileText,
-                          children: [
-                            ABMTextField(
-                              label: 'Parent Passport ID',
-                              controller: _passportController,
-                              hint: 'Used for family concession detection',
-                              onChanged: (v) => _checkSiblings(v),
-                            ),
-                            const Gap(8),
-                            Text(
-                              'OR',
-                              style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                              textAlign: TextAlign.center,
-                            ),
-                            const Gap(8),
-                            ABMTextField(
-                              label: 'Parent Iqama ID',
-                              controller: _iqamaController,
-                              hint: 'Saudi Iqama Number',
-                              onChanged: (v) => _checkSiblings(v),
-                            ),
-                            if (_showConcessionHint) ...[
-                              const Gap(12),
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.shade50,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.green.shade200),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(LucideIcons.badgeCheck, color: Colors.green, size: 20),
-                                    const Gap(12),
-                                    Expanded(
-                                      child: Text(
-                                        'Family fee concession will be applied — $_siblingCount sibling(s) already enrolled.',
-                                        style: TextStyle(color: Colors.green.shade800, fontWeight: FontWeight.w600, fontSize: 13),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const Gap(24),
-                        _FormSection(
-                          title: 'Transportation',
-                          icon: LucideIcons.bus,
-                          children: [
-                            SwitchListTile(
-                              contentPadding: EdgeInsets.zero,
-                              value: _needsTransport,
-                              onChanged: (v) => setState(() => _needsTransport = v),
-                              title: Text('Opt-in for School Transportation', style: typography.bodyMedium),
-                              subtitle: Text('Transportation fee will be added to monthly dues', style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-                            ),
-                          ],
-                        ),
-                        const Gap(32),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: _isSubmitting ? null : _submit,
-                            icon: _isSubmitting
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                : const Icon(LucideIcons.send),
-                            label: Text(_isSubmitting ? 'Submitting...' : 'Submit Application'),
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 18),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
                           ),
-                        ),
-                        const Gap(24),
+                        ],
                       ],
                     ),
-                  ),
+                    const SizedBox(height: AbmTokens.s24),
+                    _FormSection(
+                      title: 'Transportation',
+                      icon: LucideIcons.bus,
+                      children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _needsTransport,
+                          activeThumbColor: AbmTokens.brand,
+                          onChanged: (v) => setState(() => _needsTransport = v),
+                          title: Text('Opt-in for School Transportation', style: AbmType.name),
+                          subtitle: Text('Transportation fee will be added to monthly dues',
+                              style: AbmType.secondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AbmTokens.s32),
+                    AbmButton(
+                      label: _isSubmitting ? 'Submitting…' : 'Submit Application',
+                      icon: _isSubmitting ? null : LucideIcons.send,
+                      expand: true,
+                      onPressed: _isSubmitting ? null : _submit,
+                    ),
+                    const SizedBox(height: AbmTokens.s24),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  Widget _label(String s) => Padding(
+        padding: const EdgeInsets.only(bottom: AbmTokens.s8),
+        child: Text(s, style: AbmType.name),
+      );
+
+  InputDecoration _dec(String hint, {Widget? suffixIcon}) => InputDecoration(
+        hintText: hint,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: const BorderSide(color: AbmTokens.brand)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: const BorderSide(color: AbmTokens.danger)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: const BorderSide(color: AbmTokens.danger)),
+        contentPadding: const EdgeInsets.symmetric(
+            horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+      );
 }
 
 class _FormSection extends StatelessWidget {
@@ -364,13 +364,13 @@ class _FormSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.all(24),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,18 +378,18 @@ class _FormSection extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.all(AbmTokens.s8),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
                 ),
-                child: Icon(icon, color: colors.primary, size: 20),
+                child: Icon(icon, color: AbmTokens.brand, size: 20),
               ),
-              const Gap(12),
-              Text(title, style: context.typography.h4),
+              const SizedBox(width: AbmTokens.s12),
+              Text(title, style: AbmType.section),
             ],
           ),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s16),
           ...children,
         ],
       ),
@@ -403,56 +403,61 @@ class _SuccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 500),
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: const BoxDecoration(color: Color(0xFFE8F5E9), shape: BoxShape.circle),
-                  child: const Icon(LucideIcons.checkCircle, color: Colors.green, size: 56),
-                ),
-                const Gap(28),
-                Text('Application Submitted!', style: context.typography.h3, textAlign: TextAlign.center),
-                const Gap(12),
-                Text(
-                  'Your application has been received. The administration will review and contact you shortly.',
-                  style: context.typography.bodyMedium.copyWith(color: colors.textSecondary),
-                  textAlign: TextAlign.center,
-                ),
-                const Gap(28),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+        child: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(AbmTokens.s32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: const BoxDecoration(color: AbmTokens.successSoft, shape: BoxShape.circle),
+                    child: const Icon(LucideIcons.checkCircle, color: AbmTokens.success, size: 56),
                   ),
-                  child: Column(
-                    children: [
-                      Text('Your Student ID', style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
-                      const Gap(8),
-                      Text(studentId, style: context.typography.h2.copyWith(color: colors.primary, letterSpacing: 3)),
-                      const Gap(4),
-                      Text('Save this ID to track your child\'s progress', style: context.typography.caption),
-                    ],
+                  const SizedBox(height: AbmTokens.s24),
+                  Text('Application Submitted!', style: AbmType.title, textAlign: TextAlign.center),
+                  const SizedBox(height: AbmTokens.s12),
+                  Text(
+                    'Your application has been received. The administration will review and contact you shortly.',
+                    style: AbmType.secondary,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                const Gap(28),
-                ElevatedButton.icon(
-                  onPressed: () => context.go(RouteNames.parentPortal),
-                  icon: const Icon(LucideIcons.search),
-                  label: const Text('Track Student Progress'),
-                ),
-              ],
+                  const SizedBox(height: AbmTokens.s24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AbmTokens.s24),
+                    decoration: BoxDecoration(
+                      color: AbmTokens.brandSoft,
+                      borderRadius: AbmTokens.br12,
+                      border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
+                    ),
+                    child: Column(
+                      children: [
+                        Text('Your Student ID', style: AbmType.secondary),
+                        const SizedBox(height: AbmTokens.s8),
+                        Text(studentId,
+                            style: AbmType.stat.copyWith(color: AbmTokens.brand, letterSpacing: 3),
+                            textAlign: TextAlign.center),
+                        const SizedBox(height: AbmTokens.s4),
+                        Text('Save this ID to track your child\'s progress',
+                            style: AbmType.tiny, textAlign: TextAlign.center),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AbmTokens.s24),
+                  AbmButton(
+                    label: 'Track Student Progress',
+                    icon: LucideIcons.search,
+                    onPressed: () => context.go(RouteNames.parentPortal),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

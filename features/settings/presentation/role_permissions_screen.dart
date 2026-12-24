@@ -1,15 +1,15 @@
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/settings/domain/permission_model.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/features/user_admin/data/admin_service.dart';
 import 'package:abm_madrasa/features/user_admin/presentation/admin_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 // Friendly labels + grouping for every module toggle.
@@ -99,14 +99,14 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
               ),
               autofocus: true,
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               children: [
                 for (final p in presets)
                   ActionChip(
-                    label: Text(p, style: const TextStyle(fontSize: 11)),
+                    label: Text(p, style: AbmType.tiny),
                     onPressed: () => ctrl.text = p,
                   ),
               ],
@@ -157,7 +157,6 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final async = ref.watch(permissionControllerProvider);
     final isStudent = _role == AppRoles.student;
 
@@ -167,10 +166,15 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
         : _groups;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(
+        title: 'Role Permissions',
+        subtitle: 'Control what each role can access',
+        showBack: true,
+      ),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => AbmErrorView(
+        loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+        error: (e, _) => AbmError(
           message: friendlyErrorMessage(e),
           onRetry: () => ref.invalidate(permissionControllerProvider),
         ),
@@ -192,62 +196,64 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
 
           return CustomScrollView(
             slivers: [
-              SliverToBoxAdapter(
-                child: AbmGradientHeader(
-                  title: 'Role Permissions',
-                  subtitle: 'Control what each role can access',
-                ),
-              ),
               // Role selector.
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        ...roles.map((r) {
-                          final sel = r == _role;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(r),
-                              selected: sel,
-                              onSelected: (_) => setState(() => _role = r),
-                              selectedColor: colors.primary.withValues(alpha: 0.14),
-                              labelStyle: TextStyle(
-                                color: sel ? colors.primary : colors.textSecondary,
-                                fontWeight: sel ? FontWeight.w700 : FontWeight.normal,
-                              ),
-                              shape: StadiumBorder(side: BorderSide(color: sel ? colors.primary : colors.border)),
-                              backgroundColor: colors.cardBackground,
-                            ),
-                          );
-                        }),
-                        ActionChip(
-                          avatar: Icon(LucideIcons.plus, size: 14, color: colors.primary),
-                          label: Text('New Role', style: TextStyle(color: colors.primary, fontWeight: FontWeight.w600)),
-                          onPressed: _createCustomRole,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(
+                      AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s4),
+                  child: Row(
+                    children: [
+                      for (final r in roles) ...[
+                        AbmChip(
+                          label: r,
+                          selected: r == _role,
+                          onTap: () => setState(() => _role = r),
                         ),
+                        const SizedBox(width: AbmTokens.s8),
                       ],
-                    ),
+                      AbmPressable(
+                        onTap: _createCustomRole,
+                        semanticLabel: 'New Role',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.brFull,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.plus, size: 14, color: AbmTokens.brand),
+                              const SizedBox(width: AbmTokens.s4),
+                              Text('New Role',
+                                  style: AbmType.tiny.copyWith(
+                                      color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
               // Summary + hint.
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                      AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s4),
                   child: Row(
                     children: [
-                      Icon(isStudent ? LucideIcons.userCog : LucideIcons.shieldCheck, size: 16, color: colors.textSecondary),
-                      const Gap(8),
+                      Icon(isStudent ? LucideIcons.userCog : LucideIcons.shieldCheck,
+                          size: 16, color: AbmTokens.muted),
+                      const SizedBox(width: AbmTokens.s8),
                       Expanded(
                         child: Text(
                           isStudent
                               ? 'Features students see in their portal · $enabledCount of ${allForRole.length} on'
                               : '$_role · $enabledCount of ${allForRole.length} modules enabled',
-                          style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
+                          style: AbmType.secondary,
                         ),
                       ),
                     ],
@@ -255,7 +261,8 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(
+                    AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s32),
                 sliver: SliverList.list(
                   children: [
                     for (final g in groups) ...[
@@ -265,7 +272,7 @@ class _RolePermissionsScreenState extends ConsumerState<RolePermissionsScreen> {
                         enabled: current,
                         onToggle: (m, on) => _toggle(_role, m, on, current),
                       ),
-                      const Gap(12),
+                      const SizedBox(height: AbmTokens.s12),
                     ],
                   ],
                 ),
@@ -287,44 +294,43 @@ class _GroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Container(
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, AbmTokens.s12, AbmTokens.s8, AbmTokens.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(right: 8, bottom: 4),
-            child: Text(title, style: context.typography.bodyMediumSemiBold.copyWith(color: colors.primary)),
+            padding: const EdgeInsets.only(right: AbmTokens.s8, bottom: AbmTokens.s4),
+            child: Text(title, style: AbmType.name.copyWith(color: AbmTokens.brand)),
           ),
-          for (final m in modules) _row(context, m),
+          for (final m in modules) _row(m),
         ],
       ),
     );
   }
 
-  Widget _row(BuildContext context, AppModule m) {
-    final colors = context.colors;
+  Widget _row(AppModule m) {
     final meta = _moduleMeta[m] ?? (m.name, LucideIcons.square);
     final on = enabled.contains(m.name);
     return SwitchListTile(
-      contentPadding: const EdgeInsets.only(right: 4),
+      contentPadding: const EdgeInsets.only(right: AbmTokens.s4),
       dense: true,
-      activeThumbColor: colors.primary,
+      activeThumbColor: AbmTokens.brand,
       secondary: Container(
         width: 34, height: 34,
         decoration: BoxDecoration(
-          color: (on ? colors.primary : colors.textSecondary).withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(9),
+          color: (on ? AbmTokens.brand : AbmTokens.muted).withValues(alpha: 0.12),
+          borderRadius: AbmTokens.br8,
         ),
-        child: Icon(meta.$2, size: 18, color: on ? colors.primary : colors.textSecondary),
+        child: Icon(meta.$2, size: 18, color: on ? AbmTokens.brand : AbmTokens.muted),
       ),
-      title: Text(meta.$1, style: context.typography.bodyMedium.copyWith(color: colors.textPrimary)),
+      title: Text(meta.$1, style: AbmType.body),
       value: on,
       onChanged: (v) => onToggle(m, v),
     );

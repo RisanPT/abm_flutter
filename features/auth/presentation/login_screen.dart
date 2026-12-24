@@ -3,12 +3,12 @@ import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
-import 'package:abm_madrasa/shared/widgets/abm_pattern_painter.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:go_router/go_router.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -46,24 +46,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isDesktop = context.isDesktop;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: SafeArea(
         child: isDesktop
             ? Row(
                 children: [
-                  Expanded(child: const _BrandPanel()),
+                  const Expanded(child: _BrandPanel()),
                   Expanded(
                     child: Container(
-                      color: const Color(0xFFF8F7F2),
+                      color: AbmTokens.fill,
                       child: Center(
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(40),
+                          padding: const EdgeInsets.all(AbmTokens.s32),
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
+                            constraints:
+                                const BoxConstraints(maxWidth: 440),
                             child: _LoginCard(
                               usernameController: _usernameController,
                               passwordController: _passwordController,
@@ -78,11 +78,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               )
             : Stack(
                 children: [
-                  Positioned.fill(child: const _BrandPanel()),
+                  const Positioned.fill(child: _BrandPanel()),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 140, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(
+                          AbmTokens.s16, 140, AbmTokens.s16, AbmTokens.s16),
                       child: _LoginCard(
                         usernameController: _usernameController,
                         passwordController: _passwordController,
@@ -102,62 +103,47 @@ class _BrandPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
-
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0F4A3A),
-      ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: AbmPatternPainter(
-                color: Colors.white.withValues(alpha: 0.06),
+      color: AbmTokens.brand,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AbmTokens.s32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 104,
+                height: 104,
+                padding: const EdgeInsets.all(AbmTokens.s12),
+                decoration: BoxDecoration(
+                  color: AbmTokens.canvas,
+                  borderRadius: BorderRadius.circular(AbmTokens.r20),
+                ),
+                child: Image.asset(
+                  'assets/images/abm_logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    LucideIcons.bookOpen,
+                    size: 44,
+                    color: AbmTokens.brand,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD6B64C),
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.menu_book_rounded,
-                      size: 42,
-                      color: Color(0xFF0F4A3A),
-                    ),
-                  ),
-                  const Gap(28),
-                  Text(
-                    'Anas Bin Malik Centre',
-                    textAlign: TextAlign.center,
-                    style: typography.h1.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const Gap(10),
-                  Text(
-                    'Madrassa Management System',
-                    textAlign: TextAlign.center,
-                    style: typography.subtitle.copyWith(
-                      color: const Color(0xFFD6B64C),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: AbmTokens.s24),
+              Text(
+                'Anas Bin Malik Centre',
+                textAlign: TextAlign.center,
+                style: AbmType.title.copyWith(color: AbmTokens.onBrand),
               ),
-            ),
+              const SizedBox(height: AbmTokens.s8),
+              Text(
+                'Madrassa Management System',
+                textAlign: TextAlign.center,
+                style: AbmType.secondary.copyWith(color: AbmTokens.gold),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -176,72 +162,76 @@ class _LoginCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final typography = context.typography;
-    final colors = context.colors;
     final authState = ref.watch(authControllerProvider);
     final errorText = authState.hasError ? authState.error.toString() : null;
 
     return Container(
-      padding: EdgeInsets.all(context.isDesktop ? 40 : 24),
+      padding: const EdgeInsets.all(AbmTokens.s24),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 30,
-            offset: const Offset(0, 16),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r20),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Welcome Back', style: typography.h1.copyWith(fontSize: 26)),
-          const Gap(8),
+          Text('Welcome back', style: AbmType.title),
+          const SizedBox(height: AbmTokens.s4),
           Text(
-            'Please log in to your account to continue.',
-            style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+            'Log in to your account to continue.',
+            style: AbmType.secondary,
           ),
-          const Gap(32),
+          const SizedBox(height: AbmTokens.s24),
           if (errorText != null) ...[
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
               decoration: BoxDecoration(
-                color: Colors.red.shade700.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                color: AbmTokens.dangerSoft,
+                borderRadius: AbmTokens.br12,
+                border:
+                    Border.all(color: AbmTokens.danger.withValues(alpha: 0.25)),
               ),
-              child: Text(
-                friendlyErrorMessage(errorText),
-                style: typography.bodySmall.copyWith(color: Colors.red.shade700),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.alertCircle,
+                      size: 18, color: AbmTokens.danger),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(
+                    child: Text(
+                      friendlyErrorMessage(errorText),
+                      style: AbmType.secondary.copyWith(color: AbmTokens.danger),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Gap(20),
+            const SizedBox(height: AbmTokens.s16),
           ],
           ABMTextField(
-            label: 'Email Address',
-            hint: 'ustadh.ibrahim@anasbinmalik.edu',
+            label: 'Username',
+            hint: 'Enter your username',
             controller: usernameController,
-            prefixIcon: Icons.mail_outline_rounded,
+            prefixIcon: LucideIcons.user,
           ),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s16),
           ABMTextField(
             label: 'Password',
             hint: 'Enter your password',
             controller: passwordController,
-            prefixIcon: Icons.lock_outline_rounded,
+            prefixIcon: LucideIcons.lock,
             isPassword: true,
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (ctx) => AlertDialog(
-                  title: const Text('Forgot Password?'),
+                  title: const Text('Forgot password?'),
                   content: const Text(
                     'For your security, passwords can only be reset by an administrator. '
                     'Please contact your madrasa office or IT admin to have your password reset.',
@@ -255,23 +245,23 @@ class _LoginCard extends ConsumerWidget {
                 ),
               ),
               child: Text(
-                'Forgot Password?',
-                style: typography.bodyMediumSemiBold.copyWith(color: colors.primary),
+                'Forgot password?',
+                style: AbmType.secondary.copyWith(
+                    color: AbmTokens.brand, fontWeight: FontWeight.w600),
               ),
             ),
           ),
-          const Gap(20),
-          authState.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : ABMButton(
-                  text: 'Log In',
-                  onPressed: onSubmit,
-                ),
-          const Gap(14),
+          const SizedBox(height: AbmTokens.s16),
+          AbmButton(
+            label: authState.isLoading ? 'Signing in…' : 'Log in',
+            expand: true,
+            onPressed: authState.isLoading ? null : onSubmit,
+          ),
+          const SizedBox(height: AbmTokens.s16),
           Center(
             child: Text(
               '© 2025 Anas Bin Malik Centre',
-              style: typography.caption,
+              style: AbmType.tiny,
             ),
           ),
         ],

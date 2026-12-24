@@ -1,11 +1,12 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 /// Admin / principal screen to set the auto-absent cut-off time per shift + weekday.
 /// If a scheduled teacher isn't marked present by this time, the teacher report
@@ -81,7 +82,7 @@ class _AttendanceCutoffScreenState extends ConsumerState<AttendanceCutoffScreen>
       await ref.read(plannerRepositoryProvider).setAttendanceCutoffs(id, payload);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cut-off times saved'), backgroundColor: Color(0xFF2F855A)),
+          const SnackBar(content: Text('Cut-off times saved'), backgroundColor: AbmTokens.success),
         );
       }
     } catch (e) {
@@ -93,86 +94,96 @@ class _AttendanceCutoffScreenState extends ConsumerState<AttendanceCutoffScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(title: Text('Attendance Cut-off Times', style: typography.h3.copyWith(color: colors.primary))),
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(title: 'Attendance Cut-off Times', showBack: true),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: AbmTokens.brand))
           : _error != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
+              ? AbmError(
+                  message: _error!,
+                  onRetry: () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _load();
+                  },
+                )
               : ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(AbmTokens.s16),
                   children: [
                     Text(
                       'Set the time by which a scheduled teacher must be marked present. After this time, teachers still not marked are automatically shown as Absent in the report. Leave a day blank for no cut-off.',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                      style: AbmType.secondary,
                     ),
-                    const Gap(16),
-                    for (final shift in _shifts) _shiftSection(shift, colors, typography),
-                    const Gap(24),
-                    ABMButton(text: 'Save', isLoading: _saving, onPressed: _saving ? null : _save),
-                    const Gap(24),
+                    const SizedBox(height: AbmTokens.s16),
+                    for (final shift in _shifts) _shiftSection(shift),
+                    const SizedBox(height: AbmTokens.s24),
+                    AbmButton(
+                      label: _saving ? 'Saving…' : 'Save',
+                      expand: true,
+                      onPressed: _saving ? null : _save,
+                    ),
+                    const SizedBox(height: AbmTokens.s24),
                   ],
                 ),
     );
   }
 
-  Widget _shiftSection(String shift, ColorExtension colors, TypographyExtension typography) {
+  Widget _shiftSection(String shift) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.06)),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(shift, style: typography.bodyLargeSemiBold.copyWith(color: colors.primary)),
-          const Gap(8),
-          for (int wd = 0; wd < 7; wd++) _weekdayRow(shift, wd, colors, typography),
+          Text(shift, style: AbmType.section),
+          const SizedBox(height: AbmTokens.s8),
+          for (int wd = 0; wd < 7; wd++) _weekdayRow(shift, wd),
         ],
       ),
     );
   }
 
-  Widget _weekdayRow(String shift, int weekday, ColorExtension colors, TypographyExtension typography) {
+  Widget _weekdayRow(String shift, int weekday) {
     final time = _cutoffs[shift]?[weekday];
     final tod = _parse(time);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
       child: Row(
         children: [
-          SizedBox(width: 44, child: Text(_weekdays[weekday], style: typography.bodyMedium.copyWith(color: colors.textPrimary))),
+          SizedBox(width: 44, child: Text(_weekdays[weekday], style: AbmType.body)),
           const Spacer(),
           if (tod != null) ...[
-            InkWell(
+            AbmPressable(
               onTap: () => _pickTime(shift, weekday),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AbmTokens.br8,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.25)),
                 ),
-                child: Text(tod.format(context), style: typography.bodyMediumSemiBold.copyWith(color: colors.primary)),
+                child: Text(tod.format(context), style: AbmType.name.copyWith(color: AbmTokens.brand)),
               ),
             ),
             IconButton(
-              icon: Icon(Icons.close, size: 18, color: colors.textSecondary),
+              icon: const Icon(LucideIcons.x, size: 18, color: AbmTokens.muted),
               tooltip: 'Remove cut-off',
               onPressed: () => setState(() => _cutoffs[shift]!.remove(weekday)),
             ),
           ] else
             TextButton.icon(
               onPressed: () => _pickTime(shift, weekday),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Set time'),
+              icon: const Icon(LucideIcons.plus, size: 16, color: AbmTokens.brand),
+              label: Text('Set time', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
             ),
         ],
       ),

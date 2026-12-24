@@ -4,6 +4,7 @@ import 'package:abm_madrasa/core/network/connectivity_provider.dart';
 import 'package:abm_madrasa/core/router/app_router.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/size_config.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,13 +106,13 @@ class _ConnectivityBannerState extends ConsumerState<_ConnectivityBanner> {
     Widget? bar;
     if (!online) {
       bar = _StatusBar(
-        color: const Color(0xFFC0392B),
+        color: AbmTokens.danger,
         icon: LucideIcons.wifiOff,
         label: 'No internet connection',
       );
     } else if (_showBackOnline) {
       bar = _StatusBar(
-        color: const Color(0xFF2F855A),
+        color: AbmTokens.success,
         icon: LucideIcons.wifi,
         label: 'Back online',
       );
@@ -152,16 +153,17 @@ class _StatusBar extends StatelessWidget {
       child: Container(
         width: double.infinity,
         color: color,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: Colors.white, size: 16),
-            const SizedBox(width: 8),
+            Icon(icon, color: AbmTokens.onBrand, size: 16),
+            const SizedBox(width: AbmTokens.s8),
             Text(
               label,
-              style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+              style: AbmType.secondary.copyWith(
+                  color: AbmTokens.onBrand, fontWeight: FontWeight.w600),
             ),
           ],
         ),

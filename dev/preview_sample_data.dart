@@ -123,7 +123,7 @@ Map<String, dynamic> sampleDashboard() => {
       ],
       'recentActivities': [
         {'type': 'attendance', 'title': 'Morning attendance marked', 'subtitle': 'Hifz 1 • 28/30 present', 'time': '2026-12-23T08:50:00.000Z'},
-        {'type': 'fee', 'title': 'Fee received', 'subtitle': 'Umar Faruq • ₹2,500', 'time': '2026-12-23T08:20:00.000Z'},
+        {'type': 'fee', 'title': 'Fee received', 'subtitle': 'Umar Faruq • SAR 2,500', 'time': '2026-12-23T08:20:00.000Z'},
         {'type': 'admission', 'title': 'New admission', 'subtitle': 'Safiyyah Rahman • Nazirah 1', 'time': '2026-12-22T16:10:00.000Z'},
       ],
       'segmentData': {
@@ -218,18 +218,23 @@ Map<String, dynamic> sampleScheduledDates() => {
 /// (varied status) for Shift-1 students; everyone else renders as unmarked.
 List<Map<String, dynamic>> sampleAttendance() {
   final iso = _instituteTodayIso();
-  Map<String, dynamic> rec(String studentId, String status) => {
+  Map<String, dynamic> rec(
+          String studentId, String name, String adm, String status) =>
+      {
         '_id': 'att_$studentId',
         'studentId': studentId,
+        'studentName': name,
+        'admissionNumber': adm,
         'date': iso,
         'status': status,
         'markedBy': 'Admin',
       };
   return [
-    rec('stu_demo_01', 'Present'),
-    rec('stu_demo_07', 'Late'),
-    rec('stu_demo_08', 'Absent'),
-    rec('stu_demo_11', 'Late'),
+    rec('stu_demo_01', 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari', 'ABM-1001',
+        'Present'),
+    rec('stu_demo_07', 'Ismail Haq', 'ABM-1007', 'Late'),
+    rec('stu_demo_08', 'Khadijah Suleiman', 'ABM-1008', 'Absent'),
+    rec('stu_demo_11', 'Umar Faruq', 'ABM-1011', 'Late'),
   ];
 }
 
@@ -369,3 +374,97 @@ Map<String, dynamic> sampleParentLedger(String studentId) {
     ],
   };
 }
+
+/// GET `/student-portal/me` → StudentPortalData (student portal home).
+/// Preview-only; mirrors the stu_demo_01 child shown in the parent portal.
+Map<String, dynamic> sampleStudentPortal() => {
+  'student': {
+    'fullName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+    'admissionNumber': 'ABM-1001',
+    'grade': 'Hifz 1',
+    'shift': 'Shift-1',
+    'gender': 'Male',
+    'guardianName': 'Yusuf al-Ansari',
+    'parentContact': '+966 50 123 4567',
+    'fatherWhatsapp': '+966 50 123 4567',
+    'bloodGroup': 'B+',
+    'dateOfBirth': '2013-04-12',
+    'admissionDate': '2024-06-01',
+    'address': 'Al Olaya, Riyadh',
+    'country': 'Saudi Arabia',
+    'state': 'Riyadh',
+    'photoUrl': null,
+  },
+  'attendanceSummary': {'total': 96, 'present': 90, 'absent': 6, 'percentage': 94},
+  'recentAttendance': [
+    {'date': '2026-12-23', 'status': 'Present'},
+    {'date': '2026-12-22', 'status': 'Present'},
+    {'date': '2026-12-21', 'status': 'Absent'},
+    {'date': '2026-12-20', 'status': 'Present'},
+    {'date': '2026-12-18', 'status': 'Present'},
+  ],
+  'feesSummary': {
+    'totalDue': 1800,
+    'totalPaid': 1050,
+    'balance': 750,
+    'advanceBalance': 0,
+    'arrears': 450,
+    'currentDue': 300,
+  },
+  'fees': [
+    {'monthLabel': 'Oct 2026', 'totalDue': 600, 'totalPaid': 600, 'status': 'Paid'},
+    {'monthLabel': 'Nov 2026', 'totalDue': 600, 'totalPaid': 150, 'status': 'Partial'},
+    {'monthLabel': 'Dec 2026', 'totalDue': 600, 'totalPaid': 300, 'status': 'Pending'},
+  ],
+  'reports': [
+    {
+      'academicYear': '2026-2027',
+      'term': 'Term 1',
+      'remarks': 'Excellent progress in memorization. Keep steady revision.',
+      'attendanceRate': 94,
+      'grades': [
+        {'subject': 'Hifz', 'mark': 92, 'grade': 'A+'},
+        {'subject': 'Tajweed', 'mark': 88, 'grade': 'A'},
+        {'subject': 'Arabic', 'mark': 80, 'grade': 'B+'},
+        {'subject': 'Fiqh', 'mark': 85, 'grade': 'A'},
+      ],
+    },
+  ],
+};
+
+/// GET `/student-portal/me/timetable` → StudentTimetable.
+Map<String, dynamic> sampleStudentTimetable() => {
+  'grade': 'Hifz 1',
+  'days': [
+    {
+      'date': '2026-12-24',
+      'weekday': 'Thursday',
+      'shift': 'Shift-1',
+      'isToday': true,
+      'periods': [
+        {'period': 1, 'subjectName': 'Hifz — New Sabaq', 'teacherName': 'Ustadh Bilal', 'startTime': '08:00', 'endTime': '09:00', 'shift': 'Shift-1'},
+        {'period': 2, 'subjectName': 'Tajweed', 'teacherName': 'Ustadh Hamza', 'startTime': '09:10', 'endTime': '10:10', 'shift': 'Shift-1'},
+        {'period': 3, 'subjectName': 'Revision (Manzil)', 'teacherName': 'Ustadh Bilal', 'startTime': '10:30', 'endTime': '11:30', 'shift': 'Shift-1'},
+      ],
+    },
+    {
+      'date': '2026-12-27',
+      'weekday': 'Sunday',
+      'shift': 'Shift-1',
+      'isToday': false,
+      'periods': [
+        {'period': 1, 'subjectName': 'Hifz — New Sabaq', 'teacherName': 'Ustadh Bilal', 'startTime': '08:00', 'endTime': '09:00', 'shift': 'Shift-1'},
+        {'period': 2, 'subjectName': 'Arabic', 'teacherName': 'Ustadh Idris', 'startTime': '09:10', 'endTime': '10:10', 'shift': 'Shift-1'},
+      ],
+    },
+  ],
+};
+
+/// GET `/student-portal/me/materials` → { items: [StudyMaterial] }.
+Map<String, dynamic> sampleStudentMaterials() => {
+  'items': [
+    {'title': 'Tajweed Rules — Noon Sakinah', 'subject': 'Tajweed', 'description': 'Reference notes for the four rules.', 'url': 'https://example.org/tajweed.pdf', 'grade': 'Hifz 1', 'resourceType': 'PDF', 'createdAt': '2026-12-15'},
+    {'title': 'Surah Al-Baqarah 1-20 Recitation', 'subject': 'Hifz', 'description': 'Audio for daily revision.', 'url': 'https://example.org/recite.mp3', 'grade': 'Hifz 1', 'resourceType': 'Audio', 'createdAt': '2026-12-10'},
+    {'title': 'Arabic Alphabet Workbook', 'subject': 'Arabic', 'description': 'Practice sheets.', 'url': 'https://drive.google.com/file/abc', 'grade': 'all', 'resourceType': 'Drive', 'createdAt': '2026-12-05'},
+  ],
+};
