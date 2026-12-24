@@ -856,15 +856,20 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: expenditureCard),
-        const Gap(AbmTokens.s16),
-        Expanded(child: payrollCard),
-        const Gap(AbmTokens.s16),
-        Expanded(child: netCard),
-      ],
+    // IntrinsicHeight gives the Row a bounded height so CrossAxisAlignment.stretch
+    // can make the three cards equal height; without it the Row inherits the
+    // Column's unbounded main-axis height and the stretched cards collapse.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: expenditureCard),
+          const Gap(AbmTokens.s16),
+          Expanded(child: payrollCard),
+          const Gap(AbmTokens.s16),
+          Expanded(child: netCard),
+        ],
+      ),
     );
   }
 
