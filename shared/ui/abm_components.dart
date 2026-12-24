@@ -211,6 +211,7 @@ class AbmButton extends StatelessWidget {
     this.icon,
     this.expand = false,
     this.danger = false,
+    this.fill,
   });
 
   final String label;
@@ -220,13 +221,19 @@ class AbmButton extends StatelessWidget {
   final bool expand;
   final bool danger;
 
+  /// Optional custom background for a platform action button (e.g. the WhatsApp
+  /// brand green). This is a deliberate, owner-approved exception to the
+  /// token-only colour rule — a purity sweep should leave callers that set it
+  /// alone. White foreground is used so a mid-tone brand colour stays legible.
+  final Color? fill;
+
   @override
   Widget build(BuildContext context) {
     final accent = danger ? AbmTokens.danger : AbmTokens.brand;
     final isPrimary = kind == AbmButtonKind.primary;
-    final bg = isPrimary ? accent : (kind == AbmButtonKind.secondary ? AbmTokens.canvas : Colors.transparent);
-    final fg = isPrimary ? AbmTokens.onBrand : accent;
-    final border = kind == AbmButtonKind.secondary ? Border.all(color: AbmTokens.hairline) : null;
+    final bg = fill ?? (isPrimary ? accent : (kind == AbmButtonKind.secondary ? AbmTokens.canvas : Colors.transparent));
+    final fg = fill != null ? AbmTokens.onBrand : (isPrimary ? AbmTokens.onBrand : accent);
+    final border = (fill == null && kind == AbmButtonKind.secondary) ? Border.all(color: AbmTokens.hairline) : null;
     final disabled = onPressed == null;
 
     Widget content = Row(

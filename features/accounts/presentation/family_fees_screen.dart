@@ -1180,6 +1180,9 @@ class _FamilyInvoiceDialog extends StatelessWidget {
                       onPressed: () => _sendWhatsApp(context),
                       icon: LucideIcons.messageCircle,
                       expand: true,
+                      // WhatsApp signature green — owner-approved brand-colour
+                      // exception to token purity (platform action button).
+                      fill: const Color(0xFF25D366),
                     ),
                   ),
                 ],
