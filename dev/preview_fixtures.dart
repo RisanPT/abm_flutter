@@ -171,6 +171,12 @@ OfflineResponse resolvePreviewRequest(
     if (pl != null) {
       return OfflineResponse(200, sampleParentLedger(pl.group(1)!));
     }
+    // GET /students/public-portal/<id> — the public parent-portal lookup.
+    final pp = RegExp(r'^/students/public-portal/([^/]+)$').firstMatch(path);
+    if (pp != null) {
+      return OfflineResponse(200, samplePublicPortal(pp.group(1)!));
+    }
+
     // GET /students/<id> (single student) — but not the known sub-actions.
     final m = RegExp(r'^/students/([^/]+)$').firstMatch(path);
     if (m != null &&

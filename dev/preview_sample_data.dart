@@ -1669,3 +1669,63 @@ Map<String, dynamic> sampleBackupSchemas() {
   final total = schemas.fold<int>(0, (a, s) => a + (s['count'] as int));
   return {'schemas': schemas, 'totalRecords': total};
 }
+
+// Public parent-portal lookup (GET /students/public-portal/<id>) — feeds the
+// public ParentPortalScreen. Shape: { student, finance, reports, attendance }.
+Map<String, dynamic> samplePublicPortal(String id) {
+  return {
+    'student': {
+      'fullName': 'Muhammad Abdur-Rahman',
+      'grade': 'Hifz 1',
+      'shift': 'Shift-1',
+      'studentId': 'ABM-1024',
+      'guardianName': 'Abdur-Rahman Siddiqui',
+      'photoUrl': null,
+      'isActive': true,
+    },
+    'attendance': [
+      {'date': '2026-12-24T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-23T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-22T00:00:00.000Z', 'status': 'Late'},
+      {'date': '2026-12-21T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-20T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-18T00:00:00.000Z', 'status': 'Absent'},
+      {'date': '2026-12-17T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-16T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-15T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-14T00:00:00.000Z', 'status': 'Late'},
+      {'date': '2026-12-13T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-11T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-10T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-09T00:00:00.000Z', 'status': 'Present'},
+      {'date': '2026-12-08T00:00:00.000Z', 'status': 'Present'},
+    ],
+    'finance': [
+      {'monthLabel': 'December 2026', 'totalPaid': 0, 'totalDue': 150, 'status': 'Pending'},
+      {'monthLabel': 'November 2026', 'totalPaid': 100, 'totalDue': 150, 'status': 'Partially Paid'},
+      {'monthLabel': 'October 2026', 'totalPaid': 150, 'totalDue': 150, 'status': 'Paid'},
+      {'monthLabel': 'September 2026', 'totalPaid': 150, 'totalDue': 150, 'status': 'Paid'},
+    ],
+    'reports': [
+      {
+        'term': 'Term 1 — 2026',
+        'evaluationStatus': 'Passed',
+        'remarks': 'Excellent memorization and consistent tajweed.',
+        'grades': [
+          {'subject': 'Hifz', 'mark': 92},
+          {'subject': 'Tajweed', 'mark': 88},
+          {'subject': 'Adab', 'mark': 95},
+        ],
+      },
+      {
+        'term': 'Mid-Term — 2026',
+        'evaluationStatus': 'Passed',
+        'remarks': 'Good progress; keep revising older sabaq.',
+        'grades': [
+          {'subject': 'Hifz', 'mark': 85},
+          {'subject': 'Tajweed', 'mark': 90},
+        ],
+      },
+    ],
+  };
+}
