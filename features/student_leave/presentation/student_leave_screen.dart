@@ -1,16 +1,15 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/student_leave/data/student_leave_repository.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -47,13 +46,34 @@ int _durationDays(StudentLeave l) {
   return diff > 0 ? diff : 1;
 }
 
-String _getInitials(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.isEmpty || parts[0].isEmpty) return '?';
-  if (parts.length == 1) {
-    return parts[0].substring(0, parts[0].length >= 2 ? 2 : 1).toUpperCase();
+/// Flat top bar for the leave screens (title + subtitle), with a bottom hairline.
+Widget _leaveHeader(String title, String subtitle) => Container(
+      color: AbmTokens.canvas,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AbmTopBar(title: title, subtitle: subtitle),
+            const AbmHairline(),
+          ],
+        ),
+      ),
+    );
+
+/// Semantic status pill for a leave's status.
+Widget _leaveStatusPill(String status) {
+  switch (status) {
+    case 'Approved':
+      return const AbmStatusPill(
+          label: 'Approved', color: AbmTokens.success, icon: LucideIcons.checkCircle2);
+    case 'Rejected':
+      return const AbmStatusPill(
+          label: 'Rejected', color: AbmTokens.danger, icon: LucideIcons.xCircle);
+    default:
+      return const AbmStatusPill(
+          label: 'Pending Review', color: AbmTokens.warning, icon: LucideIcons.clock);
   }
-  return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
 }
 
 // ─── Staff View ──────────────────────────────────────────────────────────────
@@ -80,7 +100,6 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isDesktop = context.isDesktop;
     final leaveQuery = StudentLeaveQuery(
       status: _status,
@@ -99,24 +118,24 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
     final totalCount = allList.length;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          ABMPageHeader(
-            title: 'Student Leave',
-            subtitle: 'Review, approve, and track student leave requests',
-            height: context.isMobile ? 150 : 170,
+          _leaveHeader(
+            'Student Leave',
+            'Review, approve, and track student leave requests',
           ),
           Expanded(
             child: RefreshIndicator(
+              color: AbmTokens.brand,
               onRefresh: () async {
                 ref.invalidate(staffLeavesPageProvider);
                 ref.invalidate(staffLeavesProvider);
               },
               child: ListView(
                 padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? 24 : 16,
-                  vertical: 16,
+                  horizontal: isDesktop ? AbmTokens.s24 : AbmTokens.s16,
+                  vertical: AbmTokens.s16,
                 ),
                 children: [
                   // ─── Stats KPI Overview ─────────────────────────────
@@ -127,7 +146,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                     rejected: rejectedCount,
                     total: totalCount,
                   ),
-                  const Gap(16),
+                  const SizedBox(height: AbmTokens.s16),
 
                   // ─── Filters & Search Toolbar ───────────────────────
                   _buildFilterBar(
@@ -138,7 +157,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                     totalCount: totalCount,
                     classrooms: classroomsAsync.value ?? [],
                   ),
-                  const Gap(16),
+                  const SizedBox(height: AbmTokens.s16),
 
                   // ─── Leave Requests List ────────────────────────────
                   async.when(
@@ -156,9 +175,9 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                       }
 
                       if (items.isEmpty) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(vertical: 48),
-                          child: AbmEmptyState(
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AbmTokens.s32),
+                          child: AbmEmpty(
                             icon: LucideIcons.calendarCheck2,
                             title: _searchQuery.isNotEmpty
                                 ? 'No matching leave requests'
@@ -177,7 +196,8 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: items.length,
-                            separatorBuilder: (_, _) => const Gap(12),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: AbmTokens.s12),
                             itemBuilder: (_, i) => _LeaveCard(
                               leave: items[i],
                               staff: true,
@@ -185,11 +205,10 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                             ),
                           ),
                           if (pagedResult.totalPages > 1 && _searchQuery.isEmpty) ...[
-                            const Gap(20),
-                            AbmPaginationBar(
+                            const SizedBox(height: AbmTokens.s24),
+                            _PaginationBar(
                               page: pagedResult.page,
                               totalPages: pagedResult.totalPages,
-                              total: pagedResult.total,
                               onPage: (p) => setState(() => _page = p),
                             ),
                           ],
@@ -197,10 +216,10 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                       );
                     },
                     loading: () => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 60),
-                      child: Center(child: CircularProgressIndicator()),
+                      padding: EdgeInsets.symmetric(vertical: AbmTokens.s24),
+                      child: AbmListSkeleton(),
                     ),
-                    error: (e, _) => AbmErrorView(
+                    error: (e, _) => AbmError(
                       message: friendlyErrorMessage(e),
                       onRetry: () {
                         ref.invalidate(staffLeavesPageProvider);
@@ -224,7 +243,6 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
     required int rejected,
     required int total,
   }) {
-    final colors = context.colors;
     final isDesktop = context.isDesktop;
 
     final cards = [
@@ -232,8 +250,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
         label: 'Pending Review',
         count: pending,
         icon: LucideIcons.clock,
-        accentColor: const Color(0xFFD97706),
-        bgColor: const Color(0xFFFFFBEB),
+        accentColor: AbmTokens.warning,
         isSelected: _status == 'Pending',
         onTap: () => setState(() {
           _status = 'Pending';
@@ -244,8 +261,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
         label: 'Approved',
         count: approved,
         icon: LucideIcons.checkCircle2,
-        accentColor: const Color(0xFF16A34A),
-        bgColor: const Color(0xFFF0FDF4),
+        accentColor: AbmTokens.success,
         isSelected: _status == 'Approved',
         onTap: () => setState(() {
           _status = 'Approved';
@@ -256,8 +272,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
         label: 'Rejected',
         count: rejected,
         icon: LucideIcons.xCircle,
-        accentColor: const Color(0xFFDC2626),
-        bgColor: const Color(0xFFFEF2F2),
+        accentColor: AbmTokens.danger,
         isSelected: _status == 'Rejected',
         onTap: () => setState(() {
           _status = 'Rejected';
@@ -268,8 +283,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
         label: 'Total Requests',
         count: total,
         icon: LucideIcons.calendarCheck,
-        accentColor: colors.primary,
-        bgColor: colors.primary.withValues(alpha: 0.06),
+        accentColor: AbmTokens.brand,
         isSelected: _status == 'All',
         onTap: () => setState(() {
           _status = 'All';
@@ -283,7 +297,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
         children: cards
             .map((card) => Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4),
                     child: card,
                   ),
                 ))
@@ -296,8 +310,8 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
       child: Row(
         children: cards
             .map((card) => Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: SizedBox(width: 140, child: card),
+                  padding: const EdgeInsets.only(right: AbmTokens.s8),
+                  child: SizedBox(width: 150, child: card),
                 ))
             .toList(),
       ),
@@ -312,7 +326,6 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
     required int totalCount,
     required List<dynamic> classrooms,
   }) {
-    final colors = context.colors;
     final isDesktop = context.isDesktop;
 
     int countFor(String s) {
@@ -328,65 +341,44 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
       }
     }
 
-    final chips = ['Pending', 'Approved', 'Rejected', 'All'].map((s) {
+    Widget statusChip(String s) {
       final sel = s == _status;
       final count = countFor(s);
       return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: InkWell(
+        padding: const EdgeInsets.only(right: AbmTokens.s8),
+        child: AbmPressable(
           onTap: () => setState(() {
             _status = s;
             _page = 1;
           }),
-          borderRadius: BorderRadius.circular(20),
+          haptic: true,
+          semanticLabel: s,
+          borderRadius: AbmTokens.brFull,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            duration: AbmTokens.fast,
+            padding: const EdgeInsets.symmetric(
+                horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
             decoration: BoxDecoration(
-              color: sel ? colors.primary : colors.cardBackground,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: sel ? colors.primary : colors.border,
-                width: 1.2,
-              ),
-              boxShadow: sel
-                  ? [
-                      BoxShadow(
-                        color: colors.primary.withValues(alpha: 0.2),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ]
-                  : null,
+              color: sel ? AbmTokens.brand : AbmTokens.fill,
+              borderRadius: AbmTokens.brFull,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   s,
-                  style: TextStyle(
-                    color: sel ? Colors.white : colors.textPrimary,
-                    fontWeight: sel ? FontWeight.w600 : FontWeight.w500,
-                    fontSize: 13,
+                  style: AbmType.tiny.copyWith(
+                    color: sel ? AbmTokens.onBrand : AbmTokens.ink,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (count > 0) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: sel
-                          ? Colors.white.withValues(alpha: 0.25)
-                          : colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '$count',
-                      style: TextStyle(
-                        color: sel ? Colors.white : colors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  const SizedBox(width: AbmTokens.s4),
+                  Text(
+                    '$count',
+                    style: AbmType.tiny.copyWith(
+                      color: sel ? AbmTokens.onBrand : AbmTokens.brand,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -395,28 +387,31 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
           ),
         ),
       );
-    }).toList();
+    }
+
+    final chips = ['Pending', 'Approved', 'Rejected', 'All'].map(statusChip).toList();
 
     final searchField = Container(
       width: isDesktop ? 220 : double.infinity,
-      height: 38,
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.border),
+      height: 44,
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br8,
       ),
       child: TextField(
         controller: _searchCtrl,
         onChanged: (val) => setState(() => _searchQuery = val.trim()),
-        style: const TextStyle(fontSize: 13),
+        style: AbmType.body,
         decoration: InputDecoration(
           isDense: true,
           hintText: 'Search student or reason...',
-          hintStyle: TextStyle(fontSize: 12, color: colors.textSecondary),
-          prefixIcon: Icon(LucideIcons.search, size: 15, color: colors.textSecondary),
+          hintStyle: AbmType.secondary,
+          prefixIcon:
+              const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
-                  icon: const Icon(LucideIcons.x, size: 13),
+                  icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
+                  visualDensity: VisualDensity.compact,
                   onPressed: () {
                     _searchCtrl.clear();
                     setState(() => _searchQuery = '');
@@ -424,24 +419,26 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          contentPadding: const EdgeInsets.symmetric(
+              horizontal: AbmTokens.s12, vertical: 12),
         ),
       ),
     );
 
     final classroomDropdown = Container(
-      height: 38,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.border),
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br8,
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: _selectedClassroom ?? 'All',
-          icon: Icon(LucideIcons.chevronDown, size: 15, color: colors.textSecondary),
-          style: TextStyle(fontSize: 13, color: colors.textPrimary, fontWeight: FontWeight.w500),
+          isDense: true,
+          icon: const Icon(LucideIcons.chevronDown, size: 16, color: AbmTokens.muted),
+          style: AbmType.body,
+          dropdownColor: AbmTokens.canvas,
           items: [
             const DropdownMenuItem(value: 'All', child: Text('All Classes')),
             ...classrooms.map((c) {
@@ -459,18 +456,19 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
 
     if (isDesktop) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.border.withValues(alpha: 0.8)),
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.hairline),
         ),
         child: Row(
           children: [
             ...chips,
             const Spacer(),
             classroomDropdown,
-            const SizedBox(width: 10),
+            const SizedBox(width: AbmTokens.s8),
             searchField,
           ],
         ),
@@ -483,11 +481,11 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
           scrollDirection: Axis.horizontal,
           child: Row(children: chips),
         ),
-        const Gap(10),
+        const SizedBox(height: AbmTokens.s12),
         Row(
           children: [
             Expanded(child: searchField),
-            const SizedBox(width: 8),
+            const SizedBox(width: AbmTokens.s8),
             classroomDropdown,
           ],
         ),
@@ -499,36 +497,37 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
     final messenger = ScaffoldMessenger.of(context);
     final noteCtrl = TextEditingController();
     final isApprove = status == 'Approved';
+    final accent = isApprove ? AbmTokens.success : AbmTokens.danger;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-        contentPadding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        backgroundColor: AbmTokens.canvas,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AbmTokens.r20)),
+        titlePadding: const EdgeInsets.fromLTRB(
+            AbmTokens.s24, AbmTokens.s24, AbmTokens.s24, AbmTokens.s12),
+        contentPadding: const EdgeInsets.fromLTRB(
+            AbmTokens.s24, AbmTokens.s12, AbmTokens.s24, AbmTokens.s16),
+        actionsPadding: const EdgeInsets.fromLTRB(
+            AbmTokens.s24, 0, AbmTokens.s24, AbmTokens.s16),
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AbmTokens.s8),
               decoration: BoxDecoration(
-                color: isApprove
-                    ? const Color(0xFF16A34A).withValues(alpha: 0.12)
-                    : const Color(0xFFDC2626).withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 isApprove ? LucideIcons.checkCircle2 : LucideIcons.xCircle,
                 size: 20,
-                color: isApprove ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                color: accent,
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AbmTokens.s12),
             Expanded(
-              child: Text(
-                '$status Leave Request',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-              ),
+              child: Text('$status Leave Request', style: AbmType.section),
             ),
           ],
         ),
@@ -537,40 +536,23 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Theme.of(ctx).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(12),
+              padding: const EdgeInsets.all(AbmTokens.s12),
+              decoration: const BoxDecoration(
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br12,
               ),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: Theme.of(ctx).primaryColor.withValues(alpha: 0.15),
-                    child: Text(
-                      _getInitials(leave.studentName),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(ctx).primaryColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+                  AbmAvatar(name: leave.studentName, radius: 18),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          leave.studentName,
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                        ),
+                        Text(leave.studentName, style: AbmType.name),
                         Text(
                           '${leave.classroom.isNotEmpty ? '${leave.classroom} • ' : ''}${_range(leave)} (${_durationDays(leave)} ${_durationDays(leave) == 1 ? 'day' : 'days'})',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Theme.of(ctx).textTheme.bodySmall?.color,
-                          ),
+                          style: AbmType.tiny,
                         ),
                       ],
                     ),
@@ -578,20 +560,29 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
                 ],
               ),
             ),
-            const Gap(14),
+            const SizedBox(height: AbmTokens.s12),
             TextField(
               controller: noteCtrl,
+              style: AbmType.body,
+              maxLines: 2,
               decoration: InputDecoration(
                 labelText: 'Decision remark / note (optional)',
-                hintText: isApprove ? 'e.g. Approved by Principal' : 'e.g. Medical certificate required',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                labelStyle: AbmType.secondary,
+                hintText: isApprove
+                    ? 'e.g. Approved by Principal'
+                    : 'e.g. Medical certificate required',
+                hintStyle: AbmType.secondary,
                 isDense: true,
+                filled: true,
+                fillColor: AbmTokens.fill,
+                border: const OutlineInputBorder(
+                    borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
               ),
-              maxLines: 2,
             ),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s8),
             Wrap(
-              spacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               children: [
                 if (isApprove) ...[
                   _quickChip(noteCtrl, 'Approved'),
@@ -607,23 +598,15 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
           ],
         ),
         actions: [
-          TextButton(
+          AbmButton(
+            label: 'Cancel',
+            kind: AbmButtonKind.text,
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
           ),
-          ElevatedButton(
+          AbmButton(
+            label: isApprove ? 'Approve' : 'Reject',
+            danger: !isApprove,
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isApprove ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: Text(
-              isApprove ? 'Approve' : 'Reject',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
           ),
         ],
       ),
@@ -643,14 +626,14 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
             children: [
               Icon(
                 isApprove ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
-                color: Colors.white,
+                color: AbmTokens.onBrand,
                 size: 16,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AbmTokens.s8),
               Text('Leave request marked as $status.'),
             ],
           ),
-          backgroundColor: isApprove ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+          backgroundColor: accent,
         ),
       );
     } catch (e) {
@@ -658,16 +641,8 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
     }
   }
 
-  Widget _quickChip(TextEditingController ctrl, String text) {
-    return ActionChip(
-      label: Text(text, style: const TextStyle(fontSize: 11)),
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      onPressed: () {
-        ctrl.text = text;
-      },
-    );
-  }
+  Widget _quickChip(TextEditingController ctrl, String text) =>
+      AbmChip(label: text, onTap: () => ctrl.text = text);
 }
 
 // ─── Stat Card Widget ────────────────────────────────────────────────────────
@@ -678,7 +653,6 @@ class _StatCard extends StatelessWidget {
     required this.count,
     required this.icon,
     required this.accentColor,
-    required this.bgColor,
     required this.isSelected,
     required this.onTap,
   });
@@ -687,48 +661,39 @@ class _StatCard extends StatelessWidget {
   final int count;
   final IconData icon;
   final Color accentColor;
-  final Color bgColor;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return InkWell(
+    return AbmPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br12,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        duration: AbmTokens.fast,
+        padding: const EdgeInsets.symmetric(
+            horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? accentColor.withValues(alpha: 0.08) : AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
           border: Border.all(
-            color: isSelected ? accentColor : colors.border,
-            width: isSelected ? 1.8 : 1,
+            color: isSelected ? accentColor : AbmTokens.hairline,
+            width: isSelected ? 1.5 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: isSelected
-                  ? accentColor.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(9),
+              padding: const EdgeInsets.all(AbmTokens.s8),
               decoration: BoxDecoration(
-                color: bgColor,
-                borderRadius: BorderRadius.circular(12),
+                color: accentColor.withValues(alpha: 0.12),
+                borderRadius: AbmTokens.br8,
               ),
               child: Icon(icon, size: 18, color: accentColor),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AbmTokens.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,21 +701,15 @@ class _StatCard extends StatelessWidget {
                 children: [
                   Text(
                     '$count',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: isSelected ? accentColor : colors.textPrimary,
-                      height: 1.1,
-                    ),
+                    style: AbmType.section
+                        .copyWith(color: isSelected ? accentColor : AbmTokens.ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
+                    style: AbmType.tiny,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -779,52 +738,33 @@ class _LeaveCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isPending = leave.status == 'Pending';
     final isApproved = leave.status == 'Approved';
     final days = _durationDays(leave);
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
         border: Border.all(
           color: isPending
-              ? const Color(0xFFD97706).withValues(alpha: 0.3)
-              : colors.border,
-          width: isPending ? 1.4 : 1,
+              ? AbmTokens.warning.withValues(alpha: 0.35)
+              : AbmTokens.hairline,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // ─── Card Header ──────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(
+                AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 if (staff) ...[
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: colors.primary.withValues(alpha: 0.12),
-                    child: Text(
-                      _getInitials(leave.studentName),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+                  AbmAvatar(name: leave.studentName, radius: 20),
+                  const SizedBox(width: AbmTokens.s12),
                 ],
                 Expanded(
                   child: Column(
@@ -832,96 +772,77 @@ class _LeaveCard extends StatelessWidget {
                     children: [
                       Text(
                         staff ? leave.studentName : 'Leave Request',
-                        style: context.typography.bodyMediumSemiBold.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
-                        ),
+                        style: AbmType.name.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Row(
                         children: [
                           if (staff && leave.classroom.isNotEmpty) ...[
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: AbmTokens.s8, vertical: 2),
+                              decoration: const BoxDecoration(
+                                color: AbmTokens.brandSoft,
+                                borderRadius: AbmTokens.br8,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(LucideIcons.graduationCap, size: 11, color: colors.primary),
-                                  const SizedBox(width: 4),
+                                  const Icon(LucideIcons.graduationCap,
+                                      size: 11, color: AbmTokens.brand),
+                                  const SizedBox(width: AbmTokens.s4),
                                   Text(
                                     leave.classroom,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.primary,
-                                    ),
+                                    style: AbmType.tiny.copyWith(
+                                        color: AbmTokens.brand,
+                                        fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AbmTokens.s8),
                           ],
                           if (leave.createdAt != null)
                             Text(
                               'Applied ${DateFormat('dd MMM yyyy').format(leave.createdAt!.toLocal())}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: colors.textSecondary,
-                              ),
+                              style: AbmType.tiny,
                             ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                _statusBadge(context, leave.status),
+                _leaveStatusPill(leave.status),
               ],
             ),
           ),
 
           // ─── Leave Dates & Duration Strip ─────────────────────────
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: colors.border.withValues(alpha: 0.6)),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+              decoration: const BoxDecoration(
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br8,
               ),
               child: Row(
                 children: [
-                  Icon(LucideIcons.calendar, size: 14, color: colors.textSecondary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _range(leave),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
+                  const Icon(LucideIcons.calendar, size: 14, color: AbmTokens.muted),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(child: Text(_range(leave), style: AbmType.name)),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AbmTokens.s8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colors.border),
+                      color: AbmTokens.canvas,
+                      borderRadius: AbmTokens.br8,
+                      border: Border.all(color: AbmTokens.hairline),
                     ),
                     child: Text(
                       '$days ${days == 1 ? 'Day' : 'Days'}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textSecondary,
-                      ),
+                      style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -932,36 +853,23 @@ class _LeaveCard extends StatelessWidget {
           // ─── Reason Section ───────────────────────────────────────
           if (leave.reason.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.fromLTRB(
+                  AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, 0),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: colors.border.withValues(alpha: 0.4),
-                  ),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      LucideIcons.messageSquare,
-                      size: 13,
-                      color: colors.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        leave.reason,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: colors.textPrimary,
-                          height: 1.35,
-                        ),
-                      ),
-                    ),
+                    const Icon(LucideIcons.messageSquare,
+                        size: 13, color: AbmTokens.muted),
+                    const SizedBox(width: AbmTokens.s8),
+                    Expanded(child: Text(leave.reason, style: AbmType.body)),
                   ],
                 ),
               ),
@@ -970,19 +878,18 @@ class _LeaveCard extends StatelessWidget {
           // ─── Decision Note Section (if reviewed) ──────────────────
           if (leave.decisionNote.isNotEmpty || leave.decidedByName.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.fromLTRB(
+                  AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, 0),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: isApproved
-                      ? const Color(0xFF16A34A).withValues(alpha: 0.06)
-                      : const Color(0xFFDC2626).withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
+                  color: isApproved ? AbmTokens.successSoft : AbmTokens.dangerSoft,
+                  borderRadius: AbmTokens.br8,
                   border: Border.all(
-                    color: isApproved
-                        ? const Color(0xFF16A34A).withValues(alpha: 0.2)
-                        : const Color(0xFFDC2626).withValues(alpha: 0.2),
+                    color: (isApproved ? AbmTokens.success : AbmTokens.danger)
+                        .withValues(alpha: 0.2),
                   ),
                 ),
                 child: Row(
@@ -991,9 +898,9 @@ class _LeaveCard extends StatelessWidget {
                     Icon(
                       isApproved ? LucideIcons.checkCheck : LucideIcons.alertCircle,
                       size: 14,
-                      color: isApproved ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                      color: isApproved ? AbmTokens.success : AbmTokens.danger,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1001,19 +908,17 @@ class _LeaveCard extends StatelessWidget {
                           if (leave.decidedByName.isNotEmpty)
                             Text(
                               'Reviewed by ${leave.decidedByName}',
-                              style: TextStyle(
-                                fontSize: 11,
+                              style: AbmType.tiny.copyWith(
+                                color: isApproved
+                                    ? AbmTokens.success
+                                    : AbmTokens.danger,
                                 fontWeight: FontWeight.w600,
-                                color: isApproved ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
                               ),
                             ),
                           if (leave.decisionNote.isNotEmpty)
                             Text(
                               leave.decisionNote,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colors.textPrimary,
-                              ),
+                              style: AbmType.secondary.copyWith(color: AbmTokens.ink),
                             ),
                         ],
                       ),
@@ -1025,116 +930,98 @@ class _LeaveCard extends StatelessWidget {
 
           // ─── Staff Action Buttons (when Pending) ──────────────────
           if (staff && isPending && onDecide != null) ...[
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: colors.border.withValues(alpha: 0.6)),
-                ),
-              ),
+              padding: const EdgeInsets.fromLTRB(
+                  AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s12),
+              decoration: const BoxDecoration(border: AbmTokens.hairTop),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  OutlinedButton.icon(
+                  AbmButton(
+                    label: 'Reject',
+                    kind: AbmButtonKind.secondary,
+                    danger: true,
+                    icon: LucideIcons.x,
                     onPressed: () => onDecide!('Rejected'),
-                    icon: const Icon(LucideIcons.x, size: 14, color: Color(0xFFDC2626)),
-                    label: const Text(
-                      'Reject',
-                      style: TextStyle(
-                        color: Color(0xFFDC2626),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: const Color(0xFFDC2626).withValues(alpha: 0.4)),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      backgroundColor: const Color(0xFFDC2626).withValues(alpha: 0.04),
-                    ),
                   ),
-                  const SizedBox(width: 10),
-                  ElevatedButton.icon(
+                  const SizedBox(width: AbmTokens.s12),
+                  AbmButton(
+                    label: 'Approve',
+                    icon: LucideIcons.check,
                     onPressed: () => onDecide!('Approved'),
-                    icon: const Icon(LucideIcons.check, size: 14, color: Colors.white),
-                    label: const Text(
-                      'Approve',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
                   ),
                 ],
               ),
             ),
-          ] else ...[
-            const Gap(14),
-          ],
+          ] else
+            const SizedBox(height: AbmTokens.s12),
         ],
       ),
     );
   }
+}
 
-  Widget _statusBadge(BuildContext context, String status) {
-    Color bg;
-    Color border;
-    Color text;
-    IconData icon;
-    String label = status;
+// ─── Pagination Bar ────────────────────────────────────────────────────────
 
-    switch (status) {
-      case 'Approved':
-        bg = const Color(0xFFF0FDF4);
-        border = const Color(0xFFBBF7D0);
-        text = const Color(0xFF16A34A);
-        icon = LucideIcons.checkCircle2;
-        break;
-      case 'Rejected':
-        bg = const Color(0xFFFEF2F2);
-        border = const Color(0xFFFECACA);
-        text = const Color(0xFFDC2626);
-        icon = LucideIcons.xCircle;
-        break;
-      case 'Pending':
-      default:
-        bg = const Color(0xFFFFFBEB);
-        border = const Color(0xFFFDE68A);
-        text = const Color(0xFFD97706);
-        icon = LucideIcons.clock;
-        label = 'Pending Review';
-        break;
-    }
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.page,
+    required this.totalPages,
+    required this.onPage,
+  });
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: border, width: 1.2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: text),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: text,
-              fontWeight: FontWeight.w700,
-              fontSize: 11,
+  final int page;
+  final int totalPages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPrev = page > 1;
+    final canNext = page < totalPages;
+
+    Widget btn(IconData icon, bool enabled, int target, String tip) => Tooltip(
+          message: tip,
+          child: AbmPressable(
+            onTap: enabled ? () => onPage(target) : null,
+            semanticLabel: tip,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: enabled
+                      ? AbmTokens.brand
+                      : AbmTokens.muted.withValues(alpha: 0.35),
+                ),
+              ),
             ),
           ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
+          btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+            child: Text(
+              'Page $page of ${totalPages < 1 ? 1 : totalPages}',
+              style: AbmType.name,
+            ),
+          ),
+          btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
+          btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),
         ],
       ),
     );
@@ -1148,42 +1035,40 @@ class _StudentLeaveView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final async = ref.watch(myLeavesProvider);
     final isDesktop = context.isDesktop;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          ABMPageHeader(
-            title: 'My Leave',
-            subtitle: 'Request and track your leave history',
-            height: context.isMobile ? 150 : 170,
-          ),
+          _leaveHeader('My Leave', 'Request and track your leave history'),
           Expanded(
             child: async.when(
               data: (items) => items.isEmpty
                   ? const Center(
-                      child: AbmEmptyState(
+                      child: AbmEmpty(
                         icon: LucideIcons.calendarOff,
                         title: 'No leave requests yet',
-                        message: 'Need time off? Tap "Request leave" below to submit a request.',
+                        message:
+                            'Need time off? Tap "Request leave" below to submit a request.',
                       ),
                     )
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(
-                        isDesktop ? 24 : 16,
-                        16,
-                        isDesktop ? 24 : 16,
-                        96,
+                        isDesktop ? AbmTokens.s24 : AbmTokens.s16,
+                        AbmTokens.s16,
+                        isDesktop ? AbmTokens.s24 : AbmTokens.s16,
+                        AbmTokens.s32 * 3,
                       ),
                       itemCount: items.length,
-                      separatorBuilder: (_, _) => const Gap(12),
-                      itemBuilder: (_, i) => _LeaveCard(leave: items[i], staff: false),
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AbmTokens.s12),
+                      itemBuilder: (_, i) =>
+                          _LeaveCard(leave: items[i], staff: false),
                     ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => AbmErrorView(
+              loading: () => const AbmListSkeleton(),
+              error: (e, _) => AbmError(
                 message: friendlyErrorMessage(e),
                 onRetry: () => ref.invalidate(myLeavesProvider),
               ),
@@ -1193,11 +1078,11 @@ class _StudentLeaveView extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _request(context, ref),
-        backgroundColor: colors.primary,
-        icon: const Icon(LucideIcons.plus, color: Colors.white),
-        label: const Text(
+        backgroundColor: AbmTokens.brand,
+        icon: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
+        label: Text(
           'Request leave',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: AbmType.name.copyWith(color: AbmTokens.onBrand),
         ),
       ),
     );
@@ -1207,9 +1092,9 @@ class _StudentLeaveView extends ConsumerWidget {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.cardBackground,
+      backgroundColor: AbmTokens.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
       ),
       builder: (_) => const _RequestLeaveSheet(),
     );
@@ -1280,7 +1165,6 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final int days = (_from != null && _to != null)
         ? _to!.difference(_from!).inDays + 1
         : 0;
@@ -1288,19 +1172,24 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
     Widget dateField(String label, DateTime? value, bool from) => Expanded(
           child: InkWell(
             onTap: () => _pick(from),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AbmTokens.br8,
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: label,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                prefixIcon: const Icon(LucideIcons.calendar, size: 16),
+                labelStyle: AbmType.secondary,
+                filled: true,
+                fillColor: AbmTokens.fill,
+                border: const OutlineInputBorder(
+                    borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                prefixIcon:
+                    const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.muted),
                 isDense: true,
               ),
               child: Text(
                 value == null ? 'Select Date' : DateFormat('dd MMM yyyy').format(value),
-                style: context.typography.bodyMedium.copyWith(
-                  fontWeight: value == null ? FontWeight.normal : FontWeight.w600,
-                ),
+                style: value == null
+                    ? AbmType.body.copyWith(color: AbmTokens.muted)
+                    : AbmType.name,
               ),
             ),
           ),
@@ -1308,10 +1197,10 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        left: AbmTokens.s16,
+        right: AbmTokens.s16,
+        top: AbmTokens.s16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s24,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1319,94 +1208,89 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
         children: [
           Center(
             child: Container(
-              width: 44,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: colors.border,
+                color: AbmTokens.hairline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.all(AbmTokens.s8),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
                 ),
-                child: Icon(LucideIcons.calendarPlus, size: 18, color: colors.primary),
+                child: const Icon(LucideIcons.calendarPlus, size: 18, color: AbmTokens.brand),
               ),
-              const SizedBox(width: 10),
-              Text('Request Student Leave', style: context.typography.h4),
+              const SizedBox(width: AbmTokens.s12),
+              Text('Request Student Leave', style: AbmType.section),
             ],
           ),
-          const Gap(18),
+          const SizedBox(height: AbmTokens.s16),
           Row(
             children: [
               dateField('From Date', _from, true),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               dateField('To Date', _to, false),
             ],
           ),
           if (days > 0) ...[
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+              decoration: const BoxDecoration(
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br8,
               ),
               child: Row(
                 children: [
-                  Icon(LucideIcons.info, size: 14, color: colors.primary),
-                  const SizedBox(width: 6),
+                  const Icon(LucideIcons.info, size: 14, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
                   Text(
                     'Selected duration: $days ${days == 1 ? 'day' : 'days'}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.primary,
-                    ),
+                    style: AbmType.tiny.copyWith(
+                        color: AbmTokens.brand, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
             ),
           ],
-          const Gap(14),
+          const SizedBox(height: AbmTokens.s16),
           ABMTextField(
             label: 'Reason for leave',
             hint: 'e.g. Family function, medical rest, travel...',
             controller: _reason,
             maxLines: 2,
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Wrap(
-            spacing: 6,
+            spacing: AbmTokens.s8,
+            runSpacing: AbmTokens.s8,
             children: [
               'Medical / Illness',
               'Family Function',
               'Out of Town',
               'Personal Emergency',
             ].map((preset) {
-              return ActionChip(
-                label: Text(preset, style: const TextStyle(fontSize: 11)),
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  _reason.text = preset;
-                },
-              );
+              return AbmChip(label: preset, onTap: () => _reason.text = preset);
             }).toList(),
           ),
-          const Gap(20),
-          ABMButton(
-            text: 'Submit leave request',
-            isLoading: _saving,
-            onPressed: _save,
+          const SizedBox(height: AbmTokens.s24),
+          SizedBox(
+            width: double.infinity,
+            child: AbmButton(
+              label: _saving ? 'Submitting…' : 'Submit leave request',
+              onPressed: _saving ? null : _save,
+              expand: true,
+            ),
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
         ],
       ),
     );

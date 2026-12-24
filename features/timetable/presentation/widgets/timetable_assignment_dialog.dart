@@ -1,6 +1,5 @@
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/students/domain/classroom_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/timetable/data/timetable_repository.dart';
@@ -10,12 +9,27 @@ import 'package:abm_madrasa/features/timetable/presentation/class_timetable_cont
 import 'package:abm_madrasa/features/timetable/presentation/timetable_controller.dart';
 import 'package:abm_madrasa/features/timetable/presentation/shift_planner_controller.dart';
 import 'package:abm_madrasa/features/classrooms/presentation/widgets/classroom_subjects_dialog.dart';
-import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:intl/intl.dart';
+
+/// Token-styled [InputDecoration] shared by this dialog's fields and dropdowns.
+InputDecoration _tokenInput({String? label, String? hint, String? error}) => InputDecoration(
+      labelText: label,
+      hintText: hint,
+      errorText: error,
+      hintStyle: AbmType.secondary,
+      isDense: true,
+      filled: true,
+      fillColor: AbmTokens.fill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+      border: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+      enabledBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+      focusedBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.brand)),
+    );
 
 /// Dialog for the Head Master to plan the timetable for a specific month.
 /// Date selection is restricted to the ShiftPlan's class dates only.
@@ -109,11 +123,13 @@ class _TimetableAssignmentDialogState
     final subjects = selectedClassroom?.subjects ?? const <String>[];
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(24),
+      insetPadding: const EdgeInsets.all(AbmTokens.s24),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960, maxHeight: 880),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AbmTokens.s24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -124,137 +140,135 @@ class _TimetableAssignmentDialogState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Plan Timetable', style: context.typography.h3),
-                        const Gap(4),
+                        Text('Plan Timetable', style: AbmType.title),
+                        const SizedBox(height: AbmTokens.s4),
                         Text(
                           '${DateFormat('MMMM yyyy').format(DateTime(widget.year, widget.month))} '
                           '• ${widget.academicYear} • ${widget.shift}',
-                          style: context.typography.bodyMedium.copyWith(
-                            color: context.colors.textSecondary,
-                          ),
+                          style: AbmType.secondary,
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(LucideIcons.x),
+                  AbmIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Close',
+                    onTap: () => Navigator.pop(context),
                   ),
                 ],
               ),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s8),
               // ── ShiftPlan dates summary ───────────────────────────────────
               _isLoadingShiftPlan
                   ? const LinearProgressIndicator()
                   : _shiftPlanDates.isEmpty
                       ? Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(AbmTokens.s12),
                           decoration: BoxDecoration(
-                            color: Colors.orange.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
+                            color: AbmTokens.warningSoft,
+                            borderRadius: AbmTokens.br8,
+                            border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
                           ),
                           child: Row(
                             children: [
                               const Icon(LucideIcons.alertCircle,
-                                  color: Colors.orange, size: 18),
-                              const Gap(10),
+                                  color: AbmTokens.warning, size: 18),
+                              const SizedBox(width: AbmTokens.s8),
                               Expanded(
                                 child: Text(
                                   'No Shift Plan found for ${DateFormat('MMMM yyyy').format(DateTime(widget.year, widget.month))} '
                                   '(${widget.shift}). Save a Shift Plan first before planning the timetable.',
-                                  style: context.typography.bodySmall.copyWith(
-                                    color: Colors.orange.shade800,
-                                  ),
+                                  style: AbmType.secondary.copyWith(color: AbmTokens.warning),
                                 ),
                               ),
                             ],
                           ),
                         )
                       : Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                           decoration: BoxDecoration(
-                            color: context.colors.primary.withValues(alpha: 0.06),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                                color: context.colors.primary.withValues(alpha: 0.2)),
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.br8,
+                            border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
                           ),
                           child: Row(
                             children: [
-                              Icon(LucideIcons.calendarCheck,
-                                  color: context.colors.primary, size: 16),
-                              const Gap(8),
+                              const Icon(LucideIcons.calendarCheck,
+                                  color: AbmTokens.brand, size: 16),
+                              const SizedBox(width: AbmTokens.s8),
                               Text(
                                 'Shift Plan: ${_shiftPlanDates.length} class date${_shiftPlanDates.length == 1 ? '' : 's'} available for scheduling',
-                                style: context.typography.bodySmall.copyWith(
-                                  color: context.colors.primary,
+                                style: AbmType.secondary.copyWith(
+                                  color: AbmTokens.brand,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const Spacer(),
                               Wrap(
-                                spacing: 4,
+                                spacing: AbmTokens.s4,
                                 children: _shiftPlanDates
                                     .take(6)
-                                    .map((d) => Chip(
-                                          label: Text(DateFormat('MMM d').format(d),
-                                              style: const TextStyle(fontSize: 11)),
-                                          padding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact,
-                                          backgroundColor: context.colors.primary
-                                              .withValues(alpha: 0.1),
+                                    .map((d) => Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
+                                          decoration: const BoxDecoration(
+                                            color: AbmTokens.brandSoft,
+                                            borderRadius: AbmTokens.brFull,
+                                          ),
+                                          child: Text(DateFormat('MMM d').format(d),
+                                              style: AbmType.tiny),
                                         ))
                                     .toList(),
                               ),
                               if (_shiftPlanDates.length > 6)
                                 Padding(
-                                  padding: const EdgeInsets.only(left: 4),
+                                  padding: const EdgeInsets.only(left: AbmTokens.s4),
                                   child: Text('+${_shiftPlanDates.length - 6} more',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: context.colors.textSecondary)),
+                                      style: AbmType.tiny),
                                 ),
                             ],
                           ),
                         ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               // ── Class selector ───────────────────────────────────────────
               Row(
                 children: [
                   Expanded(child: _buildClassDropdown(classrooms)),
-                  const Gap(12),
-                  OutlinedButton.icon(
+                  const SizedBox(width: AbmTokens.s12),
+                  AbmButton(
+                    label: 'Add Subject',
+                    kind: AbmButtonKind.secondary,
+                    icon: LucideIcons.plusCircle,
                     onPressed: selectedClassroom == null
                         ? null
                         : () => _showSubjectsDialog(selectedClassroom),
-                    icon: const Icon(LucideIcons.plusCircle, size: 18),
-                    label: const Text('Add Subject'),
                   ),
                 ],
               ),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               if (selectedClassroom != null && subjects.isNotEmpty)
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s8,
                   children: [
                     for (final subject in subjects) _SubjectChip(label: subject),
                   ],
                 ),
-              const Gap(20),
+              const SizedBox(height: AbmTokens.s24),
               if (_selectedClassName != null && _shiftPlanDates.isNotEmpty) ...[
                 Row(
                   children: [
-                    Text('Timetable Periods', style: context.typography.h4),
+                    Text('Timetable Periods', style: AbmType.section),
                     const Spacer(),
-                    TextButton.icon(
+                    AbmButton(
+                      label: 'Add Period',
+                      kind: AbmButtonKind.text,
+                      icon: LucideIcons.plus,
                       onPressed: () => _addPeriod(subjects),
-                      icon: const Icon(LucideIcons.plus),
-                      label: const Text('Add Period'),
                     ),
                   ],
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
                 Expanded(
                   child: _isLoadingSchedule
                       ? const Center(child: CircularProgressIndicator())
@@ -264,9 +278,7 @@ class _TimetableAssignmentDialogState
                                 subjects.isEmpty
                                     ? 'Add subjects first, then create timetable periods.'
                                     : 'No periods yet. Tap "Add Period" to schedule a class.',
-                                style: context.typography.bodyMedium.copyWith(
-                                  color: context.colors.textSecondary,
-                                ),
+                                style: AbmType.body.copyWith(color: AbmTokens.muted),
                                 textAlign: TextAlign.center,
                               ),
                             )
@@ -283,41 +295,38 @@ class _TimetableAssignmentDialogState
                               ),
                             ),
                 ),
-                const Gap(20),
+                const SizedBox(height: AbmTokens.s24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
+                    AbmButton(
+                      label: 'Cancel',
+                      kind: AbmButtonKind.text,
                       onPressed: _isSaving ? null : () => Navigator.pop(context),
-                      child: const Text('Cancel'),
                     ),
-                    const Gap(12),
-                    ElevatedButton.icon(
+                    const SizedBox(width: AbmTokens.s12),
+                    AbmButton(
+                      label: _isSaving ? 'Saving…' : 'Publish Timetable',
+                      icon: _isSaving ? null : LucideIcons.save,
                       onPressed: _isSaving ? null : _saveAssignments,
-                      icon: _isSaving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(LucideIcons.save, size: 16),
-                      label: Text(_isSaving ? 'Saving...' : 'Publish Timetable'),
                     ),
                   ],
                 ),
               ] else if (_shiftPlanDates.isEmpty && !_isLoadingShiftPlan)
-                const Expanded(
+                Expanded(
                   child: Center(
                     child: Text(
                       'Create a Shift Plan for this month before planning the timetable.',
                       textAlign: TextAlign.center,
+                      style: AbmType.body.copyWith(color: AbmTokens.muted),
                     ),
                   ),
                 )
               else if (_selectedClassName == null)
-                const Expanded(
+                Expanded(
                   child: Center(
-                    child: Text('No classes available. Create a class first.'),
+                    child: Text('No classes available. Create a class first.',
+                        style: AbmType.body.copyWith(color: AbmTokens.muted)),
                   ),
                 ),
             ],
@@ -339,10 +348,7 @@ class _TimetableAssignmentDialogState
     return DropdownButtonFormField<String>(
       initialValue: _selectedClassName,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Classroom',
-        border: OutlineInputBorder(),
-      ),
+      decoration: _tokenInput(label: 'Classroom'),
       items: classrooms
           .map(
             (classroom) => DropdownMenuItem(
@@ -591,15 +597,15 @@ class _PeriodEditorState extends State<_PeriodEditor> {
     ];
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: context.colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(20),
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r20),
         border: Border.all(
           color: isDateValid
-              ? context.colors.border.withValues(alpha: 0.5)
-              : Colors.orange.withValues(alpha: 0.4),
+              ? AbmTokens.hairline
+              : AbmTokens.warning.withValues(alpha: 0.4),
         ),
       ),
       child: Column(
@@ -610,21 +616,18 @@ class _PeriodEditorState extends State<_PeriodEditor> {
             children: [
               Text(
                 'Period ${draft.period} — ${DateFormat('EEE, MMM d').format(draft.date)}',
-                style: context.typography.bodyMediumSemiBold,
+                style: AbmType.name,
               ),
               if (widget.canRemove)
-                InkWell(
+                AbmIconButton(
+                  icon: LucideIcons.trash2,
+                  tooltip: 'Remove period',
+                  color: AbmTokens.danger,
                   onTap: widget.onRemove,
-                  borderRadius: BorderRadius.circular(8),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4.0),
-                    child: Icon(LucideIcons.trash2,
-                        color: Colors.redAccent.withValues(alpha: 0.8), size: 18),
-                  ),
                 ),
             ],
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -637,10 +640,9 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                     DropdownButtonFormField<DateTime>(
                       value: isDateValid ? normalizedDraftDate : null,
                       isExpanded: true,
-                      decoration: InputDecoration(
-                        labelText: 'Class Date',
-                        filled: true,
-                        errorText: isDateValid ? null : 'Not in Shift Plan',
+                      decoration: _tokenInput(
+                        label: 'Class Date',
+                        error: isDateValid ? null : 'Not in Shift Plan',
                       ),
                       items: shiftPlanDates.map((date) {
                         return DropdownMenuItem<DateTime>(
@@ -654,14 +656,11 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                         }
                       },
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     DropdownButtonFormField<int>(
                       value: draft.period,
                       isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Period',
-                        filled: true,
-                      ),
+                      decoration: _tokenInput(label: 'Period'),
                       items: List.generate(
                         7,
                         (index) => DropdownMenuItem(
@@ -678,7 +677,7 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                   ],
                 ),
               ),
-              const Gap(16),
+              const SizedBox(width: AbmTokens.s16),
               // ── Right: Times + Subject + Teacher ─────────────────────
               Expanded(
                 flex: 3,
@@ -687,15 +686,15 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                     Row(
                       children: [
                         Expanded(
-                          child: ABMTextField(
+                          child: _timeField(
                             label: 'Start Time',
                             hint: '08:00',
                             controller: draft.startTimeController,
                           ),
                         ),
-                        const Gap(12),
+                        const SizedBox(width: AbmTokens.s12),
                         Expanded(
-                          child: ABMTextField(
+                          child: _timeField(
                             label: 'End Time',
                             hint: '09:30',
                             controller: draft.endTimeController,
@@ -703,17 +702,14 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                         ),
                       ],
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     Row(
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: draft.subjectName.isEmpty ? null : draft.subjectName,
                             isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Subject',
-                              filled: true,
-                            ),
+                            decoration: _tokenInput(label: 'Subject'),
                             items: subjectItems
                                 .map(
                                   (subject) => DropdownMenuItem(
@@ -727,15 +723,12 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                             },
                           ),
                         ),
-                        const Gap(12),
+                        const SizedBox(width: AbmTokens.s12),
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: draft.teacherId.isEmpty ? null : draft.teacherId,
                             isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Teacher',
-                              filled: true,
-                            ),
+                            decoration: _tokenInput(label: 'Teacher'),
                             items: teacherItems
                                 .map(
                                   (teacher) => DropdownMenuItem(
@@ -760,6 +753,26 @@ class _PeriodEditorState extends State<_PeriodEditor> {
       ),
     );
   }
+
+  // Labelled free-text time field (writes "HH:mm" into [controller]).
+  Widget _timeField({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: AbmTokens.s8),
+        TextField(
+          controller: controller,
+          style: AbmType.body,
+          decoration: _tokenInput(hint: hint),
+        ),
+      ],
+    );
+  }
 }
 
 // ─── Subject Chip ────────────────────────────────────────────────────────────
@@ -772,15 +785,16 @@ class _SubjectChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: context.colors.secondary.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      decoration: const BoxDecoration(
+        color: AbmTokens.brandSoft,
+        borderRadius: AbmTokens.brFull,
       ),
       child: Text(
         label,
-        style: context.typography.bodySmallSemiBold.copyWith(
-          color: context.colors.textPrimary,
+        style: AbmType.tiny.copyWith(
+          color: AbmTokens.ink,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

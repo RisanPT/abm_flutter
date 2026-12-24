@@ -2,15 +2,15 @@ import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/features/timetable/domain/timetable_model.dart';
 import 'package:abm_madrasa/features/timetable/presentation/timetable_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_pattern_painter.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:abm_madrasa/features/classrooms/presentation/widgets/classroom_subjects_dialog.dart';
 import 'package:abm_madrasa/features/students/domain/classroom_model.dart';
@@ -45,8 +45,6 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final timetableAsync = ref.watch(timetableDataProvider(_args));
     final scheduledDatesAsync = ref.watch(scheduledDatesProvider(_args));
     final userRole = ref.watch(authControllerProvider).asData?.value?.role;
@@ -58,10 +56,10 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     final canEdit = userRole?.canEditTimetable(allowedModules) ?? false;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: timetableAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => AbmErrorView(
+        loading: () => const AbmListSkeleton(rows: 7),
+        error: (error, _) => AbmError(
           message: 'Failed to load timetable. ${friendlyErrorMessage(error)}',
           onRetry: () => ref.invalidate(timetableDataProvider(_args)),
         ),
@@ -76,247 +74,34 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
             return classMatches && teacherMatches;
           }).toList();
 
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    MediaQuery.of(context).padding.top + 24,
-                    24,
-                    28,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: const BorderRadius.only(
-                      bottomLeft: Radius.circular(36),
-                      bottomRight: Radius.circular(36),
+          return Column(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AbmTopBar(
+                      title: 'Timetable',
+                      subtitle:
+                          'Academic Year: $_academicYear  •  $_selectedShift',
                     ),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: AbmPatternPainter(
-                            color: Colors.white.withValues(alpha: 0.04),
-                          ),
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // ── Title + Actions ───────────────────────────────
-                          Builder(builder: (context) {
-                            final titleCol = Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Timetable — ${DateFormat('MMMM yyyy').format(_focusedMonth)}',
-                                  style: typography.h2.copyWith(
-                                    color: colors.white,
-                                    fontSize: context.isMobile ? 20 : null,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const Gap(4),
-                                Text(
-                                  'Academic Year: $_academicYear  •  $_selectedShift',
-                                  style: typography.bodyMedium
-                                      .copyWith(color: Colors.white.withValues(alpha: 0.78)),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            );
-                            final viewBtn = ElevatedButton.icon(
-                              onPressed: () => context.push(RouteNames.classTimetableView),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.white.withValues(alpha: 0.15),
-                                foregroundColor: colors.white,
-                              ),
-                              icon: const Icon(LucideIcons.search, size: 18),
-                              label: const Text('View by Date'),
-                            );
-                            final shiftBtn = ElevatedButton.icon(
-                              onPressed: () => context.push(RouteNames.shiftPlanner),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.white.withValues(alpha: 0.15),
-                                foregroundColor: colors.white,
-                              ),
-                              icon: const Icon(LucideIcons.calendarCheck, size: 18),
-                              label: const Text('Shift Planner'),
-                            );
-                            final subjBtn = ElevatedButton.icon(
-                              onPressed: () => _openDefineSubjectsPicker(context, data),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colors.white.withValues(alpha: 0.2),
-                                foregroundColor: colors.white,
-                              ),
-                              icon: const Icon(LucideIcons.listTodo, size: 18),
-                              label: const Text('Define Subjects'),
-                            );
-                            final actions = [viewBtn, if (canEdit) shiftBtn, if (canEdit) subjBtn];
-                            if (context.isMobile) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 48, right: 96),
-                                    child: titleCol,
-                                  ),
-                                  const Gap(14),
-                                  Wrap(spacing: 8, runSpacing: 8, children: actions),
-                                ],
-                              );
-                            }
-                            return Row(
-                              children: [
-                                Expanded(child: titleCol),
-                                for (var i = 0; i < actions.length; i++) ...[
-                                  if (i > 0) const Gap(10),
-                                  actions[i],
-                                ],
-                                const Gap(152),
-                              ],
-                            );
-                          }),
-                          const Gap(16),
-                          // ── Shift Tabs ────────────────────────────────────
-                          Container(
-                            decoration: BoxDecoration(
-                              color: colors.white.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.all(4),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: _buildShiftTab('Shift-1', colors),
-                                ),
-                                Expanded(
-                                  child: _buildShiftTab('Shift-2', colors),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Gap(16),
-                          // ── Month Navigation ──────────────────────────────
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _buildMonthNavButton(
-                                icon: LucideIcons.chevronLeft,
-                                onPressed: () {
-                                  setState(() {
-                                    _focusedMonth = DateTime(
-                                      _focusedMonth.year,
-                                      _focusedMonth.month - 1,
-                                    );
-                                  });
-                                },
-                              ),
-                              _buildMonthNavButton(
-                                icon: LucideIcons.chevronRight,
-                                onPressed: () {
-                                  setState(() {
-                                    _focusedMonth = DateTime(
-                                      _focusedMonth.year,
-                                      _focusedMonth.month + 1,
-                                    );
-                                  });
-                                },
-                              ),
-                              OutlinedButton(
-                                onPressed: () {
-                                  setState(
-                                    () => _focusedMonth = DateTime.now(),
-                                  );
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: colors.white,
-                                  side: BorderSide(
-                                    color: colors.white.withValues(alpha: 0.4),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                ),
-                                child: const Text('This Month'),
-                              ),
-                              // Scheduled dates count badge
-                              scheduledDatesAsync.when(
-                                data: (dates) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.white.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.calendarDays,
-                                        size: 14,
-                                        color: colors.white,
-                                      ),
-                                      const Gap(6),
-                                      Text(
-                                        '${dates.length} date${dates.length == 1 ? '' : 's'} scheduled',
-                                        style: typography.bodySmall.copyWith(
-                                          color: colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                loading: () => const SizedBox.shrink(),
-                                error: (_, _) => const SizedBox.shrink(),
-                              ),
-                            ],
-                          ),
-                          const Gap(16),
-                          // ── Class / Teacher Filters ───────────────────────
-                          if (context.isMobile)
-                            Column(
-                              children: [
-                                _buildClassSelector(context, data),
-                                const Gap(12),
-                                _buildTeacherSelector(context, data),
-                              ],
-                            )
-                          else
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildClassSelector(context, data),
-                                ),
-                                const Gap(16),
-                                Expanded(
-                                  child: _buildTeacherSelector(context, data),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    _buildActionToolbar(context, data, canEdit),
+                    _buildShiftTabs(),
+                    _buildMonthNav(scheduledDatesAsync),
+                    _buildFilters(context, data),
+                    const AbmHairline(),
+                  ],
                 ),
               ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  context.isMobile ? 16 : 24,
-                  context.isMobile ? 16 : 24,
-                  context.isMobile ? 16 : 24,
-                  context.isMobile ? 100 : 24,
-                ),
-                sliver: SliverToBoxAdapter(
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    AbmTokens.s16,
+                    AbmTokens.s16,
+                    AbmTokens.s16,
+                    context.isMobile ? 100 : AbmTokens.s24,
+                  ),
                   child: context.isDesktop
                       ? Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +113,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                                 scheduledDatesAsync: scheduledDatesAsync,
                               ),
                             ),
-                            const Gap(20),
+                            const SizedBox(width: AbmTokens.s24),
                             Expanded(
                               child: _TimetableSummary(
                                 data: data,
@@ -345,7 +130,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                               visibleEntries: filteredEntries,
                               scheduledDatesAsync: scheduledDatesAsync,
                             ),
-                            const Gap(16),
+                            const SizedBox(height: AbmTokens.s16),
                             _ScheduleBoard(
                               entries: filteredEntries,
                               scheduledDatesAsync: scheduledDatesAsync,
@@ -361,49 +146,193 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     );
   }
 
-  Widget _buildShiftTab(String shift, ColorExtension colors) {
+  Widget _buildActionToolbar(
+      BuildContext context, TimetableData data, bool canEdit) {
+    final actions = <Widget>[
+      AbmButton(
+        label: 'View by Date',
+        kind: AbmButtonKind.secondary,
+        icon: LucideIcons.search,
+        onPressed: () => context.push(RouteNames.classTimetableView),
+      ),
+      if (canEdit)
+        AbmButton(
+          label: 'Shift Planner',
+          kind: AbmButtonKind.secondary,
+          icon: LucideIcons.calendarCheck,
+          onPressed: () => context.push(RouteNames.shiftPlanner),
+        ),
+      if (canEdit)
+        AbmButton(
+          label: 'Define Subjects',
+          kind: AbmButtonKind.secondary,
+          icon: LucideIcons.listTodo,
+          onPressed: () => _openDefineSubjectsPicker(context, data),
+        ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+      child: Wrap(spacing: AbmTokens.s8, runSpacing: AbmTokens.s8, children: actions),
+    );
+  }
+
+  Widget _buildShiftTabs() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+      child: Row(
+        children: [
+          Expanded(child: _shiftTab('Shift-1')),
+          const SizedBox(width: AbmTokens.s8),
+          Expanded(child: _shiftTab('Shift-2')),
+        ],
+      ),
+    );
+  }
+
+  Widget _shiftTab(String shift) {
     final isSelected = _selectedShift == shift;
-    return InkWell(
+    return AbmPressable(
       onTap: () {
         if (_selectedShift != shift) {
           setState(() => _selectedShift = shift);
         }
       },
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
+      haptic: true,
+      semanticLabel: shift,
+      borderRadius: AbmTokens.br8,
+      child: AnimatedContainer(
+        duration: AbmTokens.fast,
+        height: 40,
         alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AbmTokens.brand : AbmTokens.fill,
+          borderRadius: AbmTokens.br8,
+        ),
         child: Text(
           shift,
-          style: context.typography.bodySmallSemiBold.copyWith(
-            color: isSelected
-                ? colors.primary
-                : colors.white.withValues(alpha: 0.7),
+          style: AbmType.name.copyWith(
+            color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildMonthNavButton({
-    required IconData icon,
-    required VoidCallback onPressed,
-  }) {
-    return Material(
-      color: context.colors.white.withValues(alpha: 0.15),
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Icon(icon, color: context.colors.white, size: 18),
-        ),
+  Widget _buildMonthNav(AsyncValue<List<DateTime>> scheduledDatesAsync) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              AbmIconButton(
+                icon: LucideIcons.chevronLeft,
+                tooltip: 'Previous month',
+                onTap: () {
+                  setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month - 1,
+                    );
+                  });
+                },
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    DateFormat('MMMM yyyy').format(_focusedMonth),
+                    style: AbmType.section,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              AbmIconButton(
+                icon: LucideIcons.chevronRight,
+                tooltip: 'Next month',
+                onTap: () {
+                  setState(() {
+                    _focusedMonth = DateTime(
+                      _focusedMonth.year,
+                      _focusedMonth.month + 1,
+                    );
+                  });
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AbmTokens.s8),
+          Row(
+            children: [
+              _pillAction(
+                LucideIcons.calendarCheck,
+                'This Month',
+                () => setState(() => _focusedMonth = DateTime.now()),
+              ),
+              const Spacer(),
+              scheduledDatesAsync.when(
+                data: (dates) => _pill(
+                  LucideIcons.calendarDays,
+                  '${dates.length} date${dates.length == 1 ? '' : 's'} scheduled',
+                ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _pillAction(IconData icon, String label, VoidCallback onTap) {
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: _pill(icon, label),
+    );
+  }
+
+  Widget _pill(IconData icon, String label) {
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AbmTokens.muted),
+          const SizedBox(width: AbmTokens.s4),
+          Text(label, style: AbmType.tiny),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilters(BuildContext context, TimetableData data) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
+      child: context.isMobile
+          ? Column(
+              children: [
+                _buildClassSelector(context, data),
+                const SizedBox(height: AbmTokens.s12),
+                _buildTeacherSelector(context, data),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: _buildClassSelector(context, data)),
+                const SizedBox(width: AbmTokens.s16),
+                Expanded(child: _buildTeacherSelector(context, data)),
+              ],
+            ),
     );
   }
 
@@ -427,19 +356,20 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Define Subjects - Select Class'),
+        backgroundColor: AbmTokens.canvas,
+        title: Text('Define Subjects - Select Class', style: AbmType.section),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.separated(
             shrinkWrap: true,
             itemCount: data.allClassrooms.length,
-            separatorBuilder: (context, index) => const Divider(height: 1),
+            separatorBuilder: (context, index) => const AbmHairline(),
             itemBuilder: (ctx, index) {
               final c = data.allClassrooms[index];
               return ListTile(
-                leading: const Icon(LucideIcons.bookOpen, size: 20),
-                title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${c.subjects.length} subjects defined'),
+                leading: const Icon(LucideIcons.bookOpen, size: 20, color: AbmTokens.brand),
+                title: Text(c.name, style: AbmType.name),
+                subtitle: Text('${c.subjects.length} subjects defined', style: AbmType.secondary),
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() => _selectedClass = c.name);
@@ -452,7 +382,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text('Cancel', style: AbmType.name.copyWith(color: AbmTokens.brand)),
           ),
         ],
       ),
@@ -470,103 +400,74 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   }
 
   Widget _buildClassSelector(BuildContext context, TimetableData data) {
-    final colors = context.colors;
     final items = ['All Classes', ...data.classes];
     if (!items.contains(_selectedClass)) {
       _selectedClass = 'All Classes';
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _selectedClass,
-            dropdownColor: colors.white,
-            isExpanded: true,
-            iconEnabledColor: colors.white,
-            style: context.typography.bodyMedium.copyWith(color: colors.white),
-            items: items
-                .map(
-                  (item) => DropdownMenuItem(
-                    value: item,
-                    child: Text(
-                      item,
-                      style: context.typography.bodyMedium.copyWith(
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => _selectedClass = value);
-              }
-            },
-          ),
-        ),
+    return _dropdownShell(
+      child: DropdownButton<String>(
+        value: _selectedClass,
+        dropdownColor: AbmTokens.canvas,
+        isExpanded: true,
+        iconEnabledColor: AbmTokens.muted,
+        style: AbmType.body,
+        items: items
+            .map(
+              (item) => DropdownMenuItem(
+                value: item,
+                child: Text(item, style: AbmType.body),
+              ),
+            )
+            .toList(),
+        onChanged: (value) {
+          if (value != null) {
+            setState(() => _selectedClass = value);
+          }
+        },
       ),
     );
   }
 
   Widget _buildTeacherSelector(BuildContext context, TimetableData data) {
-    final colors = context.colors;
     final teacherIds = {'all', ...data.teachers.map((teacher) => teacher.id)};
     if (!teacherIds.contains(_selectedTeacherId)) {
       _selectedTeacherId = 'all';
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            value: _selectedTeacherId,
-            dropdownColor: colors.white,
-            isExpanded: true,
-            iconEnabledColor: colors.white,
-            style: context.typography.bodyMedium.copyWith(color: colors.white),
-            items: [
-              DropdownMenuItem(
-                value: 'all',
-                child: Text(
-                  'All Teachers',
-                  style: context.typography.bodyMedium.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              ...data.teachers.map(
-                (teacher) => DropdownMenuItem(
-                  value: teacher.id,
-                  child: Text(
-                    teacher.fullName,
-                    style: context.typography.bodyMedium.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                setState(() => _selectedTeacherId = value);
-              }
-            },
+    return _dropdownShell(
+      child: DropdownButton<String>(
+        value: _selectedTeacherId,
+        dropdownColor: AbmTokens.canvas,
+        isExpanded: true,
+        iconEnabledColor: AbmTokens.muted,
+        style: AbmType.body,
+        items: [
+          DropdownMenuItem(
+            value: 'all',
+            child: Text('All Teachers', style: AbmType.body),
           ),
-        ),
+          ...data.teachers.map(
+            (teacher) => DropdownMenuItem(
+              value: teacher.id,
+              child: Text(teacher.fullName, style: AbmType.body),
+            ),
+          ),
+        ],
+        onChanged: (value) {
+          if (value != null) {
+            setState(() => _selectedTeacherId = value);
+          }
+        },
       ),
+    );
+  }
+
+  Widget _dropdownShell({required Widget child}) {
+    return Container(
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s4),
+      child: DropdownButtonHideUnderline(child: child),
     );
   }
 }
@@ -584,8 +485,6 @@ class _ScheduleBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     // Extract unique dates from entries and sort
     final uniqueDates = entries
         .map((e) => DateTime(e.date.year, e.date.month, e.date.day))
@@ -609,41 +508,12 @@ class _ScheduleBoard extends StatelessWidget {
     final shiftPlanDates = scheduledDatesAsync.asData?.value ?? [];
 
     if (uniqueDates.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: colors.border),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              LucideIcons.calendarX,
-              size: 48,
-              color: colors.textSecondary.withValues(alpha: 0.5),
-            ),
-            const Gap(16),
-            Text(
-              'No Timetable Entries',
-              style: context.typography.h4.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-            const Gap(8),
-            Text(
-              shiftPlanDates.isEmpty
-                  ? 'No Shift Plan dates found for this month. Create a Shift Plan first.'
-                  : 'Shift Plan has ${shiftPlanDates.length} dates. Use "Plan Timetable" to assign subjects and teachers.',
-              style: context.typography.bodyMedium.copyWith(
-                color: colors.textSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      return AbmEmpty(
+        icon: LucideIcons.calendarX,
+        title: 'No Timetable Entries',
+        message: shiftPlanDates.isEmpty
+            ? 'No Shift Plan dates found for this month. Create a Shift Plan first.'
+            : 'Shift Plan has ${shiftPlanDates.length} dates. Use "Plan Timetable" to assign subjects and teachers.',
       );
     }
 
@@ -653,45 +523,33 @@ class _ScheduleBoard extends StatelessWidget {
         final dateString = DateFormat('EEEE, MMM d, yyyy').format(date);
 
         return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.only(bottom: AbmTokens.s16),
+          padding: const EdgeInsets.all(AbmTokens.s16),
           decoration: BoxDecoration(
-            color: colors.cardBackground,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: colors.border),
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: AbmTokens.hairAll,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(
-                    LucideIcons.calendarDays,
-                    size: 16,
-                    color: colors.primary,
-                  ),
-                  const Gap(8),
-                  Text(dateString, style: context.typography.h4),
-                  const Spacer(),
+                  const Icon(LucideIcons.calendarDays, size: 16, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(child: Text(dateString, style: AbmType.section, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: AbmTokens.s8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.brFull),
                     child: Text(
                       '${dayEntries.length} period${dayEntries.length == 1 ? '' : 's'}',
-                      style: context.typography.bodySmall.copyWith(
-                        color: colors.primary,
-                      ),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
               ),
-              const Gap(14),
+              const SizedBox(height: AbmTokens.s12),
               ...dayEntries.map((entry) => _ScheduleCard(entry: entry)),
             ],
           ),
@@ -716,40 +574,39 @@ class _TimetableSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final scheduledDateCount = scheduledDatesAsync.asData?.value.length ?? 0;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Schedule Summary', style: context.typography.h4),
-          const Gap(16),
+          Text('Schedule Summary', style: AbmType.section),
+          const SizedBox(height: AbmTokens.s16),
           _MetricTile(
             label: 'Planned Dates',
             value: scheduledDateCount.toString(),
             icon: LucideIcons.calendarCheck,
           ),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           _MetricTile(
             label: 'Teachers',
             value: data.teachers.length.toString(),
             icon: LucideIcons.userCheck,
           ),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           _MetricTile(
             label: 'Classes',
             value: data.classes.length.toString(),
             icon: LucideIcons.school,
           ),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           _MetricTile(
             label: 'Visible Periods',
             value: visibleEntries.length.toString(),
@@ -774,32 +631,15 @@ class _MetricTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: colors.primary.withValues(alpha: 0.7)),
-          const Gap(10),
-          Expanded(
-            child: Text(
-              label,
-              style: context.typography.bodySmall.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: context.typography.bodyLargeSemiBold.copyWith(
-              color: colors.textPrimary,
-            ),
-          ),
+          Icon(icon, size: 16, color: AbmTokens.brand),
+          const SizedBox(width: AbmTokens.s8),
+          Expanded(child: Text(label, style: AbmType.secondary)),
+          Text(value, style: AbmType.name),
         ],
       ),
     );
@@ -815,96 +655,53 @@ class _ScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(22),
-      ),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.primary, colors.primary.withValues(alpha: 0.8)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.primary.withValues(alpha: 0.2),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+            decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.br8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (entry.period != null) ...[
                   Text(
                     'P${entry.period}',
-                    style: context.typography.bodySmallSemiBold.copyWith(
-                      color: colors.white,
-                      fontSize: 12,
-                    ),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.onBrand, fontWeight: FontWeight.w700),
                   ),
-                  const Gap(4),
+                  const SizedBox(height: AbmTokens.s4),
                 ],
                 Text(
                   '${entry.startTime}\n${entry.endTime}',
                   textAlign: TextAlign.center,
-                  style: context.typography.bodySmall.copyWith(
-                    color: colors.white.withValues(alpha: 0.9),
-                    height: 1.2,
-                  ),
+                  style: AbmType.tiny.copyWith(color: AbmTokens.onBrand),
                 ),
               ],
             ),
           ),
-          const Gap(14),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  entry.subject,
-                  style: context.typography.bodyLargeSemiBold,
-                ),
-                const Gap(6),
+                Text(entry.subject, style: AbmType.name),
+                const SizedBox(height: AbmTokens.s4),
                 Row(
                   children: [
-                    Icon(
-                      LucideIcons.users,
-                      size: 14,
-                      color: colors.textSecondary,
-                    ),
-                    const Gap(6),
-                    Text(
-                      entry.className,
-                      style: context.typography.bodyMedium.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    const Gap(12),
-                    Icon(
-                      LucideIcons.userCheck,
-                      size: 14,
-                      color: colors.textSecondary,
-                    ),
-                    const Gap(6),
+                    const Icon(LucideIcons.users, size: 14, color: AbmTokens.muted),
+                    const SizedBox(width: AbmTokens.s4),
+                    Text(entry.className, style: AbmType.secondary),
+                    const SizedBox(width: AbmTokens.s12),
+                    const Icon(LucideIcons.userCheck, size: 14, color: AbmTokens.muted),
+                    const SizedBox(width: AbmTokens.s4),
                     Expanded(
                       child: Text(
                         entry.teacherName,
-                        style: context.typography.bodyMedium.copyWith(
-                          color: colors.textSecondary,
-                        ),
+                        style: AbmType.secondary,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

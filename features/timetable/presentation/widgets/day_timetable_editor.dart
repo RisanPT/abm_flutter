@@ -1,15 +1,13 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/features/timetable/presentation/planner_status.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-
-const _maroon = Color(0xFF1B3D2F);
 
 /// Opens the day timetable editor as a modal sheet.
 Future<void> showDayTimetableEditor(
@@ -26,9 +24,9 @@ Future<void> showDayTimetableEditor(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: AbmTokens.canvas,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
     ),
     builder: (_) => DayTimetableEditor(
       date: date,
@@ -189,15 +187,11 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete this class?'),
-        content: Text('Period ${row.period} will be permanently removed from this day. This cannot be undone.'),
+        title: Text('Delete this class?', style: AbmType.section),
+        content: Text('Period ${row.period} will be permanently removed from this day. This cannot be undone.', style: AbmType.body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: context.colors.red, foregroundColor: Colors.white),
-            child: const Text('Delete'),
-          ),
+          AbmButton(label: 'Keep', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx, false)),
+          AbmButton(label: 'Delete', danger: true, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -211,7 +205,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
       _removeRowLocal(i);
       widget.onChanged();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Class deleted'), backgroundColor: Color(0xFF16A34A)),
+        const SnackBar(content: Text('Class deleted'), backgroundColor: AbmTokens.success),
       );
     } catch (e) {
       if (!mounted) return;
@@ -221,11 +215,11 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
         final doCancel = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Already attended'),
-            content: Text('$msg\n\nCancel this class instead? It stays on record but is marked cancelled.'),
+            title: Text('Already attended', style: AbmType.section),
+            content: Text('$msg\n\nCancel this class instead? It stays on record but is marked cancelled.', style: AbmType.body),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-              ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cancel class')),
+              AbmButton(label: 'Keep', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx, false)),
+              AbmButton(label: 'Cancel class', onPressed: () => Navigator.pop(ctx, true)),
             ],
           ),
         );
@@ -269,7 +263,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Copy timetable forward'),
+          title: Text('Copy timetable forward', style: AbmType.section),
           content: SizedBox(
             width: MediaQuery.sizeOf(ctx).width * 0.9 < 360 ? MediaQuery.sizeOf(ctx).width * 0.9 : 360,
             child: Column(
@@ -278,12 +272,13 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
               children: [
                 Text(
                   'Copy $_classroom’s timetable from this day to future class days for the rest of the term.',
-                  style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
+                  activeThumbColor: AbmTokens.brand,
                   title: Text('Only every $weekday'),
                   subtitle: const Text('Off = every class day'),
                   value: sameWeekday,
@@ -292,6 +287,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
+                  activeThumbColor: AbmTokens.brand,
                   title: const Text('Publish immediately'),
                   value: publish,
                   onChanged: (v) => setLocal(() => publish = v),
@@ -299,6 +295,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
+                  activeThumbColor: AbmTokens.brand,
                   title: const Text('Update existing days'),
                   subtitle: Text(overwrite
                       ? 'On: overwrites future weeks with these changes'
@@ -310,12 +307,8 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
-              child: const Text('Copy'),
-            ),
+            AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx, false)),
+            AbmButton(label: 'Copy', onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       ),
@@ -381,7 +374,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
       }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(snackText),
-        backgroundColor: const Color(0xFF16A34A),
+        backgroundColor: AbmTokens.success,
       ));
     } catch (e) {
       if (mounted) setState(() => _error = friendlyErrorMessage(e));
@@ -401,7 +394,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Cancel classes forward'),
+          title: Text('Cancel classes forward', style: AbmType.section),
           content: SizedBox(
             width: MediaQuery.sizeOf(ctx).width * 0.9 < 360 ? MediaQuery.sizeOf(ctx).width * 0.9 : 360,
             child: Column(
@@ -410,12 +403,13 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
               children: [
                 Text(
                   'Cancel $_classroom’s classes across future class days for the rest of the term. Records are kept and marked cancelled; attendance is disabled. (Holiday & already-cancelled days are untouched.)',
-                  style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
-                const Gap(6),
+                const SizedBox(height: AbmTokens.s8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
+                  activeThumbColor: AbmTokens.brand,
                   title: Text('Only every $weekday'),
                   subtitle: const Text('Off = every class day'),
                   value: sameWeekday,
@@ -424,6 +418,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
+                  activeThumbColor: AbmTokens.brand,
                   title: const Text('Include this day'),
                   value: includeThisDay,
                   onChanged: (v) => setLocal(() => includeThisDay = v),
@@ -432,12 +427,8 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: ElevatedButton.styleFrom(backgroundColor: context.colors.red, foregroundColor: Colors.white),
-              child: const Text('Cancel classes'),
-            ),
+            AbmButton(label: 'Keep', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx, false)),
+            AbmButton(label: 'Cancel classes', danger: true, onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       ),
@@ -522,23 +513,23 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
         final repeat = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            icon: const Icon(Icons.event_repeat, color: Color(0xFF2F855A), size: 28),
-            title: Text('Repeat every $weekday?'),
+            icon: const Icon(Icons.event_repeat, color: AbmTokens.success, size: 28),
+            title: Text('Repeat every $weekday?', style: AbmType.section),
             content: Text(
               'Make this the weekly pattern for $_classroom on $weekday. It fills '
               'every $weekday for the rest of ${widget.academicYear} — including '
               'months you plan later — and you can still hand-edit any single day.',
+              style: AbmType.body,
             ),
             actions: [
-              TextButton(
+              AbmButton(
+                label: 'Just this day',
+                kind: AbmButtonKind.text,
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Just this day'),
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2F855A), foregroundColor: Colors.white),
+              AbmButton(
+                label: 'Repeat weekly',
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Repeat weekly'),
               ),
             ],
           ),
@@ -564,7 +555,7 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
         Navigator.of(context).pop();
         messenger.showSnackBar(SnackBar(
           content: Text(successMsg),
-          backgroundColor: const Color(0xFF2F855A),
+          backgroundColor: AbmTokens.success,
         ));
       }
     } catch (e) {
@@ -590,13 +581,14 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('$_classroom · every $weekday'),
+          title: Text('$_classroom · every $weekday', style: AbmType.section),
           content: SizedBox(
             width: 380,
             child: periods.isEmpty
                 ? Text(
                     'No weekly pattern saved for $_classroom on $weekday yet. '
                     'Publish a day and tap "Repeat weekly" to create one.',
+                    style: AbmType.body,
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,
@@ -604,18 +596,18 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
                       for (final p in periods)
                         ListTile(
                           dense: true,
-                          leading: CircleAvatar(radius: 14, child: Text('${p.period}')),
-                          title: Text(p.subjectName.isEmpty ? '—' : p.subjectName),
+                          leading: CircleAvatar(radius: 14, backgroundColor: AbmTokens.brandSoft, child: Text('${p.period}', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700))),
+                          title: Text(p.subjectName.isEmpty ? '—' : p.subjectName, style: AbmType.name),
                           subtitle: Text([
                             if ((p.teacherName ?? '').isNotEmpty) p.teacherName!,
                             if (p.startTime.isNotEmpty || p.endTime.isNotEmpty) '${p.startTime}–${p.endTime}',
                             if (p.room.isNotEmpty) 'Room ${p.room}',
-                          ].where((s) => s.isNotEmpty).join(' · ')),
+                          ].where((s) => s.isNotEmpty).join(' · '), style: AbmType.secondary),
                         ),
                     ],
                   ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [AbmButton(label: 'Close', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx))],
         ),
       );
     } catch (e) {
@@ -629,8 +621,6 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final style = plannerStatusStyle(_data?.dayStatus ?? 'Planned');
 
     return Padding(
@@ -640,43 +630,43 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _header(colors, typography, style),
-            const Divider(height: 1),
+            _header(style),
+            const AbmHairline(),
             if (_loading)
               const Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())
             else
-              Flexible(child: _body(colors, typography)),
-            if (!_loading) _footer(colors, typography),
+              Flexible(child: _body()),
+            if (!_loading) _footer(),
           ],
         ),
       ),
     );
   }
 
-  Widget _header(ColorExtension colors, TypographyExtension typography, PlannerStatusStyle style) {
+  Widget _header(PlannerStatusStyle style) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s8, AbmTokens.s12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: style.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.all(AbmTokens.s8),
+            decoration: BoxDecoration(color: style.color.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
             child: Icon(style.icon, color: style.color, size: 20),
           ),
-          const Gap(12),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(DateFormat('EEEE, dd MMMM yyyy').format(widget.date),
-                    style: typography.bodyLargeSemiBold.copyWith(color: _maroon)),
+                    style: AbmType.section.copyWith(color: AbmTokens.brand)),
                 Text('${widget.shift}  •  ${style.label}',
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                    style: AbmType.secondary),
               ],
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(LucideIcons.moreVertical),
+            icon: const Icon(LucideIcons.moreVertical, color: AbmTokens.ink),
             onSelected: (v) async {
               if (v == 'holiday') {
                 Navigator.of(context).pop();
@@ -700,36 +690,40 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
               PopupMenuItem(value: 'cancel', child: Text('Cancel Day')),
             ],
           ),
-          IconButton(icon: const Icon(LucideIcons.x), onPressed: () => Navigator.of(context).pop()),
+          AbmIconButton(
+            icon: LucideIcons.x,
+            tooltip: 'Close',
+            onTap: () => Navigator.of(context).pop(),
+          ),
         ],
       ),
     );
   }
 
-  Widget _body(ColorExtension colors, TypographyExtension typography) {
+  Widget _body() {
     final classrooms = _data?.classrooms ?? const [];
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_error != null)
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: colors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
-              child: Text(_error!, style: typography.bodySmall.copyWith(color: colors.red)),
+              margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+              padding: const EdgeInsets.all(AbmTokens.s12),
+              decoration: const BoxDecoration(color: AbmTokens.dangerSoft, borderRadius: AbmTokens.br8),
+              child: Text(_error!, style: AbmType.secondary.copyWith(color: AbmTokens.danger)),
             ),
           Row(
             children: [
-              Text('Classroom', style: typography.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-              const Gap(12),
+              Text('Classroom', style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: classrooms.any((c) => c.name == _classroom) ? _classroom : null,
                   isExpanded: true,
-                  decoration: _fieldDecoration(colors),
+                  decoration: _dec(),
                   items: classrooms
                       .map((c) => DropdownMenuItem(value: c.name, child: Text(c.name)))
                       .toList(),
@@ -741,48 +735,48 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
               ),
             ],
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(AbmTokens.s8),
             decoration: BoxDecoration(
-              color: colors.background,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.border),
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br8,
+              border: Border.all(color: AbmTokens.hairline),
             ),
             child: Row(children: [
-              Icon(LucideIcons.info, size: 15, color: colors.textSecondary),
-              const Gap(8),
+              const Icon(LucideIcons.info, size: 15, color: AbmTokens.muted),
+              const SizedBox(width: AbmTokens.s8),
               Expanded(
                 child: Text(
                   'Edit a period’s subject or teacher below, then Save. Use the trash icon to delete a class; a cancel icon appears once a class is saved (use it if the class was already attended).',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
               ),
             ]),
           ),
-          const Gap(12),
-          for (int i = 0; i < _rows.length; i++) _periodCard(i, colors, typography),
-          const Gap(8),
-          TextButton.icon(
+          const SizedBox(height: AbmTokens.s12),
+          for (int i = 0; i < _rows.length; i++) _periodCard(i),
+          const SizedBox(height: AbmTokens.s8),
+          AbmButton(
+            label: 'Add Period',
+            kind: AbmButtonKind.text,
+            icon: LucideIcons.plus,
             onPressed: () => setState(_addRow),
-            icon: const Icon(LucideIcons.plus, size: 18),
-            label: const Text('Add Period'),
-            style: TextButton.styleFrom(foregroundColor: _maroon),
           ),
         ],
       ),
     );
   }
 
-  Widget _periodCard(int i, ColorExtension colors, TypographyExtension typography) {
+  Widget _periodCard(int i) {
     final row = _rows[i];
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         children: [
@@ -790,26 +784,28 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: _maroon.withValues(alpha: 0.1),
-                child: Text('${row.period}', style: typography.bodySmallSemiBold.copyWith(color: _maroon)),
+                backgroundColor: AbmTokens.brandSoft,
+                child: Text('${row.period}', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700)),
               ),
-              const Gap(10),
-              Text('Period ${row.period}', style: typography.bodyMediumSemiBold.copyWith(color: _maroon)),
+              const SizedBox(width: AbmTokens.s8),
+              Text('Period ${row.period}', style: AbmType.name.copyWith(color: AbmTokens.brand)),
               const Spacer(),
               if (_rows[i].existed)
-                IconButton(
-                  icon: Icon(LucideIcons.ban, size: 17, color: colors.textSecondary),
+                AbmIconButton(
+                  icon: LucideIcons.ban,
                   tooltip: 'Cancel this class (keep record)',
-                  onPressed: () => _cancelRow(i),
+                  color: AbmTokens.muted,
+                  onTap: () => _cancelRow(i),
                 ),
-              IconButton(
-                icon: Icon(LucideIcons.trash2, size: 18, color: colors.red),
+              AbmIconButton(
+                icon: LucideIcons.trash2,
                 tooltip: 'Delete this class',
-                onPressed: () => _deleteRow(i),
+                color: AbmTokens.danger,
+                onTap: () => _deleteRow(i),
               ),
             ],
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Row(
             children: [
               Expanded(
@@ -819,18 +815,18 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
                   key: ValueKey('subject-$_classroom-${row.period}'),
                   initialValue: _subjects.contains(row.subjectName) ? row.subjectName : null,
                   isExpanded: true,
-                  decoration: _fieldDecoration(colors, hint: 'Subject'),
+                  decoration: _dec(hint: 'Subject'),
                   items: _subjects.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
                   onChanged: (v) => setState(() => row.subjectName = v),
                 ),
               ),
-              const Gap(10),
+              const SizedBox(width: AbmTokens.s8),
               Expanded(
                 child: DropdownButtonFormField<String>(
                   key: ValueKey('teacher-$_classroom-${row.period}'),
                   initialValue: (_data?.teachers ?? []).any((t) => t.id == row.teacherId) ? row.teacherId : null,
                   isExpanded: true,
-                  decoration: _fieldDecoration(colors, hint: 'Teacher'),
+                  decoration: _dec(hint: 'Teacher'),
                   items: (_data?.teachers ?? [])
                       .map((t) => DropdownMenuItem(value: t.id, child: Text(t.fullName, overflow: TextOverflow.ellipsis)))
                       .toList(),
@@ -839,14 +835,14 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
               ),
             ],
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Row(
             children: [
-              Expanded(child: _timeField(row.start, 'Start', colors)),
-              const Gap(10),
-              Expanded(child: _timeField(row.end, 'End', colors)),
-              const Gap(10),
-              Expanded(child: TextField(controller: row.room, decoration: _fieldDecoration(colors, hint: 'Room'))),
+              Expanded(child: _timeField(row.start, 'Start')),
+              const SizedBox(width: AbmTokens.s8),
+              Expanded(child: _timeField(row.end, 'End')),
+              const SizedBox(width: AbmTokens.s8),
+              Expanded(child: TextField(controller: row.room, style: AbmType.body, decoration: _dec(hint: 'Room'))),
             ],
           ),
         ],
@@ -855,12 +851,13 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
   }
 
   // Tap-to-pick time field (opens a clock) that writes 24h "HH:mm".
-  Widget _timeField(TextEditingController controller, String label, ColorExtension colors) {
+  Widget _timeField(TextEditingController controller, String label) {
     return TextField(
       controller: controller,
       readOnly: true,
-      decoration: _fieldDecoration(colors, hint: label).copyWith(
-        prefixIcon: const Icon(LucideIcons.clock, size: 16, color: _maroon),
+      style: AbmType.body,
+      decoration: _dec(hint: label).copyWith(
+        prefixIcon: const Icon(LucideIcons.clock, size: 16, color: AbmTokens.brand),
       ),
       onTap: () => _pickTime(controller),
     );
@@ -890,43 +887,40 @@ class _DayTimetableEditorState extends ConsumerState<DayTimetableEditor> {
     return TimeOfDay(hour: h, minute: m);
   }
 
-  InputDecoration _fieldDecoration(ColorExtension colors, {String? hint}) => InputDecoration(
+  InputDecoration _dec({String? hint}) => InputDecoration(
         hintText: hint,
+        hintStyle: AbmType.secondary,
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: colors.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: colors.border)),
+        fillColor: AbmTokens.fill,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+        border: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.brand)),
       );
 
-  Widget _footer(ColorExtension colors, TypographyExtension typography) {
+  Widget _footer() {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+      padding: const EdgeInsets.all(AbmTokens.s16),
+      decoration: const BoxDecoration(border: AbmTokens.hairTop),
       child: Row(
         children: [
           Expanded(
-            child: OutlinedButton.icon(
+            child: AbmButton(
+              label: 'Save Draft',
+              kind: AbmButtonKind.secondary,
+              icon: LucideIcons.save,
+              expand: true,
               onPressed: _saving || _classroom == null ? null : () => _save(publish: false),
-              icon: const Icon(LucideIcons.save, size: 18),
-              label: const Text('Save Draft'),
-              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
             ),
           ),
-          const Gap(12),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
-            child: ElevatedButton.icon(
+            child: AbmButton(
+              label: _saving ? 'Saving…' : 'Publish',
+              icon: _saving ? null : LucideIcons.checkCircle2,
+              expand: true,
               onPressed: _saving || _classroom == null ? null : () => _save(publish: true),
-              icon: _saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(LucideIcons.checkCircle2, size: 18),
-              label: const Text('Publish'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2F855A),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
             ),
           ),
         ],

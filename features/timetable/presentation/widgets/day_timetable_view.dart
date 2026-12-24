@@ -1,14 +1,12 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/features/timetable/presentation/planner_status.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-
-const _maroon = Color(0xFF1B3D2F);
 
 /// Read-only, whole-day timetable grid — every class and period at a glance,
 /// laid out like a printed timetable (periods down, classes across). Opens as a
@@ -114,25 +112,26 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final size = MediaQuery.of(context).size;
     final isMobile = size.width < 600;
     return Dialog(
-      insetPadding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 32, vertical: isMobile ? 16 : 32),
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      insetPadding: EdgeInsets.symmetric(
+          horizontal: isMobile ? AbmTokens.s8 : AbmTokens.s32,
+          vertical: isMobile ? AbmTokens.s16 : AbmTokens.s32),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: 1000, maxHeight: size.height * 0.9),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _header(colors),
-            Divider(height: 1, color: colors.border),
-            Flexible(child: _body(colors, isMobile)),
+            _header(),
+            const AbmHairline(),
+            Flexible(child: _body(isMobile)),
             if (_hasGrid) ...[
-              Divider(height: 1, color: colors.border),
-              _footer(colors),
+              const AbmHairline(),
+              _footer(),
             ],
           ],
         ),
@@ -141,99 +140,89 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
   }
 
   // ── Header ────────────────────────────────────────────────────────────────
-  Widget _header(ColorExtension colors) {
-    final typography = context.typography;
+  Widget _header() {
     final status = _data?.isHoliday == true ? 'Holiday' : (_data?.dayStatus ?? 'Planned');
     final style = plannerStatusStyle(status);
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
-      color: _maroon.withValues(alpha: 0.04),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s12, AbmTokens.s16),
+      color: AbmTokens.brand.withValues(alpha: 0.04),
       child: Row(
         children: [
           Container(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(color: _maroon.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(LucideIcons.calendarDays, color: _maroon, size: 20),
+            decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+            child: const Icon(LucideIcons.calendarDays, color: AbmTokens.brand, size: 20),
           ),
-          const Gap(12),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(DateFormat('EEEE, dd MMMM yyyy').format(widget.date),
-                    style: typography.bodyLargeSemiBold.copyWith(color: _maroon), maxLines: 1, overflow: TextOverflow.ellipsis),
-                const Gap(3),
+                    style: AbmType.section.copyWith(color: AbmTokens.brand), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: AbmTokens.s4),
                 Row(
                   children: [
-                    _pill(widget.shift, _maroon),
-                    const Gap(6),
-                    _pill(style.label, style.color, icon: style.icon),
+                    AbmStatusPill(label: widget.shift, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s8),
+                    AbmStatusPill(label: style.label, color: style.color, icon: style.icon),
                   ],
                 ),
               ],
             ),
           ),
           if (widget.canEdit)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: TextButton.icon(
-                onPressed: _editDay,
-                icon: const Icon(LucideIcons.pencil, size: 16),
-                label: const Text('Edit'),
-                style: TextButton.styleFrom(foregroundColor: _maroon),
-              ),
+            AbmButton(
+              label: 'Edit',
+              kind: AbmButtonKind.text,
+              icon: LucideIcons.pencil,
+              onPressed: _editDay,
             ),
-          IconButton(
-            icon: const Icon(LucideIcons.x, size: 20),
-            color: colors.textSecondary,
-            onPressed: () => Navigator.of(context).pop(),
+          AbmIconButton(
+            icon: LucideIcons.x,
+            tooltip: 'Close',
+            color: AbmTokens.muted,
+            onTap: () => Navigator.of(context).pop(),
           ),
         ],
       ),
     );
   }
 
-  Widget _pill(String text, Color color, {IconData? icon}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 11, color: color), const Gap(4)],
-          Text(text, style: context.typography.bodySmall.copyWith(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
-  }
-
   // ── Body ──────────────────────────────────────────────────────────────────
-  Widget _body(ColorExtension colors, bool isMobile) {
+  Widget _body(bool isMobile) {
     if (_loading) return const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator()));
-    if (_error != null) return _empty(colors, LucideIcons.alertTriangle, 'Couldn’t load', _error!);
+    if (_error != null) {
+      return AbmEmpty(icon: LucideIcons.alertTriangle, title: 'Couldn’t load', message: _error!);
+    }
 
     final data = _data;
     if (data == null || !data.isPlanned) {
-      return _empty(colors, LucideIcons.calendarX, 'Not a class day', 'This date isn’t planned for ${widget.shift}.');
+      return AbmEmpty(
+        icon: LucideIcons.calendarX,
+        title: 'Not a class day',
+        message: 'This date isn’t planned for ${widget.shift}.',
+      );
     }
     if (data.isHoliday) {
-      return _empty(colors, LucideIcons.ban, 'Holiday', 'No classes are scheduled on this day.');
+      return const AbmEmpty(
+        icon: LucideIcons.ban,
+        title: 'Holiday',
+        message: 'No classes are scheduled on this day.',
+      );
     }
 
     final periods = data.periods;
     if (periods.isEmpty) {
-      return _empty(
-        colors, LucideIcons.coffee, 'No timetable yet',
-        widget.canEdit ? 'This day is planned but empty. Tap Edit to build its timetable.' : 'No periods have been added for this day.',
-        action: widget.canEdit
-            ? ElevatedButton.icon(
-                onPressed: _editDay,
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Build timetable'),
-                style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
-              )
-            : null,
+      return AbmEmpty(
+        icon: LucideIcons.coffee,
+        title: 'No timetable yet',
+        message: widget.canEdit
+            ? 'This day is planned but empty. Tap Edit to build its timetable.'
+            : 'No periods have been added for this day.',
+        actionLabel: widget.canEdit ? 'Build timetable' : null,
+        onAction: widget.canEdit ? _editDay : null,
       );
     }
 
@@ -271,7 +260,7 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _periodLabel(n, timeOf[n] ?? '', periodColW),
-                    for (final c in classes) _gridCell(cell['$c|$n'], c, classColW, colors),
+                    for (final c in classes) _gridCell(cell['$c|$n'], c, classColW),
                   ],
                 ),
               ),
@@ -290,8 +279,9 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
         width: w,
         height: 44,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: _maroon, border: Border(right: BorderSide(color: Colors.white.withValues(alpha: 0.15)))),
-        child: const Icon(LucideIcons.clock, size: 15, color: Colors.white),
+        decoration: BoxDecoration(
+            color: AbmTokens.brand, border: Border(right: BorderSide(color: AbmTokens.onBrand.withValues(alpha: 0.15)))),
+        child: const Icon(LucideIcons.clock, size: 15, color: AbmTokens.onBrand),
       );
 
   Widget _classHeader(String name, double w) => Container(
@@ -299,45 +289,43 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
         height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _maroon,
-          border: Border(left: BorderSide(color: Colors.white.withValues(alpha: 0.12))),
+          color: AbmTokens.brand,
+          border: Border(left: BorderSide(color: AbmTokens.onBrand.withValues(alpha: 0.12))),
         ),
         child: Text(name,
-            style: context.typography.bodyMediumSemiBold.copyWith(color: Colors.white),
+            style: AbmType.name.copyWith(color: AbmTokens.onBrand),
             maxLines: 1, overflow: TextOverflow.ellipsis),
       );
 
   Widget _periodLabel(int n, String time, double w) {
-    final colors = context.colors;
     return Container(
       width: w,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s8, horizontal: AbmTokens.s4),
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _maroon.withValues(alpha: 0.06),
-        border: Border(top: BorderSide(color: colors.border), right: BorderSide(color: colors.border)),
+      decoration: const BoxDecoration(
+        color: AbmTokens.brandSoft,
+        border: Border(top: AbmTokens.hairSide, right: AbmTokens.hairSide),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('P$n', style: context.typography.bodyMediumSemiBold.copyWith(color: _maroon)),
+          Text('P$n', style: AbmType.name.copyWith(color: AbmTokens.brand)),
           if (time.isNotEmpty) ...[
-            const Gap(2),
-            Text(time, textAlign: TextAlign.center, style: context.typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 9.5)),
+            const SizedBox(height: 2),
+            Text(time, textAlign: TextAlign.center, style: AbmType.tiny),
           ],
         ],
       ),
     );
   }
 
-  Widget _gridCell(DayPeriod? p, String cls, double w, ColorExtension colors) {
-    final typography = context.typography;
+  Widget _gridCell(DayPeriod? p, String cls, double w) {
     if (p == null || p.subjectName.isEmpty) {
       return Container(
         width: w,
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border), left: BorderSide(color: colors.border))),
+        decoration: const BoxDecoration(border: Border(top: AbmTokens.hairSide, left: AbmTokens.hairSide)),
         alignment: Alignment.center,
-        child: Text('—', style: typography.bodySmall.copyWith(color: colors.textSecondary.withValues(alpha: 0.4))),
+        child: Text('—', style: AbmType.secondary.copyWith(color: AbmTokens.muted.withValues(alpha: 0.4))),
       );
     }
     final cancelled = p.status == 'Cancelled';
@@ -347,13 +335,10 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
       onTap: tappable ? () => _editClass(cls) : null,
       child: Container(
         width: w,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 6),
         decoration: BoxDecoration(
-          color: cancelled ? colors.background.withValues(alpha: 0.5) : style.color.withValues(alpha: 0.06),
-          border: Border(
-            top: BorderSide(color: colors.border),
-            left: BorderSide(color: colors.border),
-          ),
+          color: cancelled ? AbmTokens.fill.withValues(alpha: 0.5) : style.color.withValues(alpha: 0.06),
+          border: const Border(top: AbmTokens.hairSide, left: AbmTokens.hairSide),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -364,29 +349,27 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: typography.bodyMediumSemiBold.copyWith(
-                color: cancelled ? colors.textSecondary : _maroon,
+              style: AbmType.name.copyWith(
+                color: cancelled ? AbmTokens.muted : AbmTokens.brand,
                 decoration: cancelled ? TextDecoration.lineThrough : null,
                 height: 1.1,
               ),
             ),
             if ((p.teacherName ?? '').isNotEmpty) ...[
-              const Gap(3),
+              const SizedBox(height: 3),
               Text(
                 p.teacherName!,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: typography.bodySmall.copyWith(
-                  color: colors.textSecondary,
-                  fontSize: 10.5,
+                style: AbmType.tiny.copyWith(
                   decoration: cancelled ? TextDecoration.lineThrough : null,
                 ),
               ),
             ],
             if (cancelled) ...[
-              const Gap(3),
-              Text('Cancelled', style: typography.bodySmall.copyWith(color: style.color, fontSize: 9, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              Text('Cancelled', style: AbmType.tiny.copyWith(color: style.color, fontWeight: FontWeight.w600)),
             ],
           ],
         ),
@@ -394,38 +377,25 @@ class _DayTimetableViewState extends ConsumerState<DayTimetableView> {
     );
   }
 
-  Widget _footer(ColorExtension colors) {
+  Widget _footer() {
     final tappable = widget.canEdit && widget.onEditClass != null;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
       child: Row(
         children: [
-          Icon(LucideIcons.info, size: 13, color: colors.textSecondary),
-          const Gap(6),
+          const Icon(LucideIcons.info, size: 13, color: AbmTokens.muted),
+          const SizedBox(width: AbmTokens.s8),
           Expanded(
             child: Text(
               tappable ? 'Tap any class column to edit that class’s timetable.' : 'Read-only timetable view.',
-              style: context.typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11),
+              style: AbmType.tiny,
             ),
           ),
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close', style: TextStyle(color: _maroon))),
-        ],
-      ),
-    );
-  }
-
-  Widget _empty(ColorExtension colors, IconData icon, String title, String subtitle, {Widget? action}) {
-    return Padding(
-      padding: const EdgeInsets.all(40),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 44, color: colors.textSecondary.withValues(alpha: 0.4)),
-          const Gap(12),
-          Text(title, style: context.typography.bodyLargeSemiBold.copyWith(color: colors.textSecondary)),
-          const Gap(4),
-          Text(subtitle, textAlign: TextAlign.center, style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
-          if (action != null) ...[const Gap(16), action],
+          AbmButton(
+            label: 'Close',
+            kind: AbmButtonKind.text,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ],
       ),
     );

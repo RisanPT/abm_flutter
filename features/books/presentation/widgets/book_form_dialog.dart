@@ -1,13 +1,13 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/class_sort.dart';
 import 'package:abm_madrasa/features/books/domain/book_model.dart';
 import 'package:abm_madrasa/features/books/presentation/book_controller.dart';
 import 'package:abm_madrasa/features/students/domain/classroom_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class BookFormDialog extends ConsumerStatefulWidget {
@@ -133,21 +133,19 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(isEdit ? 'Book updated successfully' : 'Book added successfully'),
-          backgroundColor: const Color(0xFF0F4A3A),
+          backgroundColor: AbmTokens.success,
         ),
       );
     } else {
       final err = ref.read(bookControllerProvider).errorMessage ?? 'Operation failed';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err), backgroundColor: Colors.red.shade700),
+        SnackBar(content: Text(err), backgroundColor: AbmTokens.danger),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final isEdit = widget.initialBook != null;
 
     final classroomsAsync = ref.watch(classroomControllerProvider);
@@ -168,13 +166,13 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
     }
 
     return Dialog(
-      backgroundColor: colors.cardBackground,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680, maxHeight: 720),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AbmTokens.s24),
           child: Form(
             key: _formKey,
             child: Column(
@@ -184,40 +182,41 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0F4A3A).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
+                      padding: const EdgeInsets.all(AbmTokens.s8),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brandSoft,
+                        borderRadius: AbmTokens.br8,
                       ),
                       child: Icon(
                         isEdit ? LucideIcons.edit3 : LucideIcons.bookPlus,
-                        color: const Color(0xFF0F4A3A),
-                        size: 24,
+                        color: AbmTokens.brand,
+                        size: 22,
                       ),
                     ),
-                    const Gap(14),
+                    const SizedBox(width: AbmTokens.s12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(isEdit ? 'Edit Book Record' : 'Add Book to Class Curriculum', style: typography.h4),
-                          const Gap(2),
+                          Text(isEdit ? 'Edit Book Record' : 'Add Book to Class Curriculum', style: AbmType.section),
+                          const SizedBox(height: 2),
                           Text(
                             'Link book directly with madrasa classes, set price and manage stock',
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                            style: AbmType.secondary,
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(LucideIcons.x, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
+                    AbmIconButton(
+                      icon: LucideIcons.x,
+                      tooltip: 'Close',
+                      onTap: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const Gap(16),
-                Divider(height: 1, color: colors.border),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
+                const AbmHairline(),
+                const SizedBox(height: AbmTokens.s16),
 
                 // Form Scrollable Body
                 Expanded(
@@ -228,14 +227,15 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                         // Title
                         TextFormField(
                           controller: _titleController,
-                          decoration: const InputDecoration(
-                            labelText: 'Book Title *',
-                            hintText: 'e.g. Noorani Qaida, Fiqh Al-Muyassar Part 1',
-                            prefixIcon: Icon(LucideIcons.book),
+                          style: AbmType.body,
+                          decoration: _dec(
+                            label: 'Book Title *',
+                            hint: 'e.g. Noorani Qaida, Fiqh Al-Muyassar Part 1',
+                            icon: LucideIcons.book,
                           ),
                           validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter book title' : null,
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Class / Grade Linkage & Code
                         Row(
@@ -245,9 +245,10 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                               flex: 3,
                               child: DropdownButtonFormField<String>(
                                 initialValue: _selectedGrade,
-                                decoration: const InputDecoration(
-                                  labelText: 'Linked Class *',
-                                  prefixIcon: Icon(LucideIcons.graduationCap),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'Linked Class *',
+                                  icon: LucideIcons.graduationCap,
                                 ),
                                 items: [
                                   const DropdownMenuItem(
@@ -279,22 +280,23 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                                 },
                               ),
                             ),
-                            const Gap(14),
+                            const SizedBox(width: AbmTokens.s12),
                             // Book Code
                             Expanded(
                               flex: 2,
                               child: TextFormField(
                                 controller: _codeController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Book Code / SKU',
-                                  hintText: 'e.g. BK-101',
-                                  prefixIcon: Icon(LucideIcons.tag),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'Book Code / SKU',
+                                  hint: 'e.g. BK-101',
+                                  icon: LucideIcons.tag,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Subject & ISBN
                         Row(
@@ -303,9 +305,10 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                               child: DropdownButtonFormField<String>(
                                 key: ValueKey('subject_${_selectedGrade}_$_selectedSubject'),
                                 initialValue: _selectedSubject,
-                                decoration: const InputDecoration(
-                                  labelText: 'Subject / Category',
-                                  prefixIcon: Icon(LucideIcons.folder),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'Subject / Category',
+                                  icon: LucideIcons.folder,
                                 ),
                                 items: availableSubjects
                                     .map((s) => DropdownMenuItem(value: s, child: Text(s)))
@@ -315,20 +318,21 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                                 },
                               ),
                             ),
-                            const Gap(14),
+                            const SizedBox(width: AbmTokens.s12),
                             Expanded(
                               child: TextFormField(
                                 controller: _isbnController,
-                                decoration: const InputDecoration(
-                                  labelText: 'ISBN / Barcode',
-                                  hintText: 'Optional ISBN',
-                                  prefixIcon: Icon(LucideIcons.hash),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'ISBN / Barcode',
+                                  hint: 'Optional ISBN',
+                                  icon: LucideIcons.hash,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Price & Stock
                         Row(
@@ -336,14 +340,15 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                             Expanded(
                               child: TextFormField(
                                 controller: _priceController,
+                                style: AbmType.body,
                                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 inputFormatters: [
                                   FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
                                 ],
-                                decoration: const InputDecoration(
-                                  labelText: 'Price (SAR) *',
-                                  hintText: '0.00',
-                                  prefixIcon: Icon(LucideIcons.tag),
+                                decoration: _dec(
+                                  label: 'Price (SAR) *',
+                                  hint: '0.00',
+                                  icon: LucideIcons.tag,
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().isEmpty) return 'Price is required';
@@ -353,18 +358,19 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                                 },
                               ),
                             ),
-                            const Gap(14),
+                            const SizedBox(width: AbmTokens.s12),
                             Expanded(
                               child: TextFormField(
                                 controller: _stockController,
+                                style: AbmType.body,
                                 keyboardType: TextInputType.number,
                                 inputFormatters: [
                                   FilteringTextInputFormatter.digitsOnly,
                                 ],
-                                decoration: const InputDecoration(
-                                  labelText: 'Stock Quantity *',
-                                  hintText: 'e.g. 50',
-                                  prefixIcon: Icon(LucideIcons.boxes),
+                                decoration: _dec(
+                                  label: 'Stock Quantity *',
+                                  hint: 'e.g. 50',
+                                  icon: LucideIcons.boxes,
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().isEmpty) return 'Stock is required';
@@ -376,7 +382,7 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                             ),
                           ],
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Author & Publisher
                         Row(
@@ -384,47 +390,51 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                             Expanded(
                               child: TextFormField(
                                 controller: _authorController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Author / Compiler',
-                                  hintText: 'e.g. Sheikh Noor',
-                                  prefixIcon: Icon(LucideIcons.user),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'Author / Compiler',
+                                  hint: 'e.g. Sheikh Noor',
+                                  icon: LucideIcons.user,
                                 ),
                               ),
                             ),
-                            const Gap(14),
+                            const SizedBox(width: AbmTokens.s12),
                             Expanded(
                               child: TextFormField(
                                 controller: _publisherController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Publisher',
-                                  hintText: 'e.g. Darul Kutub',
-                                  prefixIcon: Icon(LucideIcons.building2),
+                                style: AbmType.body,
+                                decoration: _dec(
+                                  label: 'Publisher',
+                                  hint: 'e.g. Darul Kutub',
+                                  icon: LucideIcons.building2,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Edition
                         TextFormField(
                           controller: _editionController,
-                          decoration: const InputDecoration(
-                            labelText: 'Edition / Year',
-                            hintText: 'e.g. 3rd Edition, 2024',
-                            prefixIcon: Icon(LucideIcons.bookmark),
+                          style: AbmType.body,
+                          decoration: _dec(
+                            label: 'Edition / Year',
+                            hint: 'e.g. 3rd Edition, 2024',
+                            icon: LucideIcons.bookmark,
                           ),
                         ),
-                        const Gap(14),
+                        const SizedBox(height: AbmTokens.s12),
 
                         // Description
                         TextFormField(
                           controller: _descriptionController,
+                          style: AbmType.body,
                           maxLines: 3,
-                          decoration: const InputDecoration(
-                            labelText: 'Description / Notes',
-                            hintText: 'Curriculum syllabus details or usage guide',
-                            prefixIcon: Icon(LucideIcons.fileText),
+                          decoration: _dec(
+                            label: 'Description / Notes',
+                            hint: 'Curriculum syllabus details or usage guide',
+                            icon: LucideIcons.fileText,
                           ),
                         ),
                       ],
@@ -432,32 +442,24 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
                   ),
                 ),
 
-                const Gap(16),
-                Divider(height: 1, color: colors.border),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
+                const AbmHairline(),
+                const SizedBox(height: AbmTokens.s16),
 
                 // Buttons
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    OutlinedButton(
+                    AbmButton(
+                      label: 'Cancel',
+                      kind: AbmButtonKind.secondary,
                       onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
                     ),
-                    const Gap(12),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F4A3A),
-                      ),
+                    const SizedBox(width: AbmTokens.s12),
+                    AbmButton(
+                      label: _isSaving ? 'Saving…' : (isEdit ? 'Save Changes' : 'Link Book to Class'),
+                      icon: _isSaving ? null : LucideIcons.check,
                       onPressed: _isSaving ? null : _submit,
-                      icon: _isSaving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(LucideIcons.check, size: 16),
-                      label: Text(_isSaving ? 'Saving...' : (isEdit ? 'Save Changes' : 'Link Book to Class')),
                     ),
                   ],
                 ),
@@ -468,4 +470,27 @@ class _BookFormDialogState extends ConsumerState<BookFormDialog> {
       ),
     );
   }
+
+  InputDecoration _dec({required String label, String? hint, IconData? icon}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: icon != null ? Icon(icon, size: 18, color: AbmTokens.muted) : null,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        labelStyle: AbmType.secondary,
+        floatingLabelStyle: AbmType.secondary.copyWith(color: AbmTokens.brand),
+        hintStyle: AbmType.secondary,
+        border: OutlineInputBorder(
+            borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.brand)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.danger)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.danger)),
+        errorStyle: AbmType.tiny.copyWith(color: AbmTokens.danger),
+        contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+      );
 }

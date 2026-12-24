@@ -2,20 +2,20 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/features/homework/data/homework_repository.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/widgets/abm_ui.dart' show AbmPaginationBar;
 import 'package:abm_madrasa/shared/widgets/confirm_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -55,8 +55,6 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final user = ref.watch(authControllerProvider).value;
     final isStudent = user?.role == AppRoles.student;
     final canManage = _canManage(user?.role);
@@ -72,401 +70,346 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     );
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        children: [
-          ABMPageHeader(
-            title: 'Homework',
-            subtitle: isStudent ? 'Assignments for your class' : 'Post and track class assignments',
-            showBackButton: false,
-            compact: true,
-            actions: [
-              if (canManage && !context.isMobile) ...[
-                FilledButton.icon(
-                  onPressed: () => _showForm(context),
-                  icon: const Icon(LucideIcons.plus, size: 16),
-                  label: const Text('New Homework'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.secondary,
-                    foregroundColor: colors.primary,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-                const Gap(8),
-              ],
-              IconButton(
-                onPressed: () {
-                  ref.invalidate(homeworkPageProvider);
-                  ref.invalidate(homeworkListProvider);
-                },
-                icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-                tooltip: 'Refresh Homework',
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: 'Homework',
+        subtitle: isStudent ? 'Assignments for your class' : 'Post and track class assignments',
+        actions: [
+          if (canManage && !context.isMobile)
+            AbmIconButton(
+              icon: LucideIcons.plus,
+              tooltip: 'New Homework',
+              onTap: () => _showForm(context),
+            ),
+          AbmIconButton(
+            icon: LucideIcons.refreshCw,
+            tooltip: 'Refresh Homework',
+            onTap: () {
+              ref.invalidate(homeworkPageProvider);
+              ref.invalidate(homeworkListProvider);
+            },
           ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async {
-                ref.invalidate(homeworkPageProvider);
-                ref.invalidate(homeworkListProvider);
-              },
-              child: hwAsync.when(
-                data: (pagedResult) {
-                  final allItems = pagedResult.items;
+        ],
+      ),
+      body: RefreshIndicator(
+        color: AbmTokens.brand,
+        onRefresh: () async {
+          ref.invalidate(homeworkPageProvider);
+          ref.invalidate(homeworkListProvider);
+        },
+        child: hwAsync.when(
+          data: (pagedResult) {
+            final allItems = pagedResult.items;
 
-                  // Compute KPIs
-                  final now = DateTime.now();
-                  int dueThisWeek = 0;
-                  int overdueCount = 0;
-                  final subjectSet = <String>{};
+            // Compute KPIs
+            final now = DateTime.now();
+            int dueThisWeek = 0;
+            int overdueCount = 0;
+            final subjectSet = <String>{};
 
-                  for (final item in allItems) {
-                    if (item.subject.isNotEmpty) subjectSet.add(item.subject);
-                    if (item.dueDate != null) {
-                      final diff = item.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays;
-                      if (diff < 0) {
-                        overdueCount++;
-                      } else if (diff <= 7) {
-                        dueThisWeek++;
-                      }
-                    }
-                  }
+            for (final item in allItems) {
+              if (item.subject.isNotEmpty) subjectSet.add(item.subject);
+              if (item.dueDate != null) {
+                final diff = item.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays;
+                if (diff < 0) {
+                  overdueCount++;
+                } else if (diff <= 7) {
+                  dueThisWeek++;
+                }
+              }
+            }
 
-                  // Apply client-side search & status filtering
-                  final filtered = allItems.where((hw) {
-                    final matchesSearch = _searchQuery.isEmpty ||
-                        hw.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                        hw.subject.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                        hw.description.toLowerCase().contains(_searchQuery.toLowerCase());
+            // Apply client-side search & status filtering
+            final filtered = allItems.where((hw) {
+              final matchesSearch = _searchQuery.isEmpty ||
+                  hw.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                  hw.subject.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                  hw.description.toLowerCase().contains(_searchQuery.toLowerCase());
 
-                    bool matchesStatus = true;
-                    if (_statusFilter == 'Active' && hw.dueDate != null) {
-                      matchesStatus = hw.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays >= 0;
-                    } else if (_statusFilter == 'Overdue' && hw.dueDate != null) {
-                      matchesStatus = hw.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays < 0;
-                    }
+              bool matchesStatus = true;
+              if (_statusFilter == 'Active' && hw.dueDate != null) {
+                matchesStatus = hw.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays >= 0;
+              } else if (_statusFilter == 'Overdue' && hw.dueDate != null) {
+                matchesStatus = hw.dueDate!.difference(DateTime(now.year, now.month, now.day)).inDays < 0;
+              }
 
-                    return matchesSearch && matchesStatus;
-                  }).toList();
+              return matchesSearch && matchesStatus;
+            }).toList();
 
-                  return Scrollbar(
-                    controller: _scrollController,
-                    thumbVisibility: true,
-                    trackVisibility: true,
-                    child: ListView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
-                      children: [
-                        // Top KPI Stat Cards
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final isWide = constraints.maxWidth > 700;
-                            final kpis = [
-                              _HomeworkKpiCard(
-                                title: 'Total Tasks',
-                                value: '${pagedResult.total}',
-                                subtext: '${subjectSet.length} subjects covered',
-                                icon: LucideIcons.bookMarked,
-                                color: const Color(0xFF2563EB),
-                                badge: 'Assignments',
-                              ),
-                              _HomeworkKpiCard(
-                                title: 'Due This Week',
-                                value: '$dueThisWeek',
-                                subtext: 'Upcoming deadlines',
-                                icon: LucideIcons.calendarCheck,
-                                color: const Color(0xFF059669),
-                                badge: '$dueThisWeek Priority',
-                              ),
-                              _HomeworkKpiCard(
-                                title: 'Past Deadline',
-                                value: '$overdueCount',
-                                subtext: overdueCount == 0 ? 'No overdue tasks' : 'Requires follow-up',
-                                icon: LucideIcons.alertTriangle,
-                                color: overdueCount == 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
-                                badge: overdueCount == 0 ? 'Clear' : '$overdueCount Overdue',
-                              ),
-                            ];
-
-                            if (isWide) {
-                              return Row(
-                                children: [
-                                  for (int i = 0; i < kpis.length; i++) ...[
-                                    if (i > 0) const Gap(12),
-                                    Expanded(child: kpis[i]),
-                                  ],
-                                ],
-                              );
-                            }
-                            return Column(
-                              children: [
-                                for (int i = 0; i < kpis.length; i++) ...[
-                                  if (i > 0) const Gap(8),
-                                  kpis[i],
-                                ],
-                              ],
-                            );
-                          },
+            return Scrollbar(
+              controller: _scrollController,
+              thumbVisibility: true,
+              trackVisibility: true,
+              child: ListView(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 100),
+                children: [
+                  // Top KPI stats
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth > 700;
+                      final kpis = [
+                        _HomeworkKpiCard(
+                          title: 'Total Tasks',
+                          value: '${pagedResult.total}',
+                          subtext: '${subjectSet.length} subjects covered',
+                          icon: LucideIcons.bookMarked,
+                          color: AbmTokens.brand,
+                          badge: 'Assignments',
                         ),
+                        _HomeworkKpiCard(
+                          title: 'Due This Week',
+                          value: '$dueThisWeek',
+                          subtext: 'Upcoming deadlines',
+                          icon: LucideIcons.calendarCheck,
+                          color: AbmTokens.success,
+                          badge: '$dueThisWeek Priority',
+                        ),
+                        _HomeworkKpiCard(
+                          title: 'Past Deadline',
+                          value: '$overdueCount',
+                          subtext: overdueCount == 0 ? 'No overdue tasks' : 'Requires follow-up',
+                          icon: LucideIcons.alertTriangle,
+                          color: overdueCount == 0 ? AbmTokens.success : AbmTokens.danger,
+                          badge: overdueCount == 0 ? 'Clear' : '$overdueCount Overdue',
+                        ),
+                      ];
 
-                        const Gap(14),
+                      if (isWide) {
+                        return Row(
+                          children: [
+                            for (int i = 0; i < kpis.length; i++) ...[
+                              if (i > 0) const SizedBox(width: AbmTokens.s12),
+                              Expanded(child: kpis[i]),
+                            ],
+                          ],
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (int i = 0; i < kpis.length; i++) ...[
+                            if (i > 0) const SizedBox(height: AbmTokens.s8),
+                            kpis[i],
+                          ],
+                        ],
+                      );
+                    },
+                  ),
 
-                        // Search and Filter Toolbar
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: colors.cardBackground,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                                      decoration: InputDecoration(
-                                        hintText: 'Search by title, subject, or description...',
-                                        prefixIcon: const Icon(LucideIcons.search, size: 18),
-                                        filled: true,
-                                        fillColor: Colors.white,
-                                        border: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: BorderSide(color: colors.border),
-                                        ),
-                                        enabledBorder: OutlineInputBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          borderSide: BorderSide(color: colors.border),
-                                        ),
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                                      ),
-                                    ),
-                                  ),
-                                  if (_searchQuery.isNotEmpty || _classFilter != 'All' || _shiftFilter != 'All' || _statusFilter != 'All') ...[
-                                    const Gap(8),
-                                    TextButton.icon(
-                                      onPressed: () {
-                                        setState(() {
-                                          _searchQuery = '';
-                                          _classFilter = 'All';
-                                          _shiftFilter = 'All';
-                                          _statusFilter = 'All';
-                                          _page = 1;
-                                        });
-                                      },
-                                      icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                                      label: const Text('Reset', style: TextStyle(fontSize: 12)),
-                                    ),
-                                  ],
-                                ],
+                  const SizedBox(height: AbmTokens.s12),
+
+                  // Search and Filter Toolbar
+                  Container(
+                    padding: const EdgeInsets.all(AbmTokens.s12),
+                    decoration: BoxDecoration(
+                      color: AbmTokens.canvas,
+                      borderRadius: AbmTokens.br12,
+                      border: AbmTokens.hairAll,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                                style: AbmType.body,
+                                decoration: InputDecoration(
+                                  hintText: 'Search by title, subject, or description...',
+                                  hintStyle: AbmType.secondary,
+                                  prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+                                  filled: true,
+                                  fillColor: AbmTokens.fill,
+                                  border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                  enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                  focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand)),
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: 10),
+                                ),
                               ),
-                              const Gap(10),
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (canManage)
-                                    SizedBox(
-                                      width: 170,
-                                      child: DropdownButtonFormField<String>(
-                                        initialValue: _classFilter,
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          labelText: 'Class / Grade',
-                                          filled: true,
-                                          fillColor: Colors.white,
-                                          prefixIcon: const Icon(LucideIcons.graduationCap, size: 16),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                            borderSide: BorderSide(color: colors.border),
-                                          ),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(10),
-                                            borderSide: BorderSide(color: colors.border),
-                                          ),
-                                        ),
-                                        items: classOptions
-                                            .map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12))))
-                                            .toList(),
-                                        onChanged: (val) {
-                                          if (val != null) {
-                                            setState(() {
-                                              _classFilter = val;
-                                              _page = 1;
-                                            });
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                  if (canManage)
-                                    SegmentedButton<String>(
-                                      segments: const [
-                                        ButtonSegment(value: 'All', label: Text('All Shifts', style: TextStyle(fontSize: 11))),
-                                        ButtonSegment(value: 'Shift-1', label: Text('Shift-1', style: TextStyle(fontSize: 11))),
-                                        ButtonSegment(value: 'Shift-2', label: Text('Shift-2', style: TextStyle(fontSize: 11))),
-                                      ],
-                                      selected: {_shiftFilter},
-                                      onSelectionChanged: (set) => setState(() {
-                                        _shiftFilter = set.first;
-                                        _page = 1;
-                                      }),
-                                      style: const ButtonStyle(
-                                        visualDensity: VisualDensity.compact,
-                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                    ),
-                                  SegmentedButton<String>(
-                                    segments: const [
-                                      ButtonSegment(value: 'All', label: Text('All Tasks', style: TextStyle(fontSize: 11))),
-                                      ButtonSegment(value: 'Active', label: Text('Active', style: TextStyle(fontSize: 11))),
-                                      ButtonSegment(value: 'Overdue', label: Text('Overdue', style: TextStyle(fontSize: 11))),
-                                    ],
-                                    selected: {_statusFilter},
-                                    onSelectionChanged: (set) => setState(() => _statusFilter = set.first),
-                                    style: const ButtonStyle(
-                                      visualDensity: VisualDensity.compact,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                  ),
-                                ],
+                            ),
+                            if (_searchQuery.isNotEmpty || _classFilter != 'All' || _shiftFilter != 'All' || _statusFilter != 'All') ...[
+                              const SizedBox(width: AbmTokens.s8),
+                              AbmButton(
+                                label: 'Reset',
+                                kind: AbmButtonKind.text,
+                                icon: LucideIcons.rotateCcw,
+                                onPressed: () {
+                                  setState(() {
+                                    _searchQuery = '';
+                                    _classFilter = 'All';
+                                    _shiftFilter = 'All';
+                                    _statusFilter = 'All';
+                                    _page = 1;
+                                  });
+                                },
                               ),
                             ],
-                          ),
+                          ],
                         ),
-
-                        const Gap(16),
-
-                        // Header counts
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        const SizedBox(height: AbmTokens.s12),
+                        Wrap(
+                          spacing: AbmTokens.s8,
+                          runSpacing: AbmTokens.s8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              filtered.isEmpty
-                                  ? 'No homework assignments'
-                                  : 'Assignments (${filtered.length})',
-                              style: typography.bodyMediumSemiBold,
-                            ),
-                            if (_classFilter != 'All')
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'Class: $_classFilter',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary),
-                                ),
-                              ),
-                          ],
-                        ),
-
-                        const Gap(10),
-
-                        if (filtered.isEmpty)
-                          Container(
-                            padding: const EdgeInsets.all(40),
-                            alignment: Alignment.center,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.08),
-                                    shape: BoxShape.circle,
+                            if (canManage)
+                              SizedBox(
+                                width: 170,
+                                child: DropdownButtonFormField<String>(
+                                  initialValue: _classFilter,
+                                  style: AbmType.body,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    labelText: 'Class / Grade',
+                                    labelStyle: AbmType.secondary,
+                                    filled: true,
+                                    fillColor: AbmTokens.fill,
+                                    prefixIcon: const Icon(LucideIcons.graduationCap, size: 16, color: AbmTokens.muted),
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                                    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                    focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand)),
                                   ),
-                                  child: Icon(LucideIcons.bookMarked, size: 36, color: colors.primary),
-                                ),
-                                const Gap(12),
-                                Text('No assignments found', style: typography.bodyLargeSemiBold),
-                                const Gap(6),
-                                Text(
-                                  isStudent
-                                      ? 'No homework has been assigned for your selection.'
-                                      : 'Try adjusting filters or tap "New Homework" to post one.',
-                                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          )
-                        else ...[
-                          for (final hw in filtered) ...[
-                            _HomeworkCard(
-                              hw: hw,
-                              canManage: canManage,
-                              isStudent: isStudent,
-                              onToggleDone: (done) => _toggleDone(hw, done),
-                              onEdit: () => _showForm(context, existing: hw),
-                              onDelete: () => _delete(hw),
-                            ),
-                            const Gap(12),
-                          ],
-                          if (pagedResult.totalPages > 1) ...[
-                            const Gap(8),
-                            Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 420),
-                                child: AbmPaginationBar(
-                                  page: pagedResult.page,
-                                  totalPages: pagedResult.totalPages,
-                                  total: pagedResult.total,
-                                  onPage: (p) {
-                                    setState(() => _page = p);
-                                    _scrollController.animateTo(
-                                      0,
-                                      duration: const Duration(milliseconds: 250),
-                                      curve: Curves.easeOut,
-                                    );
+                                  items: classOptions
+                                      .map((c) => DropdownMenuItem(value: c, child: Text(c, style: AbmType.secondary)))
+                                      .toList(),
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() {
+                                        _classFilter = val;
+                                        _page = 1;
+                                      });
+                                    }
                                   },
                                 ),
                               ),
-                            ),
-                            const Gap(6),
-                            Center(
-                              child: Text(
-                                'Page ${pagedResult.page} of ${pagedResult.totalPages} · ${pagedResult.total} total items',
-                                style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                            if (canManage)
+                              _FilterChipGroup(
+                                options: const [('All Shifts', 'All'), ('Shift-1', 'Shift-1'), ('Shift-2', 'Shift-2')],
+                                selected: _shiftFilter,
+                                onSelected: (v) => setState(() {
+                                  _shiftFilter = v;
+                                  _page = 1;
+                                }),
                               ),
+                            _FilterChipGroup(
+                              options: const [('All Tasks', 'All'), ('Active', 'Active'), ('Overdue', 'Overdue')],
+                              selected: _statusFilter,
+                              onSelected: (v) => setState(() => _statusFilter = v),
                             ),
                           ],
-                        ],
+                        ),
                       ],
                     ),
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => AbmErrorView(
-                  message: friendlyErrorMessage(e),
-                  onRetry: () => ref.invalidate(homeworkPageProvider(hwQuery)),
-                ),
+                  ),
+
+                  const SizedBox(height: AbmTokens.s16),
+
+                  // Header counts
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        filtered.isEmpty
+                            ? 'No homework assignments'
+                            : 'Assignments (${filtered.length})',
+                        style: AbmType.name,
+                      ),
+                      if (_classFilter != 'All')
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.br8,
+                          ),
+                          child: Text(
+                            'Class: $_classFilter',
+                            style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                    ],
+                  ),
+
+                  const SizedBox(height: AbmTokens.s12),
+
+                  if (filtered.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s24),
+                      child: AbmEmpty(
+                        icon: LucideIcons.bookMarked,
+                        title: 'No assignments found',
+                        message: isStudent
+                            ? 'No homework has been assigned for your selection.'
+                            : 'Try adjusting filters or tap "New Homework" to post one.',
+                      ),
+                    )
+                  else ...[
+                    for (final hw in filtered) ...[
+                      _HomeworkCard(
+                        hw: hw,
+                        canManage: canManage,
+                        isStudent: isStudent,
+                        onToggleDone: (done) => _toggleDone(hw, done),
+                        onEdit: () => _showForm(context, existing: hw),
+                        onDelete: () => _delete(hw),
+                      ),
+                      const SizedBox(height: AbmTokens.s12),
+                    ],
+                    if (pagedResult.totalPages > 1) ...[
+                      const SizedBox(height: AbmTokens.s8),
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: AbmPaginationBar(
+                            page: pagedResult.page,
+                            totalPages: pagedResult.totalPages,
+                            total: pagedResult.total,
+                            onPage: (p) {
+                              setState(() => _page = p);
+                              _scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 250),
+                                curve: Curves.easeOut,
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AbmTokens.s8),
+                      Center(
+                        child: Text(
+                          'Page ${pagedResult.page} of ${pagedResult.totalPages} · ${pagedResult.total} total items',
+                          style: AbmType.secondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
               ),
-            ),
+            );
+          },
+          loading: () => const AbmListSkeleton(rows: 6),
+          error: (e, _) => AbmError(
+            message: friendlyErrorMessage(e),
+            onRetry: () => ref.invalidate(homeworkPageProvider(hwQuery)),
           ),
-        ],
+        ),
       ),
       floatingActionButton: canManage
           ? (context.isMobile
               ? FloatingActionButton(
                   heroTag: 'addHomeworkFab',
                   onPressed: () => _showForm(context),
-                  backgroundColor: colors.primary,
-                  child: const Icon(LucideIcons.plus, color: Colors.white),
+                  backgroundColor: AbmTokens.brand,
+                  child: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
                 )
               : FloatingActionButton.extended(
                   heroTag: 'addHomeworkFab',
                   onPressed: () => _showForm(context),
-                  backgroundColor: colors.primary,
-                  icon: const Icon(LucideIcons.plus, color: Colors.white),
-                  label: const Text('Add homework', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  backgroundColor: AbmTokens.brand,
+                  icon: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
+                  label: Text('Add homework', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
                 ))
           : null,
     );
@@ -508,14 +451,41 @@ class _HomeworkScreenState extends ConsumerState<HomeworkScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.cardBackground,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
       builder: (_) => _HomeworkForm(existing: existing, classes: classes),
     );
     if (saved == true) {
       ref.invalidate(homeworkPageProvider);
       ref.invalidate(homeworkListProvider);
     }
+  }
+}
+
+/// A group of single-select filter chips laid out in a tight row.
+class _FilterChipGroup extends StatelessWidget {
+  const _FilterChipGroup({required this.options, required this.selected, required this.onSelected});
+
+  /// Each option is (display label, state value).
+  final List<(String, String)> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < options.length; i++) ...[
+          if (i > 0) const SizedBox(width: AbmTokens.s8),
+          AbmChip(
+            label: options[i].$1,
+            selected: options[i].$2 == selected,
+            onTap: () => onSelected(options[i].$2),
+          ),
+        ],
+      ],
+    );
   }
 }
 
@@ -538,10 +508,7 @@ class _HomeworkCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
-    // Due-date chip colour: overdue = red, due within 2 days = amber, else normal.
+    // Due-date chip colour: overdue = red, due within 2 days = amber, else muted.
     Widget? dueChip;
     if (hw.dueDate != null) {
       final now = DateTime.now();
@@ -550,24 +517,24 @@ class _HomeworkCard extends StatelessWidget {
       Color c;
       String label;
       if (days < 0) {
-        c = colors.red;
+        c = AbmTokens.danger;
         label = 'Overdue · ${DateFormat('dd MMM').format(due)}';
       } else if (days <= 2) {
-        c = colors.warning;
+        c = AbmTokens.warning;
         label = 'Due ${DateFormat('dd MMM').format(due)}';
       } else {
-        c = colors.textSecondary;
+        c = AbmTokens.muted;
         label = 'Due ${DateFormat('dd MMM').format(due)}';
       }
       dueChip = AbmStatusPill(label: label, color: c, icon: LucideIcons.calendar);
     }
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,24 +549,24 @@ class _HomeworkCard extends StatelessWidget {
                     Row(
                       children: [
                         if (hw.subject.isNotEmpty) ...[
-                          _Tag(text: hw.subject, color: colors.primary),
-                          const Gap(6),
+                          _Tag(text: hw.subject, color: AbmTokens.brand),
+                          const SizedBox(width: AbmTokens.s8),
                         ],
-                        _Tag(text: hw.classroom, color: colors.secondary),
+                        _Tag(text: hw.classroom, color: AbmTokens.gold),
                         if (hw.shift.isNotEmpty && hw.shift != 'All') ...[
-                          const Gap(6),
-                          _Tag(text: hw.shift, color: colors.primary),
+                          const SizedBox(width: AbmTokens.s8),
+                          _Tag(text: hw.shift, color: AbmTokens.brand),
                         ],
                       ],
                     ),
-                    const Gap(8),
-                    Text(hw.title, style: t.bodyLargeSemiBold.copyWith(color: colors.textPrimary)),
+                    const SizedBox(height: AbmTokens.s8),
+                    Text(hw.title, style: AbmType.name),
                   ],
                 ),
               ),
               if (canManage)
                 PopupMenuButton<String>(
-                  icon: Icon(LucideIcons.moreVertical, size: 18, color: colors.textSecondary),
+                  icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
                   onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'edit', child: Text('Edit')),
@@ -609,42 +576,49 @@ class _HomeworkCard extends StatelessWidget {
             ],
           ),
           if (hw.description.isNotEmpty) ...[
-            const Gap(6),
-            Text(hw.description, style: t.bodyMedium.copyWith(color: colors.textSecondary)),
+            const SizedBox(height: AbmTokens.s8),
+            Text(hw.description, style: AbmType.secondary),
           ],
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AbmTokens.s8,
+            runSpacing: AbmTokens.s8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               ?dueChip,
               if (hw.assignedByName.isNotEmpty)
-                Text('by ${hw.assignedByName}', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                Text('by ${hw.assignedByName}', style: AbmType.secondary),
               if (hw.hasAttachment)
-                TextButton.icon(
-                  onPressed: () => launchUrl(Uri.parse(hw.attachmentUrl), mode: LaunchMode.externalApplication),
-                  icon: const Icon(LucideIcons.paperclip, size: 15),
-                  label: const Text('Attachment'),
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 32)),
+                AbmPressable(
+                  onTap: () => launchUrl(Uri.parse(hw.attachmentUrl), mode: LaunchMode.externalApplication),
+                  semanticLabel: 'Attachment',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(LucideIcons.paperclip, size: 15, color: AbmTokens.brand),
+                      const SizedBox(width: AbmTokens.s4),
+                      Text('Attachment', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
                 ),
               if (canManage && !isStudent)
-                Text('${hw.completedCount} done', style: t.bodySmall.copyWith(color: colors.green)),
+                Text('${hw.completedCount} done', style: AbmType.tiny.copyWith(color: AbmTokens.success, fontWeight: FontWeight.w600)),
             ],
           ),
           if (isStudent) ...[
-            const Divider(height: 20),
-            InkWell(
+            const SizedBox(height: AbmTokens.s12),
+            const AbmHairline(),
+            const SizedBox(height: AbmTokens.s12),
+            AbmPressable(
               onTap: () => onToggleDone(!hw.completed),
-              borderRadius: BorderRadius.circular(8),
+              semanticLabel: hw.completed ? 'Done' : 'Mark as done',
               child: Row(
                 children: [
                   Icon(hw.completed ? LucideIcons.checkCircle2 : LucideIcons.circle,
-                      color: hw.completed ? colors.green : colors.textSecondary, size: 20),
-                  const Gap(8),
+                      color: hw.completed ? AbmTokens.success : AbmTokens.muted, size: 20),
+                  const SizedBox(width: AbmTokens.s8),
                   Text(hw.completed ? 'Done' : 'Mark as done',
-                      style: t.bodyMediumSemiBold.copyWith(
-                          color: hw.completed ? colors.green : colors.textPrimary)),
+                      style: AbmType.name.copyWith(color: hw.completed ? AbmTokens.success : AbmTokens.ink)),
                 ],
               ),
             ),
@@ -661,9 +635,9 @@ class _Tag extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: context.typography.bodySmallSemiBold.copyWith(color: color)),
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
+        child: Text(text, style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
       );
 }
 
@@ -686,22 +660,12 @@ class _HomeworkKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -710,31 +674,31 @@ class _HomeworkKpiCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Icon(icon, color: color, size: 18),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(6),
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Text(
                   badge,
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+                  style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
-          const Gap(10),
-          Text(value, style: typography.h2.copyWith(fontWeight: FontWeight.bold)),
-          const Gap(2),
-          Text(title, style: typography.bodyMediumSemiBold),
-          Text(subtext, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+          const SizedBox(height: AbmTokens.s8),
+          Text(value, style: AbmType.stat),
+          const SizedBox(height: 2),
+          Text(title, style: AbmType.name),
+          Text(subtext, style: AbmType.secondary),
         ],
       ),
     );
@@ -826,14 +790,24 @@ class _HomeworkFormState extends ConsumerState<_HomeworkForm> {
     }
   }
 
+  InputDecoration _fieldDecoration(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: AbmType.secondary,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+        border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+        enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+        focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand)),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isEdit = widget.existing != null;
     return Padding(
       padding: EdgeInsets.only(
-        left: 16, right: 16, top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: AbmTokens.s16, right: AbmTokens.s16, top: AbmTokens.s16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s16,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -841,22 +815,27 @@ class _HomeworkFormState extends ConsumerState<_HomeworkForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(
-                color: colors.border, borderRadius: BorderRadius.circular(2))),
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2)),
+              ),
             ),
-            const Gap(14),
-            Text(isEdit ? 'Edit homework' : 'Add homework', style: context.typography.h4),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s12),
+            Text(isEdit ? 'Edit homework' : 'Add homework', style: AbmType.section),
+            const SizedBox(height: AbmTokens.s16),
             DropdownButtonFormField<String>(
               initialValue: (_classroom != null && widget.classes.contains(_classroom)) ? _classroom : null,
-              decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
-              items: widget.classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+              style: AbmType.body,
+              decoration: _fieldDecoration('Class'),
+              items: widget.classes.map((c) => DropdownMenuItem(value: c, child: Text(c, style: AbmType.body))).toList(),
               onChanged: (v) => setState(() => _classroom = v),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             DropdownButtonFormField<String>(
               initialValue: _shift,
-              decoration: const InputDecoration(labelText: 'For (batch / shift)', border: OutlineInputBorder()),
+              style: AbmType.body,
+              decoration: _fieldDecoration('For (batch / shift)'),
               items: const [
                 DropdownMenuItem(value: 'All', child: Text('Whole class (all shifts)')),
                 DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1 only')),
@@ -864,13 +843,13 @@ class _HomeworkFormState extends ConsumerState<_HomeworkForm> {
               ],
               onChanged: (v) => setState(() => _shift = v ?? 'All'),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             ABMTextField(label: 'Title', hint: 'e.g. Read Surah Al-Mulk', controller: _title),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             ABMTextField(label: 'Subject (optional)', hint: 'e.g. Hifz', controller: _subject),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             ABMTextField(label: 'Details (optional)', hint: 'Instructions…', controller: _desc, maxLines: 3),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             InkWell(
               onTap: () async {
                 final picked = await showDatePicker(
@@ -881,34 +860,40 @@ class _HomeworkFormState extends ConsumerState<_HomeworkForm> {
                 );
                 if (picked != null) setState(() => _dueDate = picked);
               },
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AbmTokens.br8,
               child: InputDecorator(
-                decoration: const InputDecoration(labelText: 'Due date', border: OutlineInputBorder()),
+                decoration: _fieldDecoration('Due date'),
                 child: Text(_dueDate == null ? 'Pick a date' : DateFormat('EEE, dd MMM yyyy').format(_dueDate!),
-                    style: context.typography.bodyMedium),
+                    style: AbmType.body),
               ),
             ),
             if (!isEdit) ...[
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               if (_imageBytes == null)
-                OutlinedButton.icon(
+                AbmButton(
+                  label: 'Attach a photo (optional)',
+                  icon: LucideIcons.imagePlus,
+                  kind: AbmButtonKind.secondary,
+                  expand: true,
                   onPressed: _pickImage,
-                  icon: const Icon(LucideIcons.imagePlus, size: 18),
-                  label: const Text('Attach a photo (optional)'),
                 )
               else
                 Row(children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(8),
+                  ClipRRect(borderRadius: AbmTokens.br8,
                       child: Image.memory(_imageBytes!, width: 48, height: 48, fit: BoxFit.cover)),
-                  const Gap(10),
-                  Expanded(child: Text(_imageName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.typography.bodySmall)),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(child: Text(_imageName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AbmType.secondary)),
                   IconButton(onPressed: () => setState(() { _imageBytes = null; _imageName = ''; }),
-                      icon: Icon(LucideIcons.x, size: 18, color: colors.red)),
+                      icon: const Icon(LucideIcons.x, size: 18, color: AbmTokens.danger)),
                 ]),
             ],
-            const Gap(20),
-            ABMButton(text: isEdit ? 'Save changes' : 'Post homework', isLoading: _saving, onPressed: _save),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s24),
+            AbmButton(
+              label: _saving ? 'Saving…' : (isEdit ? 'Save changes' : 'Post homework'),
+              expand: true,
+              onPressed: _saving ? null : _save,
+            ),
+            const SizedBox(height: AbmTokens.s8),
           ],
         ),
       ),

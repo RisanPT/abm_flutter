@@ -1,5 +1,4 @@
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/features/timetable/presentation/planner_controller.dart';
@@ -9,17 +8,17 @@ import 'package:abm_madrasa/features/timetable/presentation/widgets/day_timetabl
 import 'package:abm_madrasa/features/timetable/presentation/widgets/add_class_sheet.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:go_router/go_router.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
-
-const _maroon = Color(0xFF1B3D2F);
 
 class ShiftPlannerScreen extends ConsumerStatefulWidget {
   const ShiftPlannerScreen({super.key});
@@ -126,14 +125,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     return showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        icon: const Icon(LucideIcons.calendarPlus, color: _maroon, size: 32),
+        icon: const Icon(LucideIcons.calendarPlus, color: AbmTokens.brand, size: 32),
         title: Text('Is ${DateFormat('dd MMMM').format(date)} a class day?'),
         content: const Text('Marking it as a class day lets you build its timetable. Non-class days stay disabled everywhere.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('No')),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
             child: const Text('Yes, plan it'),
           ),
         ],
@@ -163,7 +162,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        icon: const Icon(LucideIcons.alertTriangle, color: Color(0xFFDD6B20), size: 30),
+        icon: const Icon(LucideIcons.alertTriangle, color: AbmTokens.warning, size: 30),
         title: const Text('This day has classes'),
         content: Text('$classCount scheduled class(es) exist on this day. What should happen to them?'),
         actions: [
@@ -171,7 +170,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
           TextButton(onPressed: () => Navigator.pop(dialogCtx, 'cancel'), child: const Text('Cancel them')),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx, 'reschedule'),
-            style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
             child: const Text('Reschedule'),
           ),
         ],
@@ -206,7 +205,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
           TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx, controller.text.trim()),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC53030), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.danger, foregroundColor: AbmTokens.onBrand),
             child: const Text('Mark Holiday'),
           ),
         ],
@@ -247,7 +246,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () => Navigator.pop(context, selected),
-              style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
               child: const Text('Move'),
             ),
           ],
@@ -266,7 +265,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
           TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('Back')),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFC53030), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.danger, foregroundColor: AbmTokens.onBrand),
             child: const Text('Cancel Day'),
           ),
         ],
@@ -286,7 +285,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        icon: const Icon(LucideIcons.ban, color: Color(0xFFC53030), size: 30),
+        icon: const Icon(LucideIcons.ban, color: AbmTokens.danger, size: 30),
         title: Text('${DateFormat('dd MMMM').format(date)} — Holiday ($_shift)'),
         content: const Text('This day is marked as a holiday for this shift.'),
         actions: [
@@ -297,7 +296,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
               await ref.read(plannerRepositoryProvider).planDay(date: date, instituteId: _instituteId, academicYear: _academicYear, shift: _shift);
               _refresh();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
             child: const Text('Reinstate class day'),
           ),
         ],
@@ -315,14 +314,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          icon: const Icon(LucideIcons.calendarRange, color: _maroon, size: 30),
+          icon: const Icon(LucideIcons.calendarRange, color: AbmTokens.brand, size: 30),
           title: const Text('Bulk plan class days'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Select weekdays', style: context.typography.bodySmallSemiBold.copyWith(color: context.colors.textSecondary)),
-              const Gap(8),
+              Text('Select weekdays', style: AbmType.secondary),
+              const SizedBox(height: AbmTokens.s8),
               Wrap(
                 spacing: 6,
                 children: [
@@ -334,9 +333,9 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                     ),
                 ],
               ),
-              const Gap(16),
-              Text('Apply to', style: context.typography.bodySmallSemiBold.copyWith(color: context.colors.textSecondary)),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s16),
+              Text('Apply to', style: AbmType.secondary),
+              const SizedBox(height: AbmTokens.s8),
               Wrap(
                 spacing: 8,
                 children: [
@@ -358,7 +357,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: selected.isEmpty ? null : () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
               child: const Text('Plan'),
             ),
           ],
@@ -407,8 +406,8 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
           Widget shiftRow(String title, Set<int> sel) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: context.typography.bodyMediumSemiBold),
-                  const Gap(6),
+                  Text(title, style: AbmType.name),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -424,7 +423,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                 ],
               );
           return AlertDialog(
-            icon: const Icon(LucideIcons.calendarClock, color: _maroon, size: 28),
+            icon: const Icon(LucideIcons.calendarClock, color: AbmTokens.brand, size: 28),
             title: const Text('Default Shift Schedule'),
             content: SizedBox(
               width: MediaQuery.sizeOf(context).width * 0.9 < 380 ? MediaQuery.sizeOf(context).width * 0.9 : 380,
@@ -435,11 +434,11 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                   children: [
                     Text(
                       'Set the recurring class weekdays for each shift. You can then auto-fill the whole term for a shift with one tap.',
-                      style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
+                      style: AbmType.secondary,
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     shiftRow('Shift-1', s1),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     shiftRow('Shift-2', s2),
                   ],
                 ),
@@ -449,7 +448,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
                 child: const Text('Save'),
               ),
             ],
@@ -487,14 +486,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(LucideIcons.zap, color: _maroon, size: 28),
+        icon: const Icon(LucideIcons.zap, color: AbmTokens.brand, size: 28),
         title: Text('Auto-fill $_shift'),
         content: Text('Plan class days on $names for every week of $_academicYear? Existing days are kept.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
             child: const Text('Auto-fill Year'),
           ),
         ],
@@ -547,14 +546,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          icon: const Icon(LucideIcons.userMinus, color: _maroon, size: 30),
+          icon: const Icon(LucideIcons.userMinus, color: AbmTokens.brand, size: 30),
           title: const Text('Teacher leave — reassign classes'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Teacher on leave', style: context.typography.bodySmallSemiBold.copyWith(color: context.colors.textSecondary)),
+                Text('Teacher on leave', style: AbmType.secondary),
                 DropdownButton<String>(
                   isExpanded: true,
                   value: fromId,
@@ -562,8 +561,8 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                   items: teachers.map((t) => DropdownMenuItem(value: t.id, child: Text(t.fullName))).toList(),
                   onChanged: (v) => setLocal(() { fromId = v; if (toId == v) toId = null; }),
                 ),
-                const Gap(12),
-                Text('Substitute', style: context.typography.bodySmallSemiBold.copyWith(color: context.colors.textSecondary)),
+                const SizedBox(height: AbmTokens.s12),
+                Text('Substitute', style: AbmType.secondary),
                 DropdownButton<String>(
                   isExpanded: true,
                   value: toId,
@@ -571,7 +570,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                   items: teachers.where((t) => t.id != fromId).map((t) => DropdownMenuItem(value: t.id, child: Text(t.fullName))).toList(),
                   onChanged: (v) => setLocal(() => toId = v),
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 Row(
                   children: [
                     Expanded(
@@ -583,7 +582,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                         child: Text('From: ${DateFormat('dd MMM').format(fromDate)}'),
                       ),
                     ),
-                    const Gap(10),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () async {
@@ -602,7 +601,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: (fromId != null && toId != null) ? () => Navigator.pop(context, true) : null,
-              style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
               child: const Text('Reassign'),
             ),
           ],
@@ -634,7 +633,6 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
   // ── Build ──────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final overviewAsync = ref.watch(_overviewProvider);
 
     final cells = <String, OverviewCell>{
@@ -642,10 +640,10 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     };
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          _buildHeader(colors),
+          _buildHeader(),
           // Header stays fixed; everything below scrolls so the calendar never
           // overflows on short viewports.
           Expanded(
@@ -654,14 +652,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                 children: [
                   _buildSummaryBar(),
                   Container(
-                    margin: const EdgeInsets.all(24),
+                    margin: const EdgeInsets.all(AbmTokens.s24),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: colors.border),
+                      color: AbmTokens.canvas,
+                      borderRadius: AbmTokens.br12,
+                      border: AbmTokens.hairAll,
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AbmTokens.br12,
                       child: Stack(
                         children: [
                           TableCalendar(
@@ -692,8 +690,8 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                       ),
                     ),
                   ),
-                  _buildLegend(colors),
-                  const SizedBox(height: 16),
+                  _buildLegend(),
+                  const SizedBox(height: AbmTokens.s16),
                 ],
               ),
             ),
@@ -703,136 +701,146 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     );
   }
 
-  Widget _buildHeader(ColorExtension colors) {
-    final typography = context.typography;
+  Widget _buildHeader() {
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(color: Colors.white, border: Border(bottom: BorderSide(color: colors.border))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Builder(builder: (context) {
-            final back = IconButton(icon: const Icon(Icons.arrow_back), onPressed: _goBack);
-            final titleCol = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Shift Planner', style: typography.h3.copyWith(color: _maroon)),
-                const Gap(2),
-                Text('Master academic calendar — plan class days, build timetables, publish.',
-                    style: typography.bodyMedium.copyWith(color: colors.textSecondary),
-                    maxLines: 2, overflow: TextOverflow.ellipsis),
-              ],
-            );
-            final addBtn = ElevatedButton.icon(
-              onPressed: () => showAddClassSheet(context,
-                  instituteId: _instituteId, initialDate: _focusedDay, initialShift: _shift, onSaved: _refresh),
-              icon: const Icon(LucideIcons.plus, size: 18),
-              label: const Text('Add Class'),
-              style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white),
-            );
-            final bulkBtn = OutlinedButton.icon(
-              onPressed: _showBulkPlanDialog,
-              icon: const Icon(LucideIcons.calendarRange, size: 18),
-              label: const Text('Bulk Plan'),
-              style: OutlinedButton.styleFrom(foregroundColor: _maroon),
-            );
-            final leaveBtn = OutlinedButton.icon(
-              onPressed: _showTeacherLeaveDialog,
-              icon: const Icon(LucideIcons.userMinus, size: 18),
-              label: const Text('Teacher Leave'),
-              style: OutlinedButton.styleFrom(foregroundColor: _maroon),
-            );
-            final defaultsBtn = OutlinedButton.icon(
-              onPressed: _showShiftDefaultsDialog,
-              icon: const Icon(LucideIcons.calendarClock, size: 18),
-              label: const Text('Defaults'),
-              style: OutlinedButton.styleFrom(foregroundColor: _maroon),
-            );
-            final autofillBtn = ElevatedButton.icon(
-              onPressed: _applyDefaultSchedule,
-              icon: const Icon(LucideIcons.zap, size: 18),
-              label: Text('Auto-fill $_shift'),
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: _maroon.withValues(alpha: 0.9), foregroundColor: Colors.white),
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [back, Expanded(child: titleCol)]),
-                const Gap(12),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  addBtn, defaultsBtn, autofillBtn, bulkBtn, leaveBtn,
-                ]),
-              ],
-            );
-          }),
-          const Gap(20),
-          Wrap(
-            spacing: 16,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              OutlinedButton(
-                onPressed: () => setState(() => _focusedDay = instituteToday()),
-                child: const Text('Today', style: TextStyle(color: Colors.black87)),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+      decoration: const BoxDecoration(color: AbmTokens.canvas, border: AbmTokens.hairBottom),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AbmTopBar(title: 'Shift Planner', showBack: true, onBack: _goBack),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: () => setState(() => _focusedDay = DateTime(_focusedDay.year, _focusedDay.month - 1)),
+                  Text(
+                    'Master academic calendar — plan class days, build timetables, publish.',
+                    style: AbmType.secondary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(8)),
-                    child: Text(DateFormat('MMMM yyyy').format(_focusedDay),
-                        style: typography.bodyMediumSemiBold.copyWith(color: _maroon)),
+                  const SizedBox(height: AbmTokens.s12),
+                  Wrap(
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
+                    children: [
+                      AbmButton(
+                        label: 'Add Class',
+                        icon: LucideIcons.plus,
+                        onPressed: () => showAddClassSheet(context,
+                            instituteId: _instituteId, initialDate: _focusedDay, initialShift: _shift, onSaved: _refresh),
+                      ),
+                      AbmButton(
+                        label: 'Defaults',
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.calendarClock,
+                        onPressed: _showShiftDefaultsDialog,
+                      ),
+                      AbmButton(
+                        label: 'Auto-fill $_shift',
+                        icon: LucideIcons.zap,
+                        onPressed: _applyDefaultSchedule,
+                      ),
+                      AbmButton(
+                        label: 'Bulk Plan',
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.calendarRange,
+                        onPressed: _showBulkPlanDialog,
+                      ),
+                      AbmButton(
+                        label: 'Teacher Leave',
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.userMinus,
+                        onPressed: _showTeacherLeaveDialog,
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: () => setState(() => _focusedDay = DateTime(_focusedDay.year, _focusedDay.month + 1)),
+                  const SizedBox(height: AbmTokens.s12),
+                  Wrap(
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _navPill('Today', () => setState(() => _focusedDay = instituteToday())),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AbmIconButton(
+                            icon: LucideIcons.chevronLeft,
+                            tooltip: 'Previous month',
+                            onTap: () => setState(() => _focusedDay = DateTime(_focusedDay.year, _focusedDay.month - 1)),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
+                            decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+                            child: Text(DateFormat('MMMM yyyy').format(_focusedDay),
+                                style: AbmType.name.copyWith(color: AbmTokens.brand)),
+                          ),
+                          AbmIconButton(
+                            icon: LucideIcons.chevronRight,
+                            tooltip: 'Next month',
+                            onTap: () => setState(() => _focusedDay = DateTime(_focusedDay.year, _focusedDay.month + 1)),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s4),
+                        decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _academicYear,
+                            style: AbmType.name.copyWith(color: AbmTokens.brand),
+                            dropdownColor: AbmTokens.canvas,
+                            iconEnabledColor: AbmTokens.muted,
+                            items: ['2025-2026', '2026-2027', '2027-2028']
+                                .map((v) => DropdownMenuItem(value: v, child: Text(v, style: AbmType.body)))
+                                .toList(),
+                            onChanged: (v) => setState(() => _academicYear = v ?? _academicYear),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _shiftTab('Shift-1'),
+                          const SizedBox(width: AbmTokens.s8),
+                          _shiftTab('Shift-2'),
+                        ],
+                      ),
+                    ],
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(8)),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: _academicYear,
-                    style: typography.bodyMediumSemiBold.copyWith(color: _maroon),
-                    items: ['2025-2026', '2026-2027', '2027-2028']
-                        .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _academicYear = v ?? _academicYear),
-                  ),
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(8)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [_shiftTab('Shift-1'), _shiftTab('Shift-2')]),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navPill(String label, VoidCallback onTap) {
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: Container(
+        height: 36,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
+        decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+        child: Text(label, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
       ),
     );
   }
 
   Widget _shiftTab(String shift) {
-    final selected = _shift == shift;
-    return InkWell(
+    return AbmChip(
+      label: shift,
+      selected: _shift == shift,
       onTap: () => setState(() => _shift = shift),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? _maroon.withValues(alpha: 0.1) : Colors.transparent,
-          border: shift == 'Shift-1' ? Border(right: BorderSide(color: context.colors.border)) : null,
-        ),
-        child: Text(shift,
-            style: context.typography.bodyMediumSemiBold.copyWith(color: selected ? _maroon : context.colors.textSecondary)),
-      ),
     );
   }
 
@@ -840,16 +848,15 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     final sumAsync = ref.watch(_sumProvider);
     final s = sumAsync.asData?.value;
     final items = <(String, String, IconData, Color)>[
-      ('Planned Days', '${s?.plannedDays ?? '—'}', LucideIcons.calendarCheck, const Color(0xFFB7791F)),
-      ('Holidays', '${s?.holidays ?? '—'}', LucideIcons.ban, const Color(0xFFC53030)),
-      ('Draft', '${s?.draftTimetables ?? '—'}', LucideIcons.fileEdit, const Color(0xFFDD6B20)),
-      ('Published', '${s?.publishedTimetables ?? '—'}', LucideIcons.checkCircle2, const Color(0xFF2F855A)),
-      ('Classes', '${s?.scheduledClasses ?? '—'}', LucideIcons.bookOpen, _maroon),
-      ('Teachers', '${s?.teachersAssigned ?? '—'}', LucideIcons.users, const Color(0xFF4A5568)),
+      ('Planned Days', '${s?.plannedDays ?? '—'}', LucideIcons.calendarCheck, AbmTokens.gold),
+      ('Holidays', '${s?.holidays ?? '—'}', LucideIcons.ban, AbmTokens.danger),
+      ('Draft', '${s?.draftTimetables ?? '—'}', LucideIcons.fileEdit, AbmTokens.warning),
+      ('Published', '${s?.publishedTimetables ?? '—'}', LucideIcons.checkCircle2, AbmTokens.success),
+      ('Classes', '${s?.scheduledClasses ?? '—'}', LucideIcons.bookOpen, AbmTokens.brand),
+      ('Teachers', '${s?.teachersAssigned ?? '—'}', LucideIcons.users, AbmTokens.muted),
     ];
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, 0),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(children: [for (final it in items) _summaryCard(it.$1, it.$2, it.$3, it.$4)]),
@@ -858,25 +865,24 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
   }
 
   Widget _summaryCard(String label, String value, IconData icon, Color color) {
-    final typography = context.typography;
     return Container(
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      margin: const EdgeInsets.only(right: AbmTokens.s12),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
       constraints: const BoxConstraints(minWidth: 130),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
+        color: color.withValues(alpha: 0.1),
+        borderRadius: AbmTokens.br8,
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
           Icon(icon, color: color, size: 22),
-          const Gap(10),
+          const SizedBox(width: AbmTokens.s8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value, style: typography.h4.copyWith(color: color)),
-              Text(label, style: typography.bodySmall.copyWith(color: context.colors.textSecondary)),
+              Text(value, style: AbmType.section.copyWith(color: color)),
+              Text(label, style: AbmType.tiny),
             ],
           ),
         ],
@@ -885,8 +891,6 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
   }
 
   Widget _cell(DateTime day, OverviewCell? cell, {bool isToday = false, bool isOutside = false}) {
-    final colors = context.colors;
-    final typography = context.typography;
     // The cell reflects the ACTIVE shift tab; the other shift is just a small badge.
     final active = cell?.shifts[_shift];
     final otherShift = _shift == 'Shift-1' ? 'Shift-2' : 'Shift-1';
@@ -897,11 +901,11 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.border, width: 0.5),
-          right: BorderSide(color: colors.border, width: 0.5),
+        border: const Border(
+          top: BorderSide(color: AbmTokens.hairline, width: 0.5),
+          right: BorderSide(color: AbmTokens.hairline, width: 0.5),
         ),
-        color: isOutside ? colors.background.withValues(alpha: 0.4) : Colors.white,
+        color: isOutside ? AbmTokens.fill.withValues(alpha: 0.4) : AbmTokens.canvas,
       ),
       padding: const EdgeInsets.all(6),
       child: Column(
@@ -913,13 +917,13 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
               if (isToday)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                  decoration: BoxDecoration(color: _maroon, borderRadius: BorderRadius.circular(20)),
-                  child: Text('${day.day}', style: typography.bodySmallSemiBold.copyWith(color: Colors.white)),
+                  decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.brFull),
+                  child: Text('${day.day}', style: AbmType.tiny.copyWith(color: AbmTokens.onBrand, fontWeight: FontWeight.w600)),
                 )
               else
                 Text('${day.day}',
-                    style: typography.bodyMediumSemiBold.copyWith(
-                      color: isOutside ? colors.textSecondary.withValues(alpha: 0.5) : _maroon,
+                    style: AbmType.name.copyWith(
+                      color: isOutside ? AbmTokens.muted.withValues(alpha: 0.5) : AbmTokens.brand,
                     )),
               // Small hint that the OTHER shift also has classes that day.
               if (otherHas)
@@ -927,10 +931,10 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
                     color: plannerStatusStyle(other.displayStatus).color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Text('${otherShift == 'Shift-1' ? 'S1' : 'S2'}·${other.classCount}',
-                      style: typography.bodySmall.copyWith(fontSize: 11, color: plannerStatusStyle(other.displayStatus).color)),
+                      style: AbmType.tiny.copyWith(color: plannerStatusStyle(other.displayStatus).color)),
                 ),
             ],
           ),
@@ -942,44 +946,43 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
               decoration: BoxDecoration(
                 color: style.color.withValues(alpha: 0.1),
                 border: Border(left: BorderSide(color: style.color, width: 3)),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: AbmTokens.br8,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(active.displayStatus, style: typography.bodySmallSemiBold.copyWith(color: style.color, fontSize: 11)),
+                  Text(active.displayStatus, style: AbmType.tiny.copyWith(color: style.color, fontWeight: FontWeight.w600)),
                   if (active.classCount > 0)
                     Text('${active.classCount} class${active.classCount == 1 ? '' : 'es'}',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11)),
+                        style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                 ],
               ),
             )
           else if (!isOutside)
             Align(
               alignment: Alignment.centerLeft,
-              child: Icon(LucideIcons.plus, size: 14, color: colors.textSecondary.withValues(alpha: 0.35)),
+              child: Icon(LucideIcons.plus, size: 14, color: AbmTokens.muted.withValues(alpha: 0.35)),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildLegend(ColorExtension colors) {
+  Widget _buildLegend() {
     const statuses = ['Planned', 'Draft', 'Published', 'Holiday', 'Completed', 'Cancelled'];
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s24, vertical: AbmTokens.s12),
       child: Wrap(
         spacing: 18,
-        runSpacing: 8,
+        runSpacing: AbmTokens.s8,
         children: [
           for (final s in statuses)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(width: 12, height: 12, decoration: BoxDecoration(color: plannerStatusStyle(s).color, borderRadius: BorderRadius.circular(3))),
-                const Gap(6),
-                Text(s, style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
+                Container(width: 12, height: 12, decoration: BoxDecoration(color: plannerStatusStyle(s).color, borderRadius: AbmTokens.br8)),
+                const SizedBox(width: 6),
+                Text(s, style: AbmType.secondary),
               ],
             ),
         ],
@@ -991,7 +994,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg),
-      backgroundColor: error ? const Color(0xFFC53030) : const Color(0xFF2F855A),
+      backgroundColor: error ? AbmTokens.danger : AbmTokens.success,
     ));
   }
 

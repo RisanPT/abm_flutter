@@ -1,15 +1,15 @@
 import 'dart:convert';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/features/books/presentation/book_controller.dart';
 import 'package:abm_madrasa/features/books/presentation/widgets/book_csv_exporter.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class BookImportDialog extends ConsumerStatefulWidget {
@@ -275,34 +275,31 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Successfully imported $count books into inventory!'),
-          backgroundColor: const Color(0xFF0F4A3A),
+          backgroundColor: AbmTokens.success,
         ),
       );
     } else {
       final err = ref.read(bookControllerProvider).errorMessage ?? 'Import failed';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err), backgroundColor: Colors.red.shade700),
+        SnackBar(content: Text(err), backgroundColor: AbmTokens.danger),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     final validCount = _parsedRows.where((r) => r.isValid).length;
     final totalUnits = _parsedRows.fold<int>(0, (s, r) => s + r.stockQuantity);
     final totalValue = _parsedRows.fold<double>(0.0, (s, r) => s + (r.price * r.stockQuantity));
 
     return Dialog(
-      backgroundColor: colors.cardBackground,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 820, maxHeight: 680),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AbmTokens.s24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -310,84 +307,88 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F4A3A).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                    padding: const EdgeInsets.all(AbmTokens.s8),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.brandSoft,
+                      borderRadius: AbmTokens.br8,
                     ),
-                    child: const Icon(LucideIcons.fileSpreadsheet, color: Color(0xFF0F4A3A), size: 24),
+                    child: const Icon(LucideIcons.fileSpreadsheet, color: AbmTokens.brand, size: 22),
                   ),
-                  const Gap(14),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Import Books from CSV or Excel', style: typography.h4),
-                        const Gap(2),
+                        Text('Import Books from CSV or Excel', style: AbmType.section),
+                        const SizedBox(height: 2),
                         Text(
                           'Upload .csv or .xlsx spreadsheet with book titles, pricing, and stock',
-                          style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                          style: AbmType.secondary,
                         ),
                       ],
                     ),
                   ),
-                  TextButton.icon(
+                  AbmButton(
+                    label: 'Sample Template',
+                    kind: AbmButtonKind.text,
+                    icon: LucideIcons.download,
                     onPressed: () => BookCsvExporter.downloadSampleTemplate(context),
-                    icon: const Icon(LucideIcons.download, size: 16),
-                    label: const Text('Sample Template'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF0F4A3A),
-                    ),
                   ),
-                  const Gap(8),
-                  IconButton(
-                    icon: const Icon(LucideIcons.x, size: 20),
-                    onPressed: () => Navigator.of(context).pop(),
+                  const SizedBox(width: AbmTokens.s8),
+                  AbmIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Close',
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              const Gap(16),
-              Divider(height: 1, color: colors.border),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
+              const AbmHairline(),
+              const SizedBox(height: AbmTokens.s16),
 
               // Upload Box
-              InkWell(
+              AbmPressable(
                 onTap: _isParsing || _isImporting ? null : _pickFile,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AbmTokens.br12,
+                semanticLabel: 'Choose CSV or Excel file',
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(vertical: AbmTokens.s24, horizontal: AbmTokens.s16),
                   decoration: BoxDecoration(
-                    color: colors.background,
-                    borderRadius: BorderRadius.circular(12),
+                    color: AbmTokens.fill,
+                    borderRadius: AbmTokens.br12,
                     border: Border.all(
-                      color: const Color(0xFF0F4A3A).withValues(alpha: 0.3),
-                      style: BorderStyle.solid,
+                      color: AbmTokens.brand.withValues(alpha: 0.3),
                       width: 1.5,
                     ),
                   ),
                   child: Column(
                     children: [
                       if (_isParsing) ...[
-                        const CircularProgressIndicator(color: Color(0xFF0F4A3A)),
-                        const Gap(12),
-                        Text('Reading & validating file...', style: typography.bodyMediumSemiBold),
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: AbmTokens.brand),
+                        ),
+                        const SizedBox(height: AbmTokens.s12),
+                        Text('Reading & validating file...', style: AbmType.name),
                       ] else ...[
                         Icon(
                           _pickedFileName != null ? LucideIcons.checkCircle2 : LucideIcons.uploadCloud,
                           size: 36,
-                          color: const Color(0xFF0F4A3A),
+                          color: AbmTokens.brand,
                         ),
-                        const Gap(10),
+                        const SizedBox(height: AbmTokens.s8),
                         Text(
                           _pickedFileName ?? 'Click to choose CSV or Excel (.xlsx) file',
-                          style: typography.bodyLargeSemiBold.copyWith(
-                            color: _pickedFileName != null ? const Color(0xFF0F4A3A) : colors.textPrimary,
+                          style: AbmType.name.copyWith(
+                            color: _pickedFileName != null ? AbmTokens.brand : AbmTokens.ink,
                           ),
                         ),
-                        const Gap(4),
+                        const SizedBox(height: AbmTokens.s4),
                         Text(
                           'Supported columns: Title, Code, Grade, Subject, Price, Stock, Author, Publisher',
-                          style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                          style: AbmType.secondary,
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ],
@@ -396,22 +397,22 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
               ),
 
               if (_parsingError != null) ...[
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AbmTokens.s12),
                   decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                    color: AbmTokens.dangerSoft,
+                    borderRadius: AbmTokens.br8,
+                    border: Border.all(color: AbmTokens.danger.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(LucideIcons.alertTriangle, color: Colors.red, size: 18),
-                      const Gap(10),
+                      const Icon(LucideIcons.alertTriangle, color: AbmTokens.danger, size: 18),
+                      const SizedBox(width: AbmTokens.s12),
                       Expanded(
                         child: Text(
                           _parsingError!,
-                          style: typography.bodySmall.copyWith(color: Colors.red.shade700),
+                          style: AbmType.secondary.copyWith(color: AbmTokens.danger),
                         ),
                       ),
                     ],
@@ -420,75 +421,53 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
               ],
 
               if (_parsedRows.isNotEmpty) ...[
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 // Summary preview bar
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F4A3A).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Detected $validCount valid book(s)',
-                        style: typography.bodyMediumSemiBold.copyWith(color: const Color(0xFF0F4A3A)),
+                      Flexible(
+                        child: Text(
+                          'Detected $validCount valid book(s)',
+                          style: AbmType.name.copyWith(color: AbmTokens.brand),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      Text(
-                        'Total Units: $totalUnits  |  Value: ${sar(totalValue, decimals: 2)}',
-                        style: typography.bodySmall.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
+                      const SizedBox(width: AbmTokens.s8),
+                      Flexible(
+                        child: Text(
+                          'Total Units: $totalUnits  |  Value: ${sar(totalValue, decimals: 2)}',
+                          style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
 
-                // Table preview
+                // Table preview — flat, hairline-separated
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: colors.border),
-                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AbmTokens.hairline),
+                      borderRadius: AbmTokens.br8,
                     ),
+                    clipBehavior: Clip.antiAlias,
                     child: ListView.separated(
                       itemCount: _parsedRows.length,
-                      separatorBuilder: (context, index) => Divider(height: 1, color: colors.border),
+                      separatorBuilder: (context, index) => const AbmHairline(),
                       itemBuilder: (context, index) {
                         final item = _parsedRows[index];
-                        return ListTile(
-                          dense: true,
-                          leading: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: item.isValid ? const Color(0xFF0F4A3A) : Colors.red,
-                            child: Text(
-                              '${index + 1}',
-                              style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          title: Text(item.title, style: typography.bodyMediumSemiBold),
-                          subtitle: Text(
-                            'Grade: ${item.grade} • Subject: ${item.subject}${item.bookCode.isNotEmpty ? " • Code: ${item.bookCode}" : ""}',
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                          ),
-                          trailing: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                sar(item.price, decimals: 2),
-                                style: typography.bodyMediumSemiBold.copyWith(color: const Color(0xFF0F4A3A)),
-                              ),
-                              Text(
-                                '${item.stockQuantity} in stock',
-                                style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                              ),
-                            ],
-                          ),
-                        );
+                        return _PreviewRow(item: item, index: index);
                       },
                     ),
                   ),
@@ -497,40 +476,88 @@ class _BookImportDialogState extends ConsumerState<BookImportDialog> {
                 const Spacer(),
               ],
 
-              const Gap(16),
-              Divider(height: 1, color: colors.border),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
+              const AbmHairline(),
+              const SizedBox(height: AbmTokens.s16),
 
               // Bottom Actions
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  OutlinedButton(
+                  AbmButton(
+                    label: 'Cancel',
+                    kind: AbmButtonKind.secondary,
                     onPressed: _isImporting ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
                   ),
-                  const Gap(12),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F4A3A),
-                    ),
+                  const SizedBox(width: AbmTokens.s12),
+                  AbmButton(
+                    label: _isImporting ? 'Importing…' : 'Import $validCount Books',
+                    icon: _isImporting ? null : LucideIcons.save,
                     onPressed: _parsedRows.isEmpty || validCount == 0 || _isImporting
                         ? null
                         : _commitImport,
-                    icon: _isImporting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(LucideIcons.save, size: 16),
-                    label: Text(_isImporting ? 'Importing...' : 'Import $validCount Books'),
                   ),
                 ],
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A single flat, hairline-separated preview row for a parsed import record.
+class _PreviewRow extends StatelessWidget {
+  const _PreviewRow({required this.item, required this.index});
+
+  final _BookImportRow item;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = item.isValid ? AbmTokens.brand : AbmTokens.danger;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+            child: Text('${index + 1}', style: AbmType.badge),
+          ),
+          const SizedBox(width: AbmTokens.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(item.title, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
+                Text(
+                  'Grade: ${item.grade} • Subject: ${item.subject}${item.bookCode.isNotEmpty ? " • Code: ${item.bookCode}" : ""}',
+                  style: AbmType.tiny,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AbmTokens.s12),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                sar(item.price, decimals: 2),
+                style: AbmType.name.copyWith(color: AbmTokens.brand),
+              ),
+              Text('${item.stockQuantity} in stock', style: AbmType.tiny),
+            ],
+          ),
+        ],
       ),
     );
   }

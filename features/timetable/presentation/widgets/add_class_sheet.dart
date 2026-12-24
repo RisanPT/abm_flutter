@@ -1,14 +1,12 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-
-const _maroon = Color(0xFF1B3D2F);
 
 /// Multi-row "Add Class" form: choose Date · Shift · Class, then add one or more
 /// period rows (Subject · Teacher · Time). Picking a teacher fills in the subject
@@ -23,8 +21,9 @@ Future<void> showAddClassSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    backgroundColor: AbmTokens.canvas,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
     builder: (_) => AddClassSheet(
       instituteId: instituteId,
       initialDate: initialDate ?? instituteToday(),
@@ -169,7 +168,7 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
     if (failMsg == null) {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      messenger.showSnackBar(SnackBar(content: Text('Added $added class(es) to $_shift'), backgroundColor: const Color(0xFF2F855A)));
+      messenger.showSnackBar(SnackBar(content: Text('Added $added class(es) to $_shift'), backgroundColor: AbmTokens.success));
     } else {
       setState(() {
         _saving = false;
@@ -180,8 +179,6 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: ConstrainedBox(
@@ -189,70 +186,84 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: AbmTokens.s12),
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s8, AbmTokens.s12),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.plusCircle, color: _maroon),
-                  const Gap(10),
-                  Expanded(child: Text('Add Classes', style: typography.bodyLargeSemiBold.copyWith(color: _maroon))),
-                  IconButton(icon: const Icon(LucideIcons.x), onPressed: () => Navigator.of(context).pop()),
+                  const Icon(LucideIcons.plusCircle, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(child: Text('Add Classes', style: AbmType.section.copyWith(color: AbmTokens.brand))),
+                  AbmIconButton(
+                    icon: LucideIcons.x,
+                    tooltip: 'Close',
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const AbmHairline(),
             if (_loading)
               const Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())
             else
-              Flexible(child: _body(colors, typography)),
-            if (!_loading) _footer(colors),
+              Flexible(child: _body()),
+            if (!_loading) _footer(),
           ],
         ),
       ),
     );
   }
 
-  Widget _body(ColorExtension colors, TypographyExtension typography) {
+  Widget _body() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_error != null)
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: colors.red.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(8)),
-              child: Text(_error!, style: typography.bodySmall.copyWith(color: colors.red)),
+              margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+              padding: const EdgeInsets.all(AbmTokens.s12),
+              decoration: const BoxDecoration(color: AbmTokens.dangerSoft, borderRadius: AbmTokens.br8),
+              child: Text(_error!, style: AbmType.secondary.copyWith(color: AbmTokens.danger)),
             ),
           // Date · Shift
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(LucideIcons.calendar, size: 16),
-                  label: Text(DateFormat('dd MMM yyyy').format(_date)),
-                  style: OutlinedButton.styleFrom(foregroundColor: _maroon, padding: const EdgeInsets.symmetric(vertical: 14)),
+                child: AbmButton(
+                  label: DateFormat('dd MMM yyyy').format(_date),
+                  kind: AbmButtonKind.secondary,
+                  icon: LucideIcons.calendar,
+                  expand: true,
                   onPressed: () async {
                     final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime(2100));
                     if (d != null) setState(() => _date = d);
                   },
                 ),
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               Container(
-                decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(border: Border.all(color: AbmTokens.hairline), borderRadius: AbmTokens.br8),
+                clipBehavior: Clip.antiAlias,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [_shiftTab('Shift-1'), _shiftTab('Shift-2')]),
               ),
             ],
           ),
-          const Gap(14),
-          _label('Class', typography, colors),
+          const SizedBox(height: AbmTokens.s16),
+          _label('Class'),
           DropdownButtonFormField<String>(
             initialValue: _classrooms.any((c) => c.name == _class) ? _class : null,
             isExpanded: true,
-            decoration: _dec(colors),
+            decoration: _dec(),
             items: _classrooms.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name))).toList(),
             onChanged: (v) => setState(() {
               _class = v;
@@ -261,53 +272,55 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
               }
             }),
           ),
-          const Gap(18),
-          Text('Periods', style: typography.bodyMediumSemiBold.copyWith(color: _maroon)),
-          const Gap(8),
-          for (int i = 0; i < _rows.length; i++) _rowCard(i, colors, typography),
-          const Gap(4),
-          TextButton.icon(
+          const SizedBox(height: AbmTokens.s16),
+          Text('Periods', style: AbmType.name.copyWith(color: AbmTokens.brand)),
+          const SizedBox(height: AbmTokens.s8),
+          for (int i = 0; i < _rows.length; i++) _rowCard(i),
+          const SizedBox(height: AbmTokens.s4),
+          AbmButton(
+            label: 'Add another period',
+            kind: AbmButtonKind.text,
+            icon: LucideIcons.plus,
             onPressed: () => setState(() => _rows.add(_ClassRow())),
-            icon: const Icon(LucideIcons.plus, size: 18),
-            label: const Text('Add another period'),
-            style: TextButton.styleFrom(foregroundColor: _maroon),
           ),
         ],
       ),
     );
   }
 
-  Widget _rowCard(int i, ColorExtension colors, TypographyExtension typography) {
+  Widget _rowCard(int i) {
     final row = _rows[i];
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: colors.background, borderRadius: BorderRadius.circular(10), border: Border.all(color: colors.border)),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br12, border: Border.all(color: AbmTokens.hairline)),
       child: Column(
         children: [
           Row(
             children: [
-              CircleAvatar(radius: 13, backgroundColor: _maroon.withValues(alpha: 0.1), child: Text('${i + 1}', style: typography.bodySmallSemiBold.copyWith(color: _maroon))),
-              const Gap(10),
-              Text('Period ${i + 1}', style: typography.bodyMediumSemiBold.copyWith(color: _maroon)),
+              CircleAvatar(radius: 13, backgroundColor: AbmTokens.brandSoft, child: Text('${i + 1}', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700))),
+              const SizedBox(width: AbmTokens.s8),
+              Text('Period ${i + 1}', style: AbmType.name.copyWith(color: AbmTokens.brand)),
               const Spacer(),
               if (_rows.length > 1)
-                IconButton(
-                  icon: Icon(LucideIcons.trash2, size: 18, color: colors.red),
-                  onPressed: () => setState(() {
+                AbmIconButton(
+                  icon: LucideIcons.trash2,
+                  tooltip: 'Remove period',
+                  color: AbmTokens.danger,
+                  onTap: () => setState(() {
                     _rows[i].dispose();
                     _rows.removeAt(i);
                   }),
                 ),
             ],
           ),
-          const Gap(6),
+          const SizedBox(height: 6),
           // Teacher first — choosing a teacher fills in their subject.
           DropdownButtonFormField<String>(
             key: ValueKey('teacher-$_class-$i'),
             initialValue: _teachers.any((t) => t.id == row.teacherId) ? row.teacherId : null,
             isExpanded: true,
-            decoration: _dec(colors, hint: 'Teacher'),
+            decoration: _dec(hint: 'Teacher'),
             items: _teachers.map((t) {
               final subj = t.primarySubject;
               return DropdownMenuItem(value: t.id, child: Text(subj.isNotEmpty ? '${t.fullName}  —  $subj' : t.fullName, overflow: TextOverflow.ellipsis));
@@ -319,24 +332,24 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
               if (t != null && t.primarySubject.isNotEmpty) row.subjectName = t.primarySubject;
             }),
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Builder(builder: (_) {
             final subjectItems = _subjectsFor(row);
             return DropdownButtonFormField<String>(
               key: ValueKey('subject-$_class-$i-${row.teacherId}-${row.subjectName}'),
               initialValue: subjectItems.contains(row.subjectName) ? row.subjectName : null,
               isExpanded: true,
-              decoration: _dec(colors, hint: 'Subject'),
+              decoration: _dec(hint: 'Subject'),
               items: subjectItems.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
               onChanged: (v) => setState(() => row.subjectName = v),
             );
           }),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           Row(
             children: [
-              Expanded(child: _timeField(row.start, 'Start', colors)),
-              const Gap(10),
-              Expanded(child: _timeField(row.end, 'End', colors)),
+              Expanded(child: _timeField(row.start, 'Start')),
+              const SizedBox(width: AbmTokens.s8),
+              Expanded(child: _timeField(row.end, 'End')),
             ],
           ),
         ],
@@ -344,32 +357,33 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
     );
   }
 
-  Widget _footer(ColorExtension colors) {
+  Widget _footer() {
     final count = _rows.where((r) => r.subjectName != null && r.teacherId != null).length;
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+      padding: const EdgeInsets.all(AbmTokens.s16),
+      decoration: const BoxDecoration(border: AbmTokens.hairTop),
       child: SizedBox(
         width: double.infinity,
-        child: ElevatedButton.icon(
+        child: AbmButton(
+          label: _saving
+              ? 'Saving…'
+              : (count == 0 ? 'Add to $_shift' : 'Add $count class(es) to $_shift'),
+          icon: _saving ? null : LucideIcons.check,
+          expand: true,
           onPressed: _saving || count == 0 ? null : _save,
-          icon: _saving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(LucideIcons.check, size: 18),
-          label: Text(count == 0 ? 'Add to $_shift' : 'Add $count class(es) to $_shift'),
-          style: ElevatedButton.styleFrom(backgroundColor: _maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
         ),
       ),
     );
   }
 
   // Tap-to-pick time field (opens a clock) that writes 24h "HH:mm".
-  Widget _timeField(TextEditingController controller, String label, ColorExtension colors) {
+  Widget _timeField(TextEditingController controller, String label) {
     return TextField(
       controller: controller,
       readOnly: true,
-      decoration: _dec(colors, hint: label).copyWith(
-        prefixIcon: const Icon(LucideIcons.clock, size: 16, color: _maroon),
+      style: AbmType.body,
+      decoration: _dec(hint: label).copyWith(
+        prefixIcon: const Icon(LucideIcons.clock, size: 16, color: AbmTokens.brand),
       ),
       onTap: () => _pickTime(controller),
     );
@@ -399,17 +413,19 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
     return TimeOfDay(hour: h, minute: m);
   }
 
-  Widget _label(String text, TypographyExtension t, ColorExtension c) =>
-      Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(text, style: t.bodySmallSemiBold.copyWith(color: c.textSecondary)));
+  Widget _label(String text) =>
+      Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(text, style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600)));
 
-  InputDecoration _dec(ColorExtension colors, {String? hint}) => InputDecoration(
+  InputDecoration _dec({String? hint}) => InputDecoration(
         hintText: hint,
+        hintStyle: AbmType.secondary,
         isDense: true,
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: colors.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: colors.border)),
+        fillColor: AbmTokens.fill,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+        border: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: const BorderSide(color: AbmTokens.brand)),
       );
 
   Widget _shiftTab(String shift) {
@@ -417,12 +433,12 @@ class _AddClassSheetState extends ConsumerState<AddClassSheet> {
     return InkWell(
       onTap: () => setState(() => _shift = shift),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AbmTokens.s12),
         decoration: BoxDecoration(
-          color: selected ? _maroon.withValues(alpha: 0.1) : Colors.transparent,
-          border: shift == 'Shift-1' ? Border(right: BorderSide(color: context.colors.border)) : null,
+          color: selected ? AbmTokens.brandSoft : Colors.transparent,
+          border: shift == 'Shift-1' ? const Border(right: AbmTokens.hairSide) : null,
         ),
-        child: Text(shift, style: context.typography.bodySmallSemiBold.copyWith(color: selected ? _maroon : context.colors.textSecondary)),
+        child: Text(shift, style: AbmType.tiny.copyWith(color: selected ? AbmTokens.brand : AbmTokens.muted, fontWeight: FontWeight.w600)),
       ),
     );
   }

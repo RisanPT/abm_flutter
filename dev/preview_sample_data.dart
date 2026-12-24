@@ -468,3 +468,645 @@ Map<String, dynamic> sampleStudentMaterials() => {
     {'title': 'Arabic Alphabet Workbook', 'subject': 'Arabic', 'description': 'Practice sheets.', 'url': 'https://drive.google.com/file/abc', 'grade': 'all', 'resourceType': 'Drive', 'createdAt': '2026-12-05'},
   ],
 };
+
+// ── Phase-4 teacher screens (preview-only) ─────────────────────────────────────
+// Each helper below mirrors exactly one screen's model `fromJson`, so the screen
+// parses the fixture without error. Ids/names reuse kSampleStudents where a
+// record refers to a student. Dates sit around 2026-12 (today = 2026-12-24).
+
+// ── Homework ───────────────────────────────────────────────────────────────────
+/// GET /homework → bare list (legacy provider) / envelope (paged provider).
+/// Mirrors Homework.fromJson. A spread of classes, one with an attachment, one
+/// already completed.
+List<Map<String, dynamic>> sampleHomework() => [
+      {
+        'id': 'hw_01',
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'subject': 'Hifz',
+        'title': 'Memorise Surah Al-Baqarah, ayaat 1\u20135',
+        'description':
+            'Revise the first five ayaat with correct tajweed and recite to a parent before Sunday\u2019s class.',
+        'dueDate': '2026-12-27T00:00:00.000Z',
+        'attachmentUrl': '',
+        'assignedByName': 'Ustadh Ibrahim',
+        'assignedBy': 't1',
+        'createdAt': '2026-12-23T07:30:00.000Z',
+        'completedCount': 12,
+        'completed': false,
+      },
+      {
+        'id': 'hw_02',
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'subject': 'Tajweed',
+        'title': 'Qalqalah letters worksheet',
+        'description':
+            'Complete the attached worksheet on the five qalqalah letters and bring it to class.',
+        'dueDate': '2026-12-26T00:00:00.000Z',
+        'attachmentUrl': 'https://example.org/qalqalah-worksheet.pdf',
+        'assignedByName': 'Ustadh Yusuf',
+        'assignedBy': 't2',
+        'createdAt': '2026-12-22T09:10:00.000Z',
+        'completedCount': 5,
+        'completed': false,
+      },
+      {
+        'id': 'hw_03',
+        'classroom': 'Nazirah 2',
+        'shift': 'Shift-1',
+        'subject': 'Nazirah',
+        'title': 'Read Surah Al-Mulk',
+        'description':
+            'Practise reading Surah Al-Mulk fluently for the weekly reading circle.',
+        'dueDate': '2026-12-28T00:00:00.000Z',
+        'attachmentUrl': '',
+        'assignedByName': 'Ustadha Khadijah',
+        'assignedBy': 't4',
+        'createdAt': '2026-12-21T12:00:00.000Z',
+        'completedCount': 9,
+        'completed': true,
+      },
+      {
+        'id': 'hw_04',
+        'classroom': 'Hifz 2',
+        'shift': 'Shift-1',
+        'subject': 'Arabic',
+        'title': 'Write 10 sentences using this week\u2019s vocabulary',
+        'description':
+            'Use each of the ten new words at least once. Neat handwriting counts towards the mark.',
+        'dueDate': '2026-12-29T00:00:00.000Z',
+        'attachmentUrl': '',
+        'assignedByName': 'Ustadha Maryam',
+        'assignedBy': 't3',
+        'createdAt': '2026-12-20T10:30:00.000Z',
+        'completedCount': 3,
+        'completed': false,
+      },
+    ];
+
+/// Paged envelope ({data,total,page,totalPages,hasMore}) for homeworkPageProvider.
+Map<String, dynamic> sampleHomeworkPaged() {
+  final data = sampleHomework();
+  return {
+    'data': data,
+    'total': data.length,
+    'page': 1,
+    'totalPages': 1,
+    'hasMore': false,
+  };
+}
+
+// ── Hifz ─────────────────────────────────────────────────────────────────────
+/// One HifzRecord map (mirrors HifzRecord.fromJson).
+Map<String, dynamic> _hifzRecord(
+  String id,
+  String studentId,
+  String classroom,
+  String date, {
+  String sabaqSurah = '',
+  String sabaqFrom = '',
+  String sabaqTo = '',
+  int sabaqLines = 0,
+  String murajaSurah = '',
+  String murajaFrom = '',
+  String murajaTo = '',
+  String murajaQuality = '',
+  String sabqi = '',
+  String manzil = '',
+  String quality = '',
+  String notes = '',
+  String loggedByName = 'Ustadh Ibrahim',
+}) =>
+    {
+      'id': id,
+      'studentId': studentId,
+      'classroom': classroom,
+      'date': date,
+      'sabaqSurah': sabaqSurah,
+      'sabaqFrom': sabaqFrom,
+      'sabaqTo': sabaqTo,
+      'sabaqLines': sabaqLines,
+      'murajaSurah': murajaSurah,
+      'murajaFrom': murajaFrom,
+      'murajaTo': murajaTo,
+      'murajaQuality': murajaQuality,
+      'sabqi': sabqi,
+      'manzil': manzil,
+      'quality': quality,
+      'notes': notes,
+      'loggedByName': loggedByName,
+    };
+
+/// GET /hifz/me and `/hifz/student/<id>` -> HifzHistory { records, summary }.
+/// Mirrors the demo student (stu_demo_01) shown elsewhere.
+Map<String, dynamic> sampleHifzHistory() {
+  final records = [
+    _hifzRecord('hz_01', 'stu_demo_01', 'Hifz 1', '2026-12-24T00:00:00.000Z',
+        sabaqSurah: 'Al-Baqarah', sabaqFrom: '21', sabaqTo: '30', sabaqLines: 10,
+        murajaSurah: 'Al-Baqarah', murajaFrom: '1', murajaTo: '20',
+        murajaQuality: 'Good', sabqi: 'Al-Baqarah 1\u201320', manzil: 'Al-Fatihah',
+        quality: 'Excellent', notes: 'MashaAllah, fluent with good tajweed.'),
+    _hifzRecord('hz_02', 'stu_demo_01', 'Hifz 1', '2026-12-23T00:00:00.000Z',
+        sabaqSurah: 'Al-Baqarah', sabaqFrom: '11', sabaqTo: '20', sabaqLines: 10,
+        murajaSurah: 'Al-Baqarah', murajaFrom: '1', murajaTo: '10',
+        murajaQuality: 'Good', quality: 'Good', notes: 'Two small slips, corrected.'),
+    _hifzRecord('hz_03', 'stu_demo_01', 'Hifz 1', '2026-12-22T00:00:00.000Z',
+        sabaqSurah: 'Al-Baqarah', sabaqFrom: '1', sabaqTo: '10', sabaqLines: 10,
+        quality: 'Needs Revision', notes: 'Revise before the next sabaq.'),
+  ];
+  return {
+    'records': records,
+    'summary': {'daysLogged': records.length, 'lastEntry': records.first},
+  };
+}
+
+/// GET /hifz (teacher class-day review) → bare array of HifzRecord. Students are
+/// Hifz 1 members of kSampleStudents so they line up with the roster.
+List<Map<String, dynamic>> sampleClassHifzToday() => [
+      _hifzRecord('hzt_01', 'stu_demo_01', 'Hifz 1', '2026-12-24T00:00:00.000Z',
+          sabaqSurah: 'Al-Baqarah', sabaqFrom: '21', sabaqTo: '30', sabaqLines: 10,
+          quality: 'Excellent', notes: 'Fluent recitation.'),
+      _hifzRecord('hzt_02', 'stu_demo_03', 'Hifz 1', '2026-12-24T00:00:00.000Z',
+          sabaqSurah: 'Aal-e-Imran', sabaqFrom: '1', sabaqTo: '8', sabaqLines: 8,
+          quality: 'Good', loggedByName: 'Ustadh Yusuf'),
+      _hifzRecord('hzt_03', 'stu_demo_07', 'Hifz 1', '2026-12-24T00:00:00.000Z',
+          sabaqSurah: 'Al-Baqarah', sabaqFrom: '31', sabaqTo: '40', sabaqLines: 10,
+          quality: 'Needs Revision', notes: 'Shaky on the last two lines.'),
+    ];
+
+// ── Exams ────────────────────────────────────────────────────────────────────
+/// GET /exams → bare list (examsListProvider) / envelope (examsPageProvider).
+/// Mirrors Exam.fromJson: one published, one approved-not-published, one draft.
+List<Map<String, dynamic>> sampleExams() => [
+      {
+        'id': 'exam_01',
+        'name': 'Term 1 Examination',
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'term': 'Term 1',
+        'date': '2026-12-15T00:00:00.000Z',
+        'subjects': [
+          {'name': 'Hifz', 'maxMarks': 100, 'teacher': 'Ustadh Ibrahim', 'internalEnabled': true},
+          {'name': 'Tajweed', 'maxMarks': 50, 'teacher': 'Ustadh Yusuf', 'internalEnabled': true},
+          {'name': 'Arabic', 'maxMarks': 50, 'teacher': 'Ustadha Maryam', 'internalEnabled': false},
+        ],
+        'internalEnabled': true,
+        'classInternalEnabled': true,
+        'classInternalMax': 2,
+        'subjectInternalMax': 3,
+        'assignedTeacher': 'Ustadh Ibrahim',
+        'createdByName': 'Ustadh Ibrahim',
+        'createdAt': '2026-12-01T00:00:00.000Z',
+        'classApproved': true,
+        'classApprovedBy': 'Ustadh Ibrahim',
+        'classApprovedAt': '2026-12-16T00:00:00.000Z',
+        'published': true,
+        'publishedBy': 'Principal',
+        'publishedAt': '2026-12-17T00:00:00.000Z',
+      },
+      {
+        'id': 'exam_02',
+        'name': 'Term 1 Examination',
+        'classroom': 'Nazirah 2',
+        'shift': 'Shift-1',
+        'term': 'Term 1',
+        'date': '2026-12-15T00:00:00.000Z',
+        'subjects': [
+          {'name': 'Nazirah', 'maxMarks': 100, 'teacher': 'Ustadha Khadijah', 'internalEnabled': true},
+          {'name': 'Du\u02bf\u0101\u02be & Adab', 'maxMarks': 50, 'teacher': 'Ustadha Khadijah', 'internalEnabled': false},
+        ],
+        'internalEnabled': true,
+        'classInternalEnabled': true,
+        'classInternalMax': 2,
+        'subjectInternalMax': 3,
+        'assignedTeacher': 'Ustadha Khadijah',
+        'createdByName': 'Ustadha Khadijah',
+        'createdAt': '2026-12-01T00:00:00.000Z',
+        'classApproved': true,
+        'classApprovedBy': 'Ustadha Khadijah',
+        'classApprovedAt': '2026-12-16T00:00:00.000Z',
+        'published': false,
+        'publishedBy': '',
+        'publishedAt': null,
+      },
+      {
+        'id': 'exam_03',
+        'name': 'Monthly Assessment \u2014 December',
+        'classroom': 'Hifz 2',
+        'shift': 'Shift-1',
+        'term': 'Monthly',
+        'date': '2026-12-10T00:00:00.000Z',
+        'subjects': [
+          {'name': 'Hifz', 'maxMarks': 100, 'teacher': 'Ustadh Yusuf', 'internalEnabled': false},
+        ],
+        'internalEnabled': false,
+        'classInternalEnabled': true,
+        'classInternalMax': 0,
+        'subjectInternalMax': 0,
+        'assignedTeacher': 'Ustadh Yusuf',
+        'createdByName': 'Ustadh Yusuf',
+        'createdAt': '2026-12-05T00:00:00.000Z',
+        'classApproved': false,
+        'classApprovedBy': '',
+        'classApprovedAt': null,
+        'published': false,
+        'publishedBy': '',
+        'publishedAt': null,
+      },
+    ];
+
+/// Paged envelope for examsPageProvider.
+Map<String, dynamic> sampleExamsPaged() {
+  final data = sampleExams();
+  return {
+    'data': data,
+    'total': data.length,
+    'page': 1,
+    'totalPages': 1,
+    'hasMore': false,
+  };
+}
+
+/// GET /exams/grade-scheme → GradeScheme { passMark, bands:[{grade,min}] }.
+Map<String, dynamic> sampleGradeScheme() => {
+      'passMark': 40,
+      'bands': [
+        {'grade': 'A+', 'min': 90},
+        {'grade': 'A', 'min': 80},
+        {'grade': 'B', 'min': 70},
+        {'grade': 'C', 'min': 60},
+        {'grade': 'D', 'min': 50},
+        {'grade': 'F', 'min': 0},
+      ],
+    };
+
+/// One ExamResult map (mirrors ExamResult.fromJson), optional embedded Exam.
+Map<String, dynamic> _examResult(
+  String id,
+  String studentId, {
+  required List<Map<String, dynamic>> marks,
+  required num total,
+  required num maxTotal,
+  required num percentage,
+  required String grade,
+  String remarks = '',
+  Map<String, dynamic>? exam,
+}) =>
+    {
+      'id': id,
+      'examId': 'exam_01',
+      'studentId': studentId,
+      'classroom': 'Hifz 1',
+      'shift': 'Shift-1',
+      'marks': marks,
+      'total': total,
+      'maxTotal': maxTotal,
+      'percentage': percentage,
+      'grade': grade,
+      'remarks': remarks,
+      'exam': ?exam,
+      'hold': false,
+    };
+
+/// GET /exams/results/me → the signed-in student's results (with embedded exam).
+List<Map<String, dynamic>> sampleMyExamResults() => [
+      _examResult(
+        'res_me_01',
+        'stu_demo_01',
+        marks: [
+          {'subject': 'Hifz', 'score': 92, 'classInternal': 2, 'subjectInternal': 3},
+          {'subject': 'Tajweed', 'score': 44, 'classInternal': 2, 'subjectInternal': 3},
+          {'subject': 'Arabic', 'score': 40, 'classInternal': 0, 'subjectInternal': 0},
+        ],
+        total: 186,
+        maxTotal: 210,
+        percentage: 89,
+        grade: 'A',
+        remarks: 'MashaAllah, strong memorisation. Keep steady revision.',
+        exam: sampleExams().first,
+      ),
+    ];
+
+/// GET `/exams/<id>/results` -> results for a class (teacher marks view).
+List<Map<String, dynamic>> sampleExamResults(String examId) => [
+      _examResult('res_01', 'stu_demo_01',
+          marks: [
+            {'subject': 'Hifz', 'score': 92, 'classInternal': 2, 'subjectInternal': 3},
+            {'subject': 'Tajweed', 'score': 44, 'classInternal': 2, 'subjectInternal': 3},
+            {'subject': 'Arabic', 'score': 40, 'classInternal': 0, 'subjectInternal': 0},
+          ],
+          total: 186, maxTotal: 210, percentage: 89, grade: 'A'),
+      _examResult('res_02', 'stu_demo_03',
+          marks: [
+            {'subject': 'Hifz', 'score': 70, 'classInternal': 1, 'subjectInternal': 2},
+            {'subject': 'Tajweed', 'score': 33, 'classInternal': 1, 'subjectInternal': 2},
+            {'subject': 'Arabic', 'score': 28, 'classInternal': 0, 'subjectInternal': 0},
+          ],
+          total: 137, maxTotal: 210, percentage: 65, grade: 'C'),
+      _examResult('res_03', 'stu_demo_07',
+          marks: [
+            {'subject': 'Hifz', 'score': 55, 'classInternal': 1, 'subjectInternal': 1},
+            {'subject': 'Tajweed', 'score': 20, 'classInternal': 0, 'subjectInternal': 1},
+            {'subject': 'Arabic', 'score': 18, 'classInternal': 0, 'subjectInternal': 0},
+          ],
+          total: 96, maxTotal: 210, percentage: 46, grade: 'D'),
+    ];
+
+/// GET `/exams/<id>/my-access` -> the current user's workflow access (ExamAccess).
+Map<String, dynamic> sampleExamAccess() => {
+      'canEditAll': true,
+      'editableSubjects': <String>[],
+      'isClassTeacher': true,
+      'canEditClassInternal': true,
+      'canApprove': true,
+      'canPublish': false,
+      'isPrincipal': false,
+    };
+
+// ── Materials ──────────────────────────────────────────────────────────────────
+/// GET /portal-content/materials → { items: [StudyMaterialItem] }. One of each
+/// resource type (PDF / Audio / Video / Drive).
+Map<String, dynamic> sampleMaterials() => {
+      'items': [
+        {'_id': 'mat_01', 'title': 'Tajweed Rules \u2014 Noon Sakinah & Tanween', 'subject': 'Tajweed', 'description': 'Reference notes covering the four rules with examples.', 'url': 'https://example.org/tajweed-noon-sakinah.pdf', 'grade': 'Hifz 1', 'resourceType': 'PDF', 'postedByName': 'Ustadh Yusuf', 'createdAt': '2026-12-18'},
+        {'_id': 'mat_02', 'title': 'Surah Al-Baqarah 1\u201320 \u2014 Recitation', 'subject': 'Hifz', 'description': 'Audio recording for daily revision.', 'url': 'https://example.org/al-baqarah-1-20.mp3', 'grade': 'Hifz 1', 'resourceType': 'Audio', 'postedByName': 'Ustadh Ibrahim', 'createdAt': '2026-12-15'},
+        {'_id': 'mat_03', 'title': 'Makharij al-Huruf \u2014 Explainer', 'subject': 'Tajweed', 'description': 'Short video on the articulation points of the letters.', 'url': 'https://www.youtube.com/watch?v=demo', 'grade': 'all', 'resourceType': 'Video', 'postedByName': 'Ustadh Yusuf', 'createdAt': '2026-12-12'},
+        {'_id': 'mat_04', 'title': 'Arabic Alphabet Workbook', 'subject': 'Arabic', 'description': 'Printable practice sheets for the alphabet.', 'url': 'https://drive.google.com/file/d/demo/view', 'grade': 'Nazirah 1', 'resourceType': 'Drive', 'postedByName': 'Ustadha Maryam', 'createdAt': '2026-12-08'},
+      ],
+    };
+
+// ── Books ────────────────────────────────────────────────────────────────────
+/// GET /books → { books: [BookModel], stats: BookStats }. Varied stock levels so
+/// the in-stock / low-stock / out-of-stock states all render.
+Map<String, dynamic> sampleBooks() {
+  Map<String, dynamic> book(
+    String id,
+    String title,
+    String author,
+    String subject,
+    String grade,
+    double price,
+    int qty, {
+    String publisher = '',
+    String isbn = '',
+    String code = '',
+  }) =>
+      {
+        '_id': id,
+        'instituteId': 'inst_demo',
+        'title': title,
+        'bookCode': code,
+        'isbn': isbn,
+        'subject': subject,
+        'grade': grade,
+        'price': price,
+        'stockQuantity': qty,
+        'author': author,
+        'publisher': publisher,
+        'edition': '1st',
+        'description': '',
+        'status': qty <= 0 ? 'Out of Stock' : (qty <= 5 ? 'Low Stock' : 'In Stock'),
+      };
+  final books = <Map<String, dynamic>>[
+    book('bk_01', 'Qa\u02bfidah Nooraniyyah', 'Shaykh Noor Muhammad Haqqani', 'Qaidah', 'Nazirah 1', 15.0, 120, publisher: 'Maktaba', isbn: '978-0-00-000001-0', code: 'BK-001'),
+    book('bk_02', 'Tajweed Made Easy', 'Dr. Abu Zahra', 'Tajweed', 'Hifz 1', 28.0, 42, publisher: 'Dar as-Salam', isbn: '978-0-00-000002-7', code: 'BK-002'),
+    book('bk_03', 'Mushaf \u2014 15 Line (Hardcover)', 'King Fahd Complex', 'Quran', 'all', 45.0, 5, publisher: 'KFGQPC', isbn: '978-0-00-000003-4', code: 'BK-003'),
+    book('bk_04', 'Arabic Reader \u2014 Book 1', 'Madinah Series', 'Arabic', 'Hifz 1', 32.0, 0, publisher: 'IUM', isbn: '978-0-00-000004-1', code: 'BK-004'),
+    book('bk_05', 'Stories of the Prophets (Simplified)', 'Ibn Kathir (abr.)', 'Islamic Studies', 'all', 38.0, 60, publisher: 'Darussalam', isbn: '978-0-00-000005-8', code: 'BK-005'),
+  ];
+  double totalValue = 0;
+  int totalQty = 0;
+  int low = 0;
+  int out = 0;
+  for (final b in books) {
+    final q = b['stockQuantity'] as int;
+    totalValue += (b['price'] as num) * q;
+    totalQty += q;
+    if (q <= 0) {
+      out++;
+    } else if (q <= 5) {
+      low++;
+    }
+  }
+  return {
+    'books': books,
+    'stats': {
+      'totalTitles': books.length,
+      'totalQuantity': totalQty,
+      'totalInventoryValue': totalValue,
+      'lowStockCount': low,
+      'outOfStockCount': out,
+    },
+  };
+}
+
+// ── Student leave ──────────────────────────────────────────────────────────────
+/// GET /student-leave (staff queue), filtered by the `status` query param.
+/// Mirrors StudentLeave.fromJson. Pending / Approved / Rejected all present.
+List<Map<String, dynamic>> sampleStudentLeaves({String? status}) {
+  final all = <Map<String, dynamic>>[
+    {
+      'id': 'lv_01',
+      'studentId': 'stu_demo_01',
+      'studentName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+      'classroom': 'Hifz 1',
+      'fromDate': '2026-12-28T00:00:00.000Z',
+      'toDate': '2026-12-30T00:00:00.000Z',
+      'reason': 'Travelling with family for \u02bfumrah, inshaAllah.',
+      'status': 'Pending',
+      'decidedByName': '',
+      'decisionNote': '',
+      'createdAt': '2026-12-23T06:40:00.000Z',
+    },
+    {
+      'id': 'lv_02',
+      'studentId': 'stu_demo_07',
+      'studentName': 'Ismail Haq',
+      'classroom': 'Hifz 1',
+      'fromDate': '2026-12-22T00:00:00.000Z',
+      'toDate': '2026-12-22T00:00:00.000Z',
+      'reason': 'Unwell \u2014 fever.',
+      'status': 'Approved',
+      'decidedByName': 'Ustadh Ibrahim',
+      'decisionNote': 'Get well soon.',
+      'createdAt': '2026-12-21T15:10:00.000Z',
+    },
+    {
+      'id': 'lv_03',
+      'studentId': 'stu_demo_03',
+      'studentName': 'Bilal Khan',
+      'classroom': 'Hifz 1',
+      'fromDate': '2026-12-18T00:00:00.000Z',
+      'toDate': '2026-12-19T00:00:00.000Z',
+      'reason': 'Family function.',
+      'status': 'Rejected',
+      'decidedByName': 'Ustadh Ibrahim',
+      'decisionNote': 'Assessment week \u2014 please reschedule.',
+      'createdAt': '2026-12-16T09:00:00.000Z',
+    },
+    {
+      'id': 'lv_04',
+      'studentId': 'stu_demo_11',
+      'studentName': 'Umar Faruq',
+      'classroom': 'Hifz 1',
+      'fromDate': '2026-12-29T00:00:00.000Z',
+      'toDate': '2026-12-31T00:00:00.000Z',
+      'reason': 'Out of town for a wedding.',
+      'status': 'Pending',
+      'decidedByName': '',
+      'decisionNote': '',
+      'createdAt': '2026-12-23T10:05:00.000Z',
+    },
+  ];
+  if (status == null || status.isEmpty || status == 'All') return all;
+  return all
+      .where((l) => (l['status'] as String).toLowerCase() == status.toLowerCase())
+      .toList();
+}
+
+/// Paged envelope for staffLeavesPageProvider, wrapping an already-filtered list.
+Map<String, dynamic> sampleStudentLeavesPaged(List<Map<String, dynamic>> items) => {
+      'data': items,
+      'total': items.length,
+      'page': 1,
+      'totalPages': 1,
+      'hasMore': false,
+    };
+
+/// GET /student-leave/me → the signed-in student's own requests.
+List<Map<String, dynamic>> sampleMyStudentLeaves() => [
+      {
+        'id': 'lv_me_01',
+        'studentId': 'stu_demo_01',
+        'studentName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+        'classroom': 'Hifz 1',
+        'fromDate': '2026-12-28T00:00:00.000Z',
+        'toDate': '2026-12-30T00:00:00.000Z',
+        'reason': 'Travelling with family for \u02bfumrah, inshaAllah.',
+        'status': 'Pending',
+        'decidedByName': '',
+        'decisionNote': '',
+        'createdAt': '2026-12-23T06:40:00.000Z',
+      },
+      {
+        'id': 'lv_me_02',
+        'studentId': 'stu_demo_01',
+        'studentName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+        'classroom': 'Hifz 1',
+        'fromDate': '2026-11-10T00:00:00.000Z',
+        'toDate': '2026-11-11T00:00:00.000Z',
+        'reason': 'Medical appointment.',
+        'status': 'Approved',
+        'decidedByName': 'Ustadh Ibrahim',
+        'decisionNote': 'Approved.',
+        'createdAt': '2026-11-08T08:00:00.000Z',
+      },
+    ];
+
+// ── Progress reports ───────────────────────────────────────────────────────────
+/// GET /progress-reports → bare list of term reports. The list screen reads a
+/// populated `studentId` object, `term`, `academicYear`, `remarks`,
+/// `evaluationStatus` and a `grades` array of { subject, mark, grade }. The card
+/// derives pass/fail from the average mark, so averages agree with
+/// evaluationStatus (pr_03 averages < 50 and is Failed).
+List<Map<String, dynamic>> sampleProgressReports() => [
+      {
+        '_id': 'pr_01',
+        'studentId': {
+          'fullName': 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+          'studentId': 'ABM-1001',
+          'grade': 'Hifz 1',
+          'shift': 'Shift-1',
+        },
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'academicYear': '2026-2027',
+        'term': 'Term 1',
+        'evaluationStatus': 'Passed',
+        'remarks':
+            'MashaAllah, excellent progress in memorisation. Encourage steady daily revision.',
+        'grades': [
+          {'subject': 'Hifz', 'mark': 92, 'grade': 'A+'},
+          {'subject': 'Tajweed', 'mark': 85, 'grade': 'A'},
+          {'subject': 'Arabic', 'mark': 78, 'grade': 'B+'},
+          {'subject': 'Fiqh', 'mark': 81, 'grade': 'A'},
+        ],
+      },
+      {
+        '_id': 'pr_02',
+        'studentId': {
+          'fullName': 'Bilal Khan',
+          'studentId': 'ABM-1003',
+          'grade': 'Hifz 1',
+          'shift': 'Shift-1',
+        },
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'academicYear': '2026-2027',
+        'term': 'Term 1',
+        'evaluationStatus': 'Passed',
+        'remarks':
+            'Good effort. Tajweed is improving; keep practising the makharij.',
+        'grades': [
+          {'subject': 'Hifz', 'mark': 70, 'grade': 'B'},
+          {'subject': 'Tajweed', 'mark': 64, 'grade': 'C'},
+          {'subject': 'Arabic', 'mark': 58, 'grade': 'D'},
+          {'subject': 'Fiqh', 'mark': 66, 'grade': 'C'},
+        ],
+      },
+      {
+        '_id': 'pr_03',
+        'studentId': {
+          'fullName': 'Ismail Haq',
+          'studentId': 'ABM-1007',
+          'grade': 'Hifz 1',
+          'shift': 'Shift-1',
+        },
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'academicYear': '2026-2027',
+        'term': 'Term 1',
+        'evaluationStatus': 'Failed',
+        'remarks':
+            'Needs remedial support. Attendance and revision to be followed up with the family.',
+        'grades': [
+          {'subject': 'Hifz', 'mark': 48, 'grade': 'F'},
+          {'subject': 'Tajweed', 'mark': 40, 'grade': 'F'},
+          {'subject': 'Arabic', 'mark': 44, 'grade': 'F'},
+          {'subject': 'Fiqh', 'mark': 52, 'grade': 'D'},
+        ],
+      },
+    ];
+
+// ── Staff check-in ─────────────────────────────────────────────────────────────
+/// GET /staff-checkin/me → MyCheckinSummary { month, checkedInToday, todayStatus,
+/// presentDays, records:[StaffCheckin] }. `date` must be a parseable string.
+Map<String, dynamic> sampleStaffCheckin() {
+  Map<String, dynamic> rec(String date, String status, {String note = ''}) =>
+      {'date': date, 'status': status, 'name': 'Ustadh Ibrahim', 'note': note};
+  final records = [
+    rec('2026-12-24T08:05:00.000Z', 'Present'),
+    rec('2026-12-23T08:02:00.000Z', 'Present'),
+    rec('2026-12-22T08:20:00.000Z', 'Late', note: 'Traffic on the ring road.'),
+    rec('2026-12-21T08:00:00.000Z', 'Present'),
+    rec('2026-12-20T08:04:00.000Z', 'Present'),
+    rec('2026-12-18T07:58:00.000Z', 'Present'),
+    rec('2026-12-17T08:01:00.000Z', 'Present'),
+    rec('2026-12-16T08:30:00.000Z', 'Absent', note: 'On approved leave.'),
+    rec('2026-12-15T08:03:00.000Z', 'Present'),
+    rec('2026-12-14T08:06:00.000Z', 'Present'),
+    rec('2026-12-13T08:00:00.000Z', 'Present'),
+    rec('2026-12-11T08:09:00.000Z', 'Late'),
+    rec('2026-12-10T08:00:00.000Z', 'Present'),
+    rec('2026-12-09T08:02:00.000Z', 'Present'),
+  ];
+  final present = records.where((r) => r['status'] == 'Present').length;
+  return {
+    'month': '2026-12',
+    'checkedInToday': true,
+    'todayStatus': 'Present',
+    'presentDays': present,
+    'records': records,
+  };
+}

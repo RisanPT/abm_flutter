@@ -1,16 +1,15 @@
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/timetable/data/planner_repository.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/features/timetable/presentation/planner_status.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-
-const _maroon = Color(0xFF1B3D2F);
 
 /// Read-only viewer: pick Shift + Class + Date → instantly see that class's
 /// timetable for the date, reflecting the shift allocation.
@@ -72,52 +71,59 @@ class _ClassTimetableViewScreenState extends ConsumerState<ClassTimetableViewScr
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _maroon,
-        elevation: 0,
-        title: Text('Class Timetable', style: typography.h4.copyWith(color: _maroon)),
-      ),
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          _filterBar(colors, typography),
-          const Divider(height: 1),
-          Expanded(child: _body(colors, typography)),
+          SafeArea(
+            bottom: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AbmTopBar(title: 'Class Timetable', showBack: true),
+                _filterBar(),
+                const AbmHairline(),
+              ],
+            ),
+          ),
+          Expanded(child: _body()),
         ],
       ),
     );
   }
 
-  Widget _filterBar(ColorExtension colors, TypographyExtension typography) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.all(16),
+  Widget _filterBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
       child: Column(
         children: [
           Row(
             children: [
               // Shift toggle
-              Container(
-                decoration: BoxDecoration(border: Border.all(color: colors.border), borderRadius: BorderRadius.circular(8)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [_shiftTab('Shift-1'), _shiftTab('Shift-2')]),
-              ),
-              const Gap(12),
+              _shiftChip('Shift-1'),
+              const SizedBox(width: AbmTokens.s8),
+              _shiftChip('Shift-2'),
+              const SizedBox(width: AbmTokens.s12),
               // Class dropdown
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _classrooms.any((c) => c.name == _class) ? _class : null,
                   isExpanded: true,
+                  icon: const Icon(LucideIcons.chevronDown, size: 18, color: AbmTokens.muted),
+                  style: AbmType.body,
                   decoration: InputDecoration(
-                    labelText: 'Class',
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    filled: true,
+                    fillColor: AbmTokens.fill,
+                    hintText: 'Class',
+                    hintStyle: AbmType.secondary,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+                    border: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
                   ),
-                  items: _classrooms.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name))).toList(),
+                  items: _classrooms
+                      .map((c) => DropdownMenuItem(value: c.name, child: Text(c.name, style: AbmType.body)))
+                      .toList(),
                   onChanged: (v) {
                     setState(() => _class = v);
                     _load();
@@ -126,34 +132,57 @@ class _ClassTimetableViewScreenState extends ConsumerState<ClassTimetableViewScr
               ),
             ],
           ),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           // Date navigation
           Row(
             children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                onPressed: () {
+              AbmIconButton(
+                icon: LucideIcons.chevronLeft,
+                tooltip: 'Previous day',
+                onTap: () {
                   setState(() => _date = _date.subtract(const Duration(days: 1)));
                   _load();
                 },
               ),
               Expanded(
-                child: OutlinedButton.icon(
-                  icon: const Icon(LucideIcons.calendar, size: 16),
-                  label: Text(DateFormat('EEEE, dd MMMM yyyy').format(_date)),
-                  style: OutlinedButton.styleFrom(foregroundColor: _maroon, padding: const EdgeInsets.symmetric(vertical: 12)),
-                  onPressed: () async {
+                child: AbmPressable(
+                  haptic: true,
+                  semanticLabel: 'Select date',
+                  borderRadius: AbmTokens.br8,
+                  onTap: () async {
                     final d = await showDatePicker(context: context, initialDate: _date, firstDate: DateTime(2020), lastDate: DateTime(2100));
                     if (d != null) {
                       setState(() => _date = d);
                       _load();
                     }
                   },
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.brand),
+                        const SizedBox(width: AbmTokens.s8),
+                        Flexible(
+                          child: Text(
+                            DateFormat('EEEE, dd MMMM yyyy').format(_date),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AbmType.name.copyWith(color: AbmTokens.brand),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                onPressed: () {
+              AbmIconButton(
+                icon: LucideIcons.chevronRight,
+                tooltip: 'Next day',
+                onTap: () {
                   setState(() => _date = _date.add(const Duration(days: 1)));
                   _load();
                 },
@@ -165,9 +194,10 @@ class _ClassTimetableViewScreenState extends ConsumerState<ClassTimetableViewScr
     );
   }
 
-  Widget _shiftTab(String shift) {
-    final selected = _shift == shift;
-    return InkWell(
+  Widget _shiftChip(String shift) {
+    return AbmChip(
+      label: shift,
+      selected: _shift == shift,
       onTap: () {
         if (_shift == shift) return;
         // Reset the classroom list + selection so _load() repopulates the
@@ -180,90 +210,78 @@ class _ClassTimetableViewScreenState extends ConsumerState<ClassTimetableViewScr
         });
         _load();
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? _maroon.withValues(alpha: 0.1) : Colors.transparent,
-          border: shift == 'Shift-1' ? Border(right: BorderSide(color: context.colors.border)) : null,
-        ),
-        child: Text(shift, style: context.typography.bodySmallSemiBold.copyWith(color: selected ? _maroon : context.colors.textSecondary)),
-      ),
     );
   }
 
-  Widget _body(ColorExtension colors, TypographyExtension typography) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)));
+  Widget _body() {
+    if (_loading) return const AbmListSkeleton();
+    if (_error != null) return AbmError(message: _error!, onRetry: _load);
 
     final data = _data;
     // Day-level states first.
-    if (data == null || !data.isPlanned) return _empty(colors, typography, LucideIcons.calendarX, 'Not a class day', 'This date is not planned for $_shift.');
-    if (data.isHoliday) return _empty(colors, typography, LucideIcons.ban, 'Holiday', 'No classes scheduled on this date.');
+    if (data == null || !data.isPlanned) {
+      return AbmEmpty(icon: LucideIcons.calendarX, title: 'Not a class day', message: 'This date is not planned for $_shift.');
+    }
+    if (data.isHoliday) {
+      return const AbmEmpty(icon: LucideIcons.ban, title: 'Holiday', message: 'No classes scheduled on this date.');
+    }
 
     final periods = _periods;
-    if (_class == null) return _empty(colors, typography, LucideIcons.school, 'Select a class', 'Choose a class to view its timetable.');
-    if (periods.isEmpty) return _empty(colors, typography, LucideIcons.coffee, 'No classes', 'No periods for $_class on this date.');
+    if (_class == null) {
+      return const AbmEmpty(icon: LucideIcons.school, title: 'Select a class', message: 'Choose a class to view its timetable.');
+    }
+    if (periods.isEmpty) {
+      return AbmEmpty(icon: LucideIcons.coffee, title: 'No classes', message: 'No periods for $_class on this date.');
+    }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       itemCount: periods.length,
-      separatorBuilder: (_, _) => const Gap(10),
-      itemBuilder: (_, i) => _periodTile(periods[i], colors, typography),
+      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
+      itemBuilder: (_, i) => _periodTile(periods[i]),
     );
   }
 
-  Widget _periodTile(DayPeriod p, ColorExtension colors, TypographyExtension typography) {
+  Widget _periodTile(DayPeriod p) {
     final style = plannerStatusStyle(p.status);
+    final subtitle = [
+      if (p.teacherName != null && p.teacherName!.isNotEmpty) p.teacherName!,
+      if (p.room.isNotEmpty) 'Room ${p.room}',
+    ].join('  •  ');
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Row(
         children: [
           Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(p.startTime.isEmpty ? '—' : p.startTime, style: typography.bodyMediumSemiBold.copyWith(color: _maroon)),
-              Text(p.endTime, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+              Text(p.startTime.isEmpty ? '—' : p.startTime, style: AbmType.name.copyWith(color: AbmTokens.brand)),
+              if (p.endTime.isNotEmpty) Text(p.endTime, style: AbmType.tiny),
             ],
           ),
-          const Gap(14),
-          Container(width: 1, height: 40, color: colors.border),
-          const Gap(14),
+          const SizedBox(width: AbmTokens.s12),
+          Container(width: 1, height: 40, color: AbmTokens.hairline),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Period ${p.period} • ${p.subjectName}', style: typography.bodyMediumSemiBold),
-                Text(
-                  [if (p.teacherName != null && p.teacherName!.isNotEmpty) p.teacherName!, if (p.room.isNotEmpty) 'Room ${p.room}'].join('  •  '),
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                ),
+                Text('Period ${p.period} • ${p.subjectName}', style: AbmType.name),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: AbmType.secondary),
+                ],
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: style.color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-            child: Text(style.label, style: typography.bodySmall.copyWith(color: style.color)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _empty(ColorExtension colors, TypographyExtension typography, IconData icon, String title, String subtitle) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: colors.textSecondary.withValues(alpha: 0.4)),
-          const Gap(12),
-          Text(title, style: typography.bodyLargeSemiBold.copyWith(color: colors.textSecondary)),
-          const Gap(4),
-          Text(subtitle, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+          const SizedBox(width: AbmTokens.s8),
+          AbmStatusPill(label: style.label, color: style.color),
         ],
       ),
     );

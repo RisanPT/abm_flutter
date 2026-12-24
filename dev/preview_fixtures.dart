@@ -68,6 +68,57 @@ OfflineResponse resolvePreviewRequest(
         final paged = options.uri.queryParameters.containsKey('page');
         return OfflineResponse(
             200, paged ? sampleStudentsPaged() : kSampleStudents);
+
+      // --- Phase-4 teacher screens -----------------------------------------
+      // Homework: bare list vs paged envelope, by query param (like /students).
+      case '/homework':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleHomeworkPaged()
+                : sampleHomework());
+      // Hifz: student's own / specific-student history, and the teacher's
+      // class-day review (bare array).
+      case '/hifz/me':
+        return OfflineResponse(200, sampleHifzHistory());
+      case '/hifz':
+        return OfflineResponse(200, sampleClassHifzToday());
+      // Exams: list (bare vs paged), grade scheme, and the student's own results.
+      case '/exams':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleExamsPaged()
+                : sampleExams());
+      case '/exams/grade-scheme':
+        return OfflineResponse(200, sampleGradeScheme());
+      case '/exams/results/me':
+        return OfflineResponse(200, sampleMyExamResults());
+      // Study materials (envelope with `items`).
+      case '/portal-content/materials':
+        return OfflineResponse(200, sampleMaterials());
+      // Books inventory ({ books, stats }).
+      case '/books':
+        return OfflineResponse(200, sampleBooks());
+      // Student leave: staff queue (bare vs paged), filtered by status.
+      case '/student-leave':
+        {
+          final leaveStatus = options.uri.queryParameters['status'];
+          final leaveList = sampleStudentLeaves(status: leaveStatus);
+          return OfflineResponse(
+              200,
+              options.uri.queryParameters.containsKey('page')
+                  ? sampleStudentLeavesPaged(leaveList)
+                  : leaveList);
+        }
+      case '/student-leave/me':
+        return OfflineResponse(200, sampleMyStudentLeaves());
+      // Progress reports (bare list of populated reports).
+      case '/progress-reports':
+        return OfflineResponse(200, sampleProgressReports());
+      // Staff check-in: today's status + the month's history.
+      case '/staff-checkin/me':
+        return OfflineResponse(200, sampleStaffCheckin());
     }
 
     // Parent portal child detail + ledger (path carries the student id).
@@ -91,6 +142,19 @@ OfflineResponse resolvePreviewRequest(
         orElse: () => kSampleStudents.first,
       );
       return OfflineResponse(200, match);
+    }
+
+    // Hifz: a specific student's history (staff/parent view).
+    if (RegExp(r'^/hifz/student/([^/]+)$').hasMatch(path)) {
+      return OfflineResponse(200, sampleHifzHistory());
+    }
+    // Exam results + the current user's access (path carries the exam id).
+    final er = RegExp(r'^/exams/([^/]+)/results$').firstMatch(path);
+    if (er != null) {
+      return OfflineResponse(200, sampleExamResults(er.group(1)!));
+    }
+    if (RegExp(r'^/exams/([^/]+)/my-access$').hasMatch(path)) {
+      return OfflineResponse(200, sampleExamAccess());
     }
   }
 

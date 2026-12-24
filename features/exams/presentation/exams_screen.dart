@@ -13,24 +13,23 @@ import 'package:abm_madrasa/features/students/domain/student_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/teachers/domain/teacher_model.dart';
 import 'package:abm_madrasa/features/teachers/presentation/teacher_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
-import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/confirm_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+// Grade accent, mapped to the design-token palette (context kept for call-site
+// compatibility; colour is token-driven).
 Color gradeColor(BuildContext context, String g) {
-  final c = context.colors;
-  if (g == 'A+' || g == 'A') return c.green;
-  if (g == 'B' || g == 'C') return c.primary;
-  if (g == 'D') return c.warning;
-  return c.red;
+  if (g == 'A+' || g == 'A') return AbmTokens.success;
+  if (g == 'B' || g == 'C') return AbmTokens.brand;
+  if (g == 'D') return AbmTokens.warning;
+  return AbmTokens.danger;
 }
 
 const List<String> kStandardExamHeadings = [
@@ -40,17 +39,18 @@ const List<String> kStandardExamHeadings = [
   'Final Exams',
 ];
 
+// Distinct accent per exam category, drawn from the token palette.
 Color getExamGroupColor(String groupName) {
   final lower = groupName.toLowerCase();
-  if (lower.contains('test 1')) return const Color(0xFF2563EB); // Royal Blue
+  if (lower.contains('test 1')) return AbmTokens.brand;
   if (lower.contains('half-yearly') || lower.contains('mid-term') || lower.contains('term 1')) {
-    return const Color(0xFF059669); // Emerald
+    return AbmTokens.success;
   }
-  if (lower.contains('test 2')) return const Color(0xFF7C3AED); // Violet
+  if (lower.contains('test 2')) return AbmTokens.gold;
   if (lower.contains('final') || lower.contains('annual') || lower.contains('term 2')) {
-    return const Color(0xFFD97706); // Amber
+    return AbmTokens.warning;
   }
-  return const Color(0xFF0D9488); // Teal
+  return AbmTokens.brand;
 }
 
 IconData getExamGroupIcon(String groupName) {
@@ -60,6 +60,135 @@ IconData getExamGroupIcon(String groupName) {
   if (lower.contains('test 2')) return LucideIcons.fileText;
   if (lower.contains('final') || lower.contains('annual')) return LucideIcons.trophy;
   return LucideIcons.bookOpen;
+}
+
+// A small token-styled pill for a shift tag (Shift-1 brand, Shift-2 gold).
+Widget _shiftTag(String shift) {
+  final s = shift.isEmpty ? 'Shift-1' : shift;
+  final c = s == 'Shift-2' ? AbmTokens.gold : AbmTokens.brand;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
+    child: Text(s, style: AbmType.tiny.copyWith(color: c, fontWeight: FontWeight.w700)),
+  );
+}
+
+// A neutral token-styled tag used for small meta chips (term, shift labels…).
+Widget _metaTag(String label, {Color? color}) {
+  final c = color ?? AbmTokens.muted;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+    decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
+    child: Text(label, style: AbmType.tiny.copyWith(color: c, fontWeight: FontWeight.w700)),
+  );
+}
+
+// A token-styled selectable filter chip (optionally with an icon + accent),
+// replacing Material ChoiceChip across the screen.
+Widget _tokenChoiceChip({
+  required String label,
+  required bool selected,
+  required VoidCallback onTap,
+  IconData? icon,
+  Color? accent,
+}) {
+  final c = accent ?? AbmTokens.brand;
+  final fg = selected ? AbmTokens.onBrand : AbmTokens.ink;
+  return AbmPressable(
+    onTap: onTap,
+    haptic: true,
+    semanticLabel: label,
+    borderRadius: AbmTokens.brFull,
+    child: AnimatedContainer(
+      duration: AbmTokens.fast,
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      decoration: BoxDecoration(
+        color: selected ? c : AbmTokens.fill,
+        borderRadius: AbmTokens.brFull,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: selected ? AbmTokens.onBrand : c),
+            const SizedBox(width: AbmTokens.s4),
+          ],
+          Text(label, style: AbmType.tiny.copyWith(color: fg, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    ),
+  );
+}
+
+// Token-styled dropdown decoration for the filter/select menus.
+InputDecoration _tokenDropdownDecoration(String label, IconData icon) {
+  return InputDecoration(
+    isDense: true,
+    labelText: label,
+    labelStyle: AbmType.secondary,
+    filled: true,
+    fillColor: AbmTokens.fill,
+    prefixIcon: Icon(icon, size: 16, color: AbmTokens.muted),
+    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+    focusedBorder: const OutlineInputBorder(
+      borderRadius: AbmTokens.br8,
+      borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+    ),
+  );
+}
+
+/// Token-styled labelled text field — the redesign replacement for the legacy
+/// ABMTextField (label + hint + controller, optional keyboard/onChanged/maxLines).
+class _AbmField extends StatelessWidget {
+  const _AbmField({
+    required this.label,
+    required this.hint,
+    required this.controller,
+    this.keyboardType,
+    this.onChanged,
+    this.maxLines = 1,
+  });
+
+  final String label;
+  final String hint;
+  final TextEditingController controller;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
+        const SizedBox(height: AbmTokens.s8),
+        TextFormField(
+          controller: controller,
+          onChanged: onChanged,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          style: AbmType.body,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: AbmType.secondary,
+            isDense: true,
+            filled: true,
+            fillColor: AbmTokens.fill,
+            contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+            border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+            enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+            focusedBorder: const OutlineInputBorder(
+              borderRadius: AbmTokens.br8,
+              borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class ExamRosterQuery {
@@ -146,8 +275,6 @@ class _StudentResultsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final async = ref.watch(myResultsProvider);
     final user = ref.watch(authControllerProvider).value;
     final portalProfile = ref.watch(studentPortalProvider).value?.profile;
@@ -159,19 +286,22 @@ class _StudentResultsView extends ConsumerWidget {
     final passMark = gradeScheme?.passMark ?? 40;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          ABMPageHeader(
-            title: 'My Results',
-            subtitle: 'Academic progress and report cards',
-            height: context.isMobile ? 160 : 180,
+          const SafeArea(
+            bottom: false,
+            child: AbmTopBar(
+              title: 'My Results',
+              subtitle: 'Academic progress and report cards',
+            ),
           ),
+          const AbmHairline(),
           Expanded(
             child: async.when(
               data: (results) {
                 if (results.isEmpty) {
-                  return const AbmEmptyState(
+                  return const AbmEmpty(
                     icon: LucideIcons.award,
                     title: 'No results yet',
                     message: 'Your exam results will appear here once published by your teachers.',
@@ -199,25 +329,14 @@ class _StudentResultsView extends ConsumerWidget {
                 }
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32),
                   children: [
                     // Performance Banner
                     Container(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(AbmTokens.s16),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [colors.primary, colors.primary],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: colors.primary.withValues(alpha: 0.25),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                        color: AbmTokens.brand,
+                        borderRadius: BorderRadius.circular(AbmTokens.r20),
                       ),
                       child: Row(
                         children: [
@@ -226,31 +345,31 @@ class _StudentResultsView extends ConsumerWidget {
                             height: 54,
                             padding: const EdgeInsets.all(5),
                             decoration: const BoxDecoration(
-                              color: Colors.white,
+                              color: AbmTokens.onBrand,
                               shape: BoxShape.circle,
                             ),
                             child: Image.asset(
                               'assets/images/abm_logo.png',
                               fit: BoxFit.contain,
                               errorBuilder: (_, _, _) =>
-                                  Icon(LucideIcons.graduationCap, color: colors.primary, size: 26),
+                                  const Icon(LucideIcons.graduationCap, color: AbmTokens.brand, size: 26),
                             ),
                           ),
-                          const Gap(16),
+                          const SizedBox(width: AbmTokens.s16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   studentName,
-                                  style: typography.bodyLargeSemiBold.copyWith(color: Colors.white),
+                                  style: AbmType.name.copyWith(color: AbmTokens.onBrand),
                                 ),
-                                const Gap(2),
+                                const SizedBox(height: 2),
                                 Text(
                                   admissionNumber.isNotEmpty
                                       ? 'ID: $admissionNumber · ${results.length} evaluations published across ${grouped.length} exam cycles'
                                       : '${results.length} evaluations published across ${grouped.length} exam cycles',
-                                  style: typography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                                  style: AbmType.secondary.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.85)),
                                 ),
                               ],
                             ),
@@ -260,18 +379,11 @@ class _StudentResultsView extends ConsumerWidget {
                             children: [
                               Text(
                                 '${overallPct.toStringAsFixed(1)}%',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: AbmType.title.copyWith(color: AbmTokens.onBrand),
                               ),
                               Text(
                                 'Overall Avg',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                  fontSize: 11,
-                                ),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.8)),
                               ),
                             ],
                           ),
@@ -279,7 +391,7 @@ class _StudentResultsView extends ConsumerWidget {
                       ),
                     ),
 
-                    const Gap(20),
+                    const SizedBox(height: AbmTokens.s24),
 
                     // Hierarchical Exam Sections
                     ...grouped.entries.map((entry) {
@@ -300,32 +412,25 @@ class _StudentResultsView extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
-                              const Gap(8),
+                              const SizedBox(width: AbmTokens.s8),
                               Icon(getExamGroupIcon(headerTitle), size: 16, color: themeColor),
-                              const Gap(6),
-                              Text(
-                                headerTitle,
-                                style: typography.bodyLargeSemiBold.copyWith(color: colors.textPrimary),
-                              ),
-                              const Spacer(),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: themeColor.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
+                              const SizedBox(width: AbmTokens.s8),
+                              Expanded(
                                 child: Text(
-                                  '${headerResults.length} Result${headerResults.length > 1 ? 's' : ''}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: themeColor,
-                                  ),
+                                  headerTitle,
+                                  style: AbmType.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                              ),
+                              const SizedBox(width: AbmTokens.s8),
+                              _metaTag(
+                                '${headerResults.length} Result${headerResults.length > 1 ? 's' : ''}',
+                                color: themeColor,
                               ),
                             ],
                           ),
-                          const Gap(10),
+                          const SizedBox(height: AbmTokens.s12),
                           for (final r in headerResults) ...[
                             _StudentResultHierarchicalCard(
                               result: r,
@@ -351,17 +456,17 @@ class _StudentResultsView extends ConsumerWidget {
                                       );
                                     },
                             ),
-                            const Gap(12),
+                            const SizedBox(height: AbmTokens.s12),
                           ],
-                          const Gap(12),
+                          const SizedBox(height: AbmTokens.s12),
                         ],
                       );
                     }),
                   ],
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => AbmErrorView(
+              loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+              error: (e, _) => AbmError(
                 message: friendlyErrorMessage(e),
                 onRetry: () => ref.invalidate(myResultsProvider),
               ),
@@ -382,39 +487,37 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
     final exam = result.exam;
     final subjByName = {for (final s in exam?.subjects ?? const <ExamSubject>[]) s.name: s};
 
     // A held result: show only the hold notice + reason (marks are withheld).
     if (result.hold) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AbmTokens.s16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFECACA)),
+          color: AbmTokens.dangerSoft,
+          borderRadius: BorderRadius.circular(AbmTokens.r12),
+          border: Border.all(color: AbmTokens.danger.withValues(alpha: 0.3)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              const Icon(LucideIcons.pauseCircle, size: 18, color: Color(0xFFB91C1C)),
-              const Gap(8),
-              Expanded(child: Text(exam?.name ?? 'Exam Evaluation', style: t.bodyLargeSemiBold.copyWith(color: const Color(0xFFB91C1C)))),
+              const Icon(LucideIcons.pauseCircle, size: 18, color: AbmTokens.danger),
+              const SizedBox(width: AbmTokens.s8),
+              Expanded(child: Text(exam?.name ?? 'Exam Evaluation', style: AbmType.name.copyWith(color: AbmTokens.danger))),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(6)),
-                child: const Text('ON HOLD', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+                decoration: const BoxDecoration(color: AbmTokens.danger, borderRadius: AbmTokens.br8),
+                child: Text('ON HOLD', style: AbmType.tiny.copyWith(color: AbmTokens.onBrand, fontWeight: FontWeight.w700)),
               ),
             ]),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s8),
             Text(
               result.holdReason.isNotEmpty
                   ? 'This result is on hold: ${result.holdReason}'
                   : 'This result is on hold. Please contact the madrasa office.',
-              style: t.bodyMedium.copyWith(color: const Color(0xFF991B1B)),
+              style: AbmType.body.copyWith(color: AbmTokens.danger),
             ),
           ],
         ),
@@ -422,11 +525,11 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r12),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,44 +540,22 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(exam?.name ?? 'Exam Evaluation', style: t.bodyLargeSemiBold),
-                    const Gap(2),
+                    Text(exam?.name ?? 'Exam Evaluation', style: AbmType.name),
+                    const SizedBox(height: 2),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: AbmTokens.s8,
+                      runSpacing: AbmTokens.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (result.classroom.isNotEmpty || (exam != null && exam.classroom.isNotEmpty))
                           Text(
                             result.classroom.isNotEmpty ? result.classroom : exam!.classroom,
-                            style: t.bodySmall.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600),
+                            style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600),
                           ),
                         if (result.shift.isNotEmpty || (exam != null && exam.shift.isNotEmpty))
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: (result.shift == 'Shift-2' || exam?.shift == 'Shift-2')
-                                  ? const Color(0xFFFAF5FF)
-                                  : const Color(0xFFF0FDF4),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: (result.shift == 'Shift-2' || exam?.shift == 'Shift-2')
-                                    ? const Color(0xFFE9D5FF)
-                                    : const Color(0xFFBBF7D0),
-                              ),
-                            ),
-                            child: Text(
-                              result.shift.isNotEmpty ? result.shift : exam!.shift,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: (result.shift == 'Shift-2' || exam?.shift == 'Shift-2')
-                                    ? const Color(0xFF7E22CE)
-                                    : const Color(0xFF15803D),
-                              ),
-                            ),
-                          ),
+                          _shiftTag(result.shift.isNotEmpty ? result.shift : exam!.shift),
                         if (exam?.term.isNotEmpty == true)
-                          Text('· ${exam!.term}', style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                          Text('· ${exam!.term}', style: AbmType.secondary),
                       ],
                     ),
                   ],
@@ -483,47 +564,47 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
               if (result.maxTotal > 0) ...[
                 AbmStatusPill(
                   label: GradeScheme.resultPassed(exam, result, passMark) ? 'PASS' : 'FAIL',
-                  color: GradeScheme.resultPassed(exam, result, passMark) ? colors.green : colors.red,
+                  color: GradeScheme.resultPassed(exam, result, passMark) ? AbmTokens.success : AbmTokens.danger,
                 ),
-                const Gap(6),
+                const SizedBox(width: AbmTokens.s8),
               ],
               AbmStatusPill(label: result.grade, color: gradeColor(context, result.grade)),
             ],
           ),
-          const Gap(14),
+          const SizedBox(height: AbmTokens.s12),
 
           // Total & Percentage row
           Row(
             children: [
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.background,
-                    borderRadius: BorderRadius.circular(10),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.fill,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Score', style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 10)),
-                      Text('${result.total} / ${result.maxTotal}', style: t.bodyMediumSemiBold),
+                      Text('Score', style: AbmType.tiny),
+                      Text('${result.total} / ${result.maxTotal}', style: AbmType.name),
                     ],
                   ),
                 ),
               ),
-              const Gap(10),
+              const SizedBox(width: AbmTokens.s8),
               Expanded(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.background,
-                    borderRadius: BorderRadius.circular(10),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.fill,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Percentage', style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 10)),
-                      Text('${result.percentage}%', style: t.bodyMediumSemiBold),
+                      Text('Percentage', style: AbmType.tiny),
+                      Text('${result.percentage}%', style: AbmType.name),
                     ],
                   ),
                 ),
@@ -533,12 +614,12 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
 
           // Subject-wise Marks Breakdown
           if (result.marks.isNotEmpty) ...[
-            const Gap(14),
-            Text('Subject Breakdown', style: t.bodySmall.copyWith(fontWeight: FontWeight.bold, color: colors.textSecondary)),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s12),
+            Text('Subject Breakdown', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: AbmTokens.s8),
             Wrap(
-              spacing: 8,
-              runSpacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               children: result.marks.map((m) {
                 final subj = subjByName[m.subject];
                 final max = (subj != null && exam != null) ? exam.subjectMaxTotal(subj) : (subj?.maxMarks ?? 100);
@@ -547,12 +628,12 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                 final subjPass = subj?.effectivePassMark(passMark) ?? passMark;
                 final isPassing = pct >= subjPass;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
                   decoration: BoxDecoration(
-                    color: isPassing ? const Color(0xFFF8FAFC) : const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(8),
+                    color: isPassing ? AbmTokens.fill : AbmTokens.dangerSoft,
+                    borderRadius: AbmTokens.br8,
                     border: Border.all(
-                      color: isPassing ? colors.border : const Color(0xFFFECACA),
+                      color: isPassing ? AbmTokens.hairline : AbmTokens.danger.withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(
@@ -560,15 +641,14 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
                     children: [
                       Text(
                         m.subject,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                        style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600),
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s4),
                       Text(
                         '$earned/$max (${pct.toStringAsFixed(0)}%)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: isPassing ? colors.primary : colors.red,
+                        style: AbmType.tiny.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isPassing ? AbmTokens.brand : AbmTokens.danger,
                         ),
                       ),
                     ],
@@ -579,24 +659,24 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
           ],
 
           if (result.remarks.isNotEmpty) ...[
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AbmTokens.s12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                color: AbmTokens.warningSoft,
+                borderRadius: AbmTokens.br8,
+                border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(LucideIcons.messageSquare, size: 14, color: Color(0xFFB45309)),
-                  const Gap(8),
+                  const Icon(LucideIcons.messageSquare, size: 14, color: AbmTokens.warning),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     child: Text(
                       result.remarks,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF92400E)),
+                      style: AbmType.secondary.copyWith(color: AbmTokens.warning),
                     ),
                   ),
                 ],
@@ -604,18 +684,13 @@ class _StudentResultHierarchicalCard extends StatelessWidget {
             ),
           ],
 
-          const Gap(14),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onDownload,
-              icon: const Icon(LucideIcons.download, size: 15),
-              label: const Text('Download Official Report Card'),
-              style: OutlinedButton.styleFrom(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-            ),
+          const SizedBox(height: AbmTokens.s12),
+          AbmButton(
+            label: 'Download Official Report Card',
+            onPressed: onDownload,
+            kind: AbmButtonKind.secondary,
+            icon: LucideIcons.download,
+            expand: true,
           ),
         ],
       ),
@@ -679,8 +754,6 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final classesAsync = ref.watch(classroomControllerProvider);
     final examsAsync = ref.watch(examsListProvider(_class));
     final gradeScheme = ref.watch(gradeSchemeProvider).value;
@@ -706,63 +779,43 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
         classroomOptionsRaw.contains(_class) ? classroomOptionsRaw : <String>[...classroomOptionsRaw, _class];
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          ABMPageHeader(
-            title: 'Exams & Results',
-            subtitle: 'Hierarchical Exam Management & Performance Center',
-            showBackButton: false,
-            compact: true,
-            actions: [
-              FilledButton.icon(
-                onPressed: () => _createExam(),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('New Exam'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          SafeArea(
+            bottom: false,
+            child: AbmTopBar(
+              title: 'Exams & Results',
+              subtitle: 'Hierarchical Exam Management & Performance Center',
+              actions: [
+                AbmIconButton(
+                  icon: LucideIcons.plus,
+                  tooltip: 'New exam',
+                  onTap: () => _createExam(),
                 ),
-              ),
-              if (_canEditGradeScheme) ...[
-                const Gap(8),
-                OutlinedButton.icon(
-                  onPressed: _openGradeScheme,
-                  icon: const Icon(LucideIcons.graduationCap, color: Colors.white, size: 15),
-                  label: Text('Pass: $passMarkStr%', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                if (_canEditGradeScheme)
+                  AbmIconButton(
+                    icon: LucideIcons.graduationCap,
+                    tooltip: 'Grade scheme · Pass $passMarkStr%',
+                    onTap: _openGradeScheme,
                   ),
+                AbmIconButton(
+                  icon: LucideIcons.fileSpreadsheet,
+                  tooltip: 'Export all (Excel)',
+                  onTap: () => _exportConsolidatedExcel(),
+                ),
+                AbmIconButton(
+                  icon: LucideIcons.refreshCw,
+                  tooltip: 'Refresh exams',
+                  onTap: () {
+                    ref.invalidate(examsListProvider);
+                    ref.invalidate(examsPageProvider);
+                  },
                 ),
               ],
-              const Gap(8),
-              OutlinedButton.icon(
-                onPressed: () => _exportConsolidatedExcel(),
-                icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.white, size: 15),
-                label: const Text('Export All (Excel)', style: TextStyle(fontSize: 12, color: Colors.white)),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const Gap(8),
-              IconButton(
-                onPressed: () {
-                  ref.invalidate(examsListProvider);
-                  ref.invalidate(examsPageProvider);
-                },
-                icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-                tooltip: 'Refresh Exams',
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
+            ),
           ),
+          const AbmHairline(),
           Expanded(
             child: examsAsync.when(
               data: (allExams) {
@@ -838,7 +891,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                   trackVisibility: true,
                   child: ListView(
                     controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 100),
+                    padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 100),
                     children: [
                       // KPI Stat Cards Strip
                       LayoutBuilder(
@@ -850,7 +903,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                               value: '${activeGroups.length}',
                               subtext: 'Organized hierarchically',
                               icon: LucideIcons.layers,
-                              color: const Color(0xFF2563EB),
+                              color: AbmTokens.brand,
                               badge: 'Hierarchy',
                             ),
                             _ExamKpiCard(
@@ -858,7 +911,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                               value: '${distinctClasses.length}',
                               subtext: '${filtered.length} total exam schedules',
                               icon: LucideIcons.graduationCap,
-                              color: const Color(0xFF059669),
+                              color: AbmTokens.success,
                               badge: 'Active Classes',
                             ),
                             _ExamKpiCard(
@@ -866,7 +919,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                               value: '$totalSubjectsCount',
                               subtext: 'Evaluated across sections',
                               icon: LucideIcons.bookOpen,
-                              color: const Color(0xFFD97706),
+                              color: AbmTokens.gold,
                               badge: 'Curriculum',
                             ),
                           ];
@@ -875,7 +928,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                             return Row(
                               children: [
                                 for (int i = 0; i < kpis.length; i++) ...[
-                                  if (i > 0) const Gap(12),
+                                  if (i > 0) const SizedBox(width: AbmTokens.s12),
                                   Expanded(child: kpis[i]),
                                 ],
                               ],
@@ -884,7 +937,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                           return Column(
                             children: [
                               for (int i = 0; i < kpis.length; i++) ...[
-                                if (i > 0) const Gap(8),
+                                if (i > 0) const SizedBox(height: AbmTokens.s8),
                                 kpis[i],
                               ],
                             ],
@@ -892,15 +945,15 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                         },
                       ),
 
-                      const Gap(14),
+                      const SizedBox(height: AbmTokens.s12),
 
                       // Search, Header Navigation Chips & Filters
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(AbmTokens.s12),
                         decoration: BoxDecoration(
-                          color: colors.cardBackground,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: colors.border),
+                          color: AbmTokens.canvas,
+                          borderRadius: BorderRadius.circular(AbmTokens.r12),
+                          border: Border.all(color: AbmTokens.hairline),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -911,25 +964,26 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                                 Expanded(
                                   child: TextField(
                                     onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                                    style: AbmType.body,
                                     decoration: InputDecoration(
                                       hintText: 'Search by exam, class, subject, or assigned teacher...',
-                                      prefixIcon: const Icon(LucideIcons.search, size: 18),
+                                      hintStyle: AbmType.secondary,
+                                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+                                      isDense: true,
                                       filled: true,
-                                      fillColor: Colors.white,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: colors.border),
+                                      fillColor: AbmTokens.fill,
+                                      border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                      enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                      focusedBorder: const OutlineInputBorder(
+                                        borderRadius: AbmTokens.br8,
+                                        borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
                                       ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide(color: colors.border),
-                                      ),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
                                     ),
                                   ),
                                 ),
                                 if (_searchQuery.isNotEmpty || _class != 'All' || _shift != 'All' || _selectedHeaderFilter != 'All') ...[
-                                  const Gap(8),
+                                  const SizedBox(width: AbmTokens.s8),
                                   TextButton.icon(
                                     onPressed: () {
                                       setState(() {
@@ -939,76 +993,56 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                                         _selectedHeaderFilter = 'All';
                                       });
                                     },
-                                    icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                                    label: const Text('Reset', style: TextStyle(fontSize: 12)),
+                                    icon: const Icon(LucideIcons.rotateCcw, size: 14, color: AbmTokens.brand),
+                                    label: Text('Reset', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                   ),
                                 ],
                               ],
                             ),
 
-                            const Gap(12),
+                            const SizedBox(height: AbmTokens.s12),
 
                             // Hierarchy Header Navigation Pills (e.g. Class Test 1, Half-Yearly, Class Test 2, Final Exams)
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
                                 children: [
-                                  ChoiceChip(
-                                    label: const Text('All Exam Groups', style: TextStyle(fontSize: 11)),
+                                  _tokenChoiceChip(
+                                    label: 'All Exam Groups',
                                     selected: _selectedHeaderFilter == 'All',
-                                    onSelected: (sel) {
-                                      if (sel) setState(() => _selectedHeaderFilter = 'All');
-                                    },
-                                    selectedColor: colors.primary.withValues(alpha: 0.15),
-                                    visualDensity: VisualDensity.compact,
+                                    onTap: () => setState(() => _selectedHeaderFilter = 'All'),
                                   ),
                                   for (final h in kStandardExamHeadings) ...[
-                                    const Gap(6),
-                                    ChoiceChip(
-                                      avatar: Icon(getExamGroupIcon(h), size: 13, color: getExamGroupColor(h)),
-                                      label: Text(h, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                    const SizedBox(width: AbmTokens.s8),
+                                    _tokenChoiceChip(
+                                      label: h,
+                                      icon: getExamGroupIcon(h),
+                                      accent: getExamGroupColor(h),
                                       selected: _selectedHeaderFilter == h,
-                                      onSelected: (sel) {
-                                        setState(() => _selectedHeaderFilter = sel ? h : 'All');
-                                      },
-                                      selectedColor: getExamGroupColor(h).withValues(alpha: 0.15),
-                                      visualDensity: VisualDensity.compact,
+                                      onTap: () => setState(() => _selectedHeaderFilter = _selectedHeaderFilter == h ? 'All' : h),
                                     ),
                                   ],
                                 ],
                               ),
                             ),
 
-                            const Gap(10),
+                            const SizedBox(height: AbmTokens.s12),
 
                             // Class and Shift filter row
                             Wrap(
-                              spacing: 10,
-                              runSpacing: 8,
+                              spacing: AbmTokens.s8,
+                              runSpacing: AbmTokens.s8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 SizedBox(
                                   width: 170,
                                   child: DropdownButtonFormField<String>(
                                     initialValue: _class,
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      labelText: 'Class / Grade',
-                                      filled: true,
-                                      fillColor: Colors.white,
-                                      prefixIcon: const Icon(LucideIcons.graduationCap, size: 16),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        borderSide: BorderSide(color: colors.border),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        borderSide: BorderSide(color: colors.border),
-                                      ),
-                                    ),
+                                    style: AbmType.body,
+                                    decoration: _tokenDropdownDecoration('Class / Grade', LucideIcons.graduationCap),
                                     items: classroomOptions
-                                        .map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12))))
+                                        .map((c) => DropdownMenuItem(value: c, child: Text(c, style: AbmType.body)))
                                         .toList(),
                                     onChanged: (val) {
                                       if (val != null) setState(() => _class = val);
@@ -1019,26 +1053,12 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                                   width: 160,
                                   child: DropdownButtonFormField<String>(
                                     initialValue: _shift,
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      labelText: 'Shift',
-                                      filled: true,
-                                      fillColor: Colors.white,
-                                      prefixIcon: const Icon(LucideIcons.clock, size: 16),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        borderSide: BorderSide(color: colors.border),
-                                      ),
-                                      enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        borderSide: BorderSide(color: colors.border),
-                                      ),
-                                    ),
-                                    items: const [
-                                      DropdownMenuItem(value: 'All', child: Text('All Shifts', style: TextStyle(fontSize: 12))),
-                                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1', style: TextStyle(fontSize: 12))),
-                                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2', style: TextStyle(fontSize: 12))),
+                                    style: AbmType.body,
+                                    decoration: _tokenDropdownDecoration('Shift', LucideIcons.clock),
+                                    items: [
+                                      DropdownMenuItem(value: 'All', child: Text('All Shifts', style: AbmType.body)),
+                                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1', style: AbmType.body)),
+                                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2', style: AbmType.body)),
                                     ],
                                     onChanged: (val) {
                                       if (val != null) setState(() => _shift = val);
@@ -1051,35 +1071,36 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                         ),
                       ),
 
-                      const Gap(16),
+                      const SizedBox(height: AbmTokens.s16),
 
                       // Section Title & Global Expand/Collapse toolbar
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                activeGroups.isEmpty
-                                    ? 'No exam groups'
-                                    : 'Exam Hierarchy (${activeGroups.length} Categories)',
-                                style: typography.bodyMediumSemiBold,
-                              ),
-                            ],
+                          Expanded(
+                            child: Text(
+                              activeGroups.isEmpty
+                                  ? 'No exam groups'
+                                  : 'Exam Hierarchy (${activeGroups.length} Categories)',
+                              style: AbmType.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           if (activeGroups.isNotEmpty)
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 TextButton.icon(
                                   onPressed: () => _expandAll(activeGroups.keys.toList()),
-                                  icon: const Icon(LucideIcons.chevronsDown, size: 14),
-                                  label: const Text('Expand All', style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(LucideIcons.chevronsDown, size: 14, color: AbmTokens.brand),
+                                  label: Text('Expand All', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                 ),
                                 TextButton.icon(
                                   onPressed: () => _collapseAll(activeGroups.keys.toList()),
-                                  icon: const Icon(LucideIcons.chevronsUp, size: 14),
-                                  label: const Text('Collapse All', style: TextStyle(fontSize: 11)),
+                                  icon: const Icon(LucideIcons.chevronsUp, size: 14, color: AbmTokens.brand),
+                                  label: Text('Collapse All', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                                 ),
                               ],
@@ -1087,40 +1108,15 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                         ],
                       ),
 
-                      const Gap(10),
+                      const SizedBox(height: AbmTokens.s12),
 
                       if (activeGroups.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(40),
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.08),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(LucideIcons.award, size: 36, color: colors.primary),
-                              ),
-                              const Gap(12),
-                              Text('No exams scheduled', style: typography.bodyLargeSemiBold),
-                              const Gap(6),
-                              Text(
-                                'Tap "New Exam" to structure exams under Class Test 1, Half-Yearly, etc.',
-                                style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                                textAlign: TextAlign.center,
-                              ),
-                              const Gap(16),
-                              FilledButton.icon(
-                                onPressed: () => _createExam(),
-                                icon: const Icon(LucideIcons.plus, size: 16),
-                                label: const Text('Create Exam'),
-                                style: FilledButton.styleFrom(backgroundColor: colors.primary),
-                              ),
-                            ],
-                          ),
+                        AbmEmpty(
+                          icon: LucideIcons.award,
+                          title: 'No exams scheduled',
+                          message: 'Tap "New Exam" to structure exams under Class Test 1, Half-Yearly, etc.',
+                          actionLabel: 'Create Exam',
+                          onAction: () => _createExam(),
                         )
                       else ...[
                         // RENDER HIERARCHICAL EXAM GROUPS
@@ -1140,15 +1136,15 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                             onDeleteExam: (exam) => _deleteExam(exam),
                             onEditExam: (exam) => _editExam(exam),
                           ),
-                          const Gap(16),
+                          const SizedBox(height: AbmTokens.s16),
                         ],
                       ],
                     ],
                   ),
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => AbmErrorView(
+              loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+              error: (e, _) => AbmError(
                 message: friendlyErrorMessage(e),
                 onRetry: () => ref.invalidate(examsListProvider),
               ),
@@ -1158,9 +1154,10 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _createExam(),
-        backgroundColor: colors.primary,
-        icon: const Icon(LucideIcons.plus, color: Colors.white),
-        label: const Text('Create exam', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: AbmTokens.brand,
+        foregroundColor: AbmTokens.onBrand,
+        icon: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
+        label: Text('Create exam', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
       ),
     );
   }
@@ -1189,8 +1186,8 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
     final res = await showModalBottomSheet<Object?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.cardBackground,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
       builder: (_) => _CreateExamSheet(
         classrooms: classrooms,
         defaultExamName: prefilledExamName,
@@ -1210,8 +1207,8 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
     final res = await showModalBottomSheet<Object?>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.cardBackground,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
       builder: (_) => _CreateExamSheet(
         classrooms: classrooms,
         examToEdit: exam,
@@ -1273,9 +1270,9 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                   children: [
                     Text(
                       'Generates one Excel workbook with Class Summary, a unified All Results sheet, and per-class result tabs. Failing marks are highlighted in red.',
-                      style: Theme.of(ctx).textTheme.bodySmall,
+                      style: AbmType.secondary,
                     ),
-                    const Gap(14),
+                    const SizedBox(height: AbmTokens.s12),
                     DropdownButtonFormField<String>(
                       initialValue: selectedGroup,
                       decoration: const InputDecoration(
@@ -1290,7 +1287,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                         if (v != null) setDialogState(() => selectedGroup = v);
                       },
                     ),
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
                     DropdownButtonFormField<String>(
                       initialValue: selectedShift,
                       decoration: const InputDecoration(
@@ -1307,7 +1304,7 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
                         if (v != null) setDialogState(() => selectedShift = v);
                       },
                     ),
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
                     DropdownButtonFormField<String>(
                       initialValue: selectedStatus,
                       decoration: const InputDecoration(
@@ -1366,8 +1363,8 @@ class _StaffExamsViewState extends ConsumerState<_StaffExamsView> {
       builder: (_) => const AlertDialog(
         content: Row(
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 16),
+            CircularProgressIndicator(color: AbmTokens.brand),
+            SizedBox(width: AbmTokens.s16),
             Expanded(child: Text('Compiling consolidated multi-class Excel report...')),
           ],
         ),
@@ -1461,8 +1458,6 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final themeColor = getExamGroupColor(groupName);
     final groupIcon = getExamGroupIcon(groupName);
 
@@ -1475,16 +1470,9 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r12),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1493,19 +1481,19 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
           InkWell(
             onTap: onToggleCollapse,
             borderRadius: BorderRadius.vertical(
-              top: const Radius.circular(18),
-              bottom: isCollapsed ? const Radius.circular(18) : Radius.zero,
+              top: const Radius.circular(AbmTokens.r12),
+              bottom: isCollapsed ? const Radius.circular(AbmTokens.r12) : Radius.zero,
             ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
               decoration: BoxDecoration(
                 color: themeColor.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.vertical(
-                  top: const Radius.circular(18),
-                  bottom: isCollapsed ? const Radius.circular(18) : Radius.zero,
+                  top: const Radius.circular(AbmTokens.r12),
+                  bottom: isCollapsed ? const Radius.circular(AbmTokens.r12) : Radius.zero,
                 ),
                 border: Border(
-                  bottom: isCollapsed ? BorderSide.none : BorderSide(color: colors.border),
+                  bottom: isCollapsed ? BorderSide.none : const BorderSide(color: AbmTokens.hairline),
                   left: BorderSide(color: themeColor, width: 5),
                 ),
               ),
@@ -1516,45 +1504,35 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
                     height: 40,
                     decoration: BoxDecoration(
                       color: themeColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: AbmTokens.br8,
                     ),
                     child: Icon(groupIcon, color: themeColor, size: 20),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Text(
-                              groupName,
-                              style: typography.bodyLargeSemiBold.copyWith(
-                                color: colors.textPrimary,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            const Gap(8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: themeColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
+                            Flexible(
                               child: Text(
-                                '${exams.length} Class${exams.length == 1 ? '' : 'es'}',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: themeColor),
+                                groupName,
+                                style: AbmType.section,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            const SizedBox(width: AbmTokens.s8),
+                            _metaTag('${exams.length} Class${exams.length == 1 ? '' : 'es'}', color: themeColor),
                           ],
                         ),
-                        const Gap(3),
+                        const SizedBox(height: 2),
                         Text(
                           exams.isEmpty
                               ? 'No classes enrolled yet'
                               : '${distinctClasses.join(', ')} · $totalSubjects Subjects Tested',
-                          style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11),
+                          style: AbmType.tiny,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1562,23 +1540,22 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
                     ),
                   ),
                   if (onExportGroupExcel != null)
-                    IconButton(
-                      onPressed: onExportGroupExcel,
-                      icon: Icon(LucideIcons.fileSpreadsheet, size: 17, color: themeColor),
+                    AbmIconButton(
+                      onTap: onExportGroupExcel!,
+                      icon: LucideIcons.fileSpreadsheet,
                       tooltip: 'Export All $groupName Classes (Excel)',
-                      visualDensity: VisualDensity.compact,
+                      color: themeColor,
                     ),
-                  IconButton(
-                    onPressed: onAddClassToGroup,
-                    icon: Icon(LucideIcons.plus, size: 18, color: themeColor),
+                  AbmIconButton(
+                    onTap: onAddClassToGroup,
+                    icon: LucideIcons.plus,
                     tooltip: 'Add Class to $groupName',
-                    visualDensity: VisualDensity.compact,
+                    color: themeColor,
                   ),
-                  const Gap(4),
                   Icon(
                     isCollapsed ? LucideIcons.chevronDown : LucideIcons.chevronUp,
                     size: 18,
-                    color: colors.textSecondary,
+                    color: AbmTokens.muted,
                   ),
                 ],
               ),
@@ -1589,19 +1566,20 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
           if (!isCollapsed) ...[
             if (exams.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AbmTokens.s24),
                 child: Center(
                   child: Column(
                     children: [
                       Text(
                         'No classes added under $groupName yet.',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: AbmType.secondary,
                       ),
-                      const Gap(8),
+                      const SizedBox(height: AbmTokens.s8),
                       TextButton.icon(
                         onPressed: onAddClassToGroup,
-                        icon: const Icon(LucideIcons.plus, size: 14),
-                        label: Text('Enroll a class for $groupName'),
+                        icon: const Icon(LucideIcons.plus, size: 14, color: AbmTokens.brand),
+                        label: Text('Enroll a class for $groupName', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                        style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                       ),
                     ],
                   ),
@@ -1611,9 +1589,9 @@ class _HierarchicalExamGroupSection extends StatelessWidget {
               ListView.separated(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(AbmTokens.s12),
                 itemCount: exams.length,
-                separatorBuilder: (_, _) => const Gap(10),
+                separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s8),
                 itemBuilder: (_, i) {
                   final exam = exams[i];
                   return _ExamClassSubItemCard(
@@ -1639,18 +1617,10 @@ class _ExamWorkflowPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (String label, Color fg, Color bg, IconData icon) = exam.published
-        ? ('Visible', const Color(0xFF15803D), const Color(0xFFF0FDF4), LucideIcons.checkCircle2)
-        : ('Hidden', const Color(0xFF92400E), const Color(0xFFFEF9C3), LucideIcons.eyeOff);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(4), border: Border.all(color: fg.withValues(alpha: 0.25))),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 10, color: fg),
-        const Gap(3),
-        Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fg)),
-      ]),
-    );
+    final (String label, Color c, IconData icon) = exam.published
+        ? ('Visible', AbmTokens.success, LucideIcons.checkCircle2)
+        : ('Hidden', AbmTokens.warning, LucideIcons.eyeOff);
+    return AbmStatusPill(label: label, color: c, icon: icon);
   }
 }
 
@@ -1673,22 +1643,19 @@ class _ExamClassSubItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r12),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AbmTokens.r12),
           onTap: onOpen,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AbmTokens.s12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1700,91 +1667,58 @@ class _ExamClassSubItemCard extends StatelessWidget {
                     Container(
                       width: 36,
                       height: 36,
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brandSoft,
+                        borderRadius: AbmTokens.br8,
                       ),
-                      child: Icon(LucideIcons.graduationCap, size: 18, color: colors.primary),
+                      child: const Icon(LucideIcons.graduationCap, size: 18, color: AbmTokens.brand),
                     ),
-                    const Gap(10),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 exam.classroom.isEmpty ? 'All Classes' : exam.classroom,
-                                style: typography.bodyMediumSemiBold.copyWith(fontSize: 14),
+                                style: AbmType.name,
                               ),
-                              const Gap(8),
-                              // Shift Pill
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: exam.shift == 'Shift-2'
-                                      ? const Color(0xFFFAF5FF)
-                                      : const Color(0xFFF0FDF4),
-                                  borderRadius: BorderRadius.circular(5),
-                                  border: Border.all(
-                                    color: exam.shift == 'Shift-2'
-                                        ? const Color(0xFFE9D5FF)
-                                        : const Color(0xFFBBF7D0),
-                                  ),
-                                ),
-                                child: Text(
-                                  exam.shift.isEmpty ? 'Shift-1' : exam.shift,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: exam.shift == 'Shift-2'
-                                        ? const Color(0xFF7E22CE)
-                                        : const Color(0xFF15803D),
-                                  ),
-                                ),
-                              ),
-                              if (exam.term.isNotEmpty) ...[
-                                const Gap(6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF3F4F6),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    exam.term,
-                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4B5563)),
-                                  ),
-                                ),
-                              ],
-                              const Gap(6),
+                              _shiftTag(exam.shift),
+                              if (exam.term.isNotEmpty) _metaTag(exam.term),
                               _ExamWorkflowPill(exam: exam),
                             ],
                           ),
-                          const Gap(4),
+                          const SizedBox(height: AbmTokens.s4),
 
                           // Respective Assigned Teacher
                           Row(
                             children: [
-                              Icon(LucideIcons.userCheck, size: 12, color: colors.textSecondary),
-                              const Gap(5),
-                              Text(
-                                exam.assignedTeacher.isNotEmpty
-                                    ? 'Assigned Teacher: ${exam.assignedTeacher}'
-                                    : 'Teacher: Not explicitly assigned',
-                                style: typography.bodySmall.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: exam.assignedTeacher.isNotEmpty ? FontWeight.w600 : FontWeight.normal,
-                                  color: exam.assignedTeacher.isNotEmpty ? colors.primary : colors.textSecondary,
+                              const Icon(LucideIcons.userCheck, size: 12, color: AbmTokens.muted),
+                              const SizedBox(width: AbmTokens.s4),
+                              Flexible(
+                                child: Text(
+                                  exam.assignedTeacher.isNotEmpty
+                                      ? 'Assigned Teacher: ${exam.assignedTeacher}'
+                                      : 'Teacher: Not explicitly assigned',
+                                  style: AbmType.tiny.copyWith(
+                                    fontWeight: exam.assignedTeacher.isNotEmpty ? FontWeight.w600 : FontWeight.w400,
+                                    color: exam.assignedTeacher.isNotEmpty ? AbmTokens.brand : AbmTokens.muted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (exam.date != null) ...[
-                                const Gap(10),
-                                Icon(LucideIcons.calendar, size: 12, color: colors.textSecondary),
-                                const Gap(4),
+                                const SizedBox(width: AbmTokens.s8),
+                                const Icon(LucideIcons.calendar, size: 12, color: AbmTokens.muted),
+                                const SizedBox(width: AbmTokens.s4),
                                 Text(
                                   DateFormat('dd MMM yyyy').format(exam.date!),
-                                  style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary),
+                                  style: AbmType.tiny,
                                 ),
                               ],
                             ],
@@ -1792,77 +1726,68 @@ class _ExamClassSubItemCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    FilledButton.tonalIcon(
-                      onPressed: onOpen,
-                      icon: const Icon(LucideIcons.pencil, size: 13),
-                      label: const Text('Enter Marks', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        visualDensity: VisualDensity.compact,
-                      ),
+                    _CompactActionButton(
+                      label: 'Enter Marks',
+                      icon: LucideIcons.pencil,
+                      onTap: onOpen,
+                      filled: true,
                     ),
                     if (onEdit != null) ...[
-                      const Gap(6),
-                      OutlinedButton.icon(
-                        onPressed: onEdit,
-                        icon: Icon(LucideIcons.settings2, size: 13, color: colors.primary),
-                        label: Text('Max Marks', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary)),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          visualDensity: VisualDensity.compact,
-                          side: BorderSide(color: colors.primary.withValues(alpha: 0.35)),
-                        ),
+                      const SizedBox(width: AbmTokens.s4),
+                      _CompactActionButton(
+                        label: 'Max Marks',
+                        icon: LucideIcons.settings2,
+                        onTap: onEdit!,
                       ),
                     ],
-                    const Gap(2),
-                    IconButton(
-                      icon: Icon(LucideIcons.trash2, size: 16, color: colors.red),
+                    AbmIconButton(
+                      icon: LucideIcons.trash2,
                       tooltip: 'Delete Class Exam',
-                      onPressed: onDelete,
-                      visualDensity: VisualDensity.compact,
+                      onTap: onDelete,
+                      color: AbmTokens.danger,
                     ),
                   ],
                 ),
 
                 // Subjects Breakdown Sub-Items
                 if (exam.subjects.isNotEmpty) ...[
-                  const Gap(10),
-                  const Divider(height: 1),
-                  const Gap(8),
+                  const SizedBox(height: AbmTokens.s8),
+                  const AbmHairline(),
+                  const SizedBox(height: AbmTokens.s8),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                    spacing: AbmTokens.s4,
+                    runSpacing: AbmTokens.s4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         'Subjects (${exam.subjects.length}):',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colors.textSecondary),
+                        style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700),
                       ),
                       ...exam.subjects.map((s) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: colors.border),
+                            color: AbmTokens.fill,
+                            borderRadius: AbmTokens.br8,
+                            border: Border.all(color: AbmTokens.hairline),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(s.name, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
-                              const Gap(4),
-                              Text('(${s.maxMarks})', style: TextStyle(fontSize: 9.5, color: colors.textSecondary)),
+                              Text(s.name, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+                              const SizedBox(width: AbmTokens.s4),
+                              Text('(${s.maxMarks})', style: AbmType.tiny),
                               if (s.teacher.isNotEmpty) ...[
-                                const Gap(4),
+                                const SizedBox(width: AbmTokens.s4),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(3),
+                                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: 1),
+                                  decoration: const BoxDecoration(
+                                    color: AbmTokens.brandSoft,
+                                    borderRadius: AbmTokens.br8,
                                   ),
                                   child: Text(
                                     s.teacher,
-                                    style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: colors.primary),
+                                    style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
                                   ),
                                 ),
                               ],
@@ -1876,6 +1801,50 @@ class _ExamClassSubItemCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Compact inline action button (token-styled) for dense card action rows.
+class _CompactActionButton extends StatelessWidget {
+  const _CompactActionButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = filled ? AbmTokens.onBrand : AbmTokens.brand;
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: filled ? AbmTokens.brand : AbmTokens.canvas,
+          borderRadius: AbmTokens.br8,
+          border: filled ? null : Border.all(color: AbmTokens.brand.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: AbmTokens.s4),
+            Text(label, style: AbmType.tiny.copyWith(color: fg, fontWeight: FontWeight.w700)),
+          ],
         ),
       ),
     );
@@ -1903,15 +1872,12 @@ class _ExamKpiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r12),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1920,31 +1886,21 @@ class _ExamKpiCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AbmTokens.s8),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Icon(icon, color: color, size: 18),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  badge,
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
-                ),
-              ),
+              _metaTag(badge, color: color),
             ],
           ),
-          const Gap(10),
-          Text(value, style: typography.h2.copyWith(fontWeight: FontWeight.bold)),
-          const Gap(2),
-          Text(title, style: typography.bodyMediumSemiBold),
-          Text(subtext, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+          const SizedBox(height: AbmTokens.s8),
+          Text(value, style: AbmType.stat),
+          const SizedBox(height: 2),
+          Text(title, style: AbmType.name),
+          Text(subtext, style: AbmType.secondary),
         ],
       ),
     );
@@ -2219,7 +2175,6 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final cr = _selectedClassroom;
     final curriculumSubjects = cr?.subjects ?? const <String>[];
     final teachersAsync = ref.watch(teacherListProvider(''));
@@ -2227,10 +2182,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: AbmTokens.s16,
+        right: AbmTokens.s16,
+        top: AbmTokens.s16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s16,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -2241,46 +2196,43 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(2)),
+                decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull),
               ),
             ),
-            const Gap(14),
+            const SizedBox(height: AbmTokens.s12),
             Row(
               children: [
-                Icon(LucideIcons.award, color: colors.primary, size: 22),
-                const Gap(8),
-                Text(_isEditing ? 'Edit Exam' : 'Create Hierarchical Exam', style: context.typography.h4),
+                const Icon(LucideIcons.award, color: AbmTokens.brand, size: 22),
+                const SizedBox(width: AbmTokens.s8),
+                Text(_isEditing ? 'Edit Exam' : 'Create Hierarchical Exam', style: AbmType.section),
               ],
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // Exam Heading Preset Selector
-            Text('Exam Heading / Hierarchy Level', style: context.typography.bodySmall.copyWith(fontWeight: FontWeight.bold)),
-            const Gap(6),
+            Text('Exam Heading / Hierarchy Level', style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
+            const SizedBox(height: AbmTokens.s8),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               children: kStandardExamHeadings.map((preset) {
                 final isSelected = _name.text.trim() == preset;
-                return ChoiceChip(
-                  label: Text(preset, style: const TextStyle(fontSize: 11)),
+                return _tokenChoiceChip(
+                  label: preset,
                   selected: isSelected,
-                  onSelected: (val) {
-                    if (val) setState(() => _name.text = preset);
-                  },
-                  selectedColor: getExamGroupColor(preset).withValues(alpha: 0.18),
-                  visualDensity: VisualDensity.compact,
+                  accent: getExamGroupColor(preset),
+                  onTap: () => setState(() => _name.text = preset),
                 );
               }).toList(),
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
 
-            ABMTextField(
+            _AbmField(
               label: 'Exam Name / Heading',
               hint: 'e.g. Class Test 1, Half-Yearly Exams, Class Test 2, Final Exams',
               controller: _name,
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Class and Shift Selection
             Row(
@@ -2289,32 +2241,30 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                   flex: 3,
                   child: DropdownButtonFormField<String>(
                     initialValue: _class,
-                    decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
-                    items: widget.classrooms.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name))).toList(),
+                    style: AbmType.body,
+                    decoration: _tokenDropdownDecoration('Class', LucideIcons.graduationCap),
+                    items: widget.classrooms.map((c) => DropdownMenuItem(value: c.name, child: Text(c.name, style: AbmType.body))).toList(),
                     onChanged: _onClassChanged,
                   ),
                 ),
-                const Gap(10),
+                const SizedBox(width: AbmTokens.s8),
                 Expanded(
                   flex: 2,
                   child: DropdownButtonFormField<String>(
                     initialValue: _shift,
-                    decoration: const InputDecoration(
-                      labelText: 'Shift',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(LucideIcons.clock, size: 16),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1')),
-                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2')),
-                      DropdownMenuItem(value: 'All', child: Text('All Shifts')),
+                    style: AbmType.body,
+                    decoration: _tokenDropdownDecoration('Shift', LucideIcons.clock),
+                    items: [
+                      DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1', style: AbmType.body)),
+                      DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2', style: AbmType.body)),
+                      DropdownMenuItem(value: 'All', child: Text('All Shifts', style: AbmType.body)),
                     ],
                     onChanged: (v) => setState(() => _shift = v ?? 'Shift-1'),
                   ),
                 ),
               ],
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Class Teacher / Exam In-charge Selector — grants Class Teacher internal
             // mark & sign-off access for this exam's shift, without overwriting
@@ -2324,26 +2274,23 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
               final currentVal = (_assignedTeacher ?? '').isNotEmpty ? _assignedTeacher : '';
               return DropdownButtonFormField<String>(
                 initialValue: currentVal,
-                decoration: const InputDecoration(
-                  labelText: 'Class Teacher / In-charge (for CT internals)',
-                  hintText: 'Grants Class Teacher internal mark entry for this shift',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(LucideIcons.userCheck, size: 18),
-                ),
+                style: AbmType.body,
+                isExpanded: true,
+                decoration: _tokenDropdownDecoration('Class Teacher / In-charge (for CT internals)', LucideIcons.userCheck),
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('No class teacher assigned')),
+                  DropdownMenuItem(value: '', child: Text('No class teacher assigned', style: AbmType.body)),
                   if (currentVal != null && currentVal.isNotEmpty && !teacherNames.contains(currentVal))
-                    DropdownMenuItem(value: currentVal, child: Text(currentVal)),
+                    DropdownMenuItem(value: currentVal, child: Text(currentVal, style: AbmType.body)),
                   ...teacherList.map((t) => DropdownMenuItem(
                         value: t.fullName,
-                        child: Text('${t.title.isNotEmpty ? '${t.title} ' : ''}${t.fullName}'),
+                        child: Text('${t.title.isNotEmpty ? '${t.title} ' : ''}${t.fullName}', style: AbmType.body),
                       )),
                 ],
                 onChanged: (val) => setState(() => _assignedTeacher = (val == null || val.isEmpty) ? null : val),
               );
             }),
             if ((_assignedTeacher ?? '').isNotEmpty && _subjects.length > 1) ...[
-              const Gap(6),
+              const SizedBox(height: AbmTokens.s8),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
@@ -2357,58 +2304,58 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                       SnackBar(content: Text('Set "${_assignedTeacher!}" as the teacher for all ${_subjects.length} subjects.')),
                     );
                   },
-                  icon: const Icon(LucideIcons.users, size: 15),
-                  label: const Text('Apply to all subjects'),
+                  icon: const Icon(LucideIcons.users, size: 15, color: AbmTokens.brand),
+                  label: Text('Apply to all subjects', style: AbmType.secondary.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ),
             ],
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Curriculum subjects quick chips
             if (curriculumSubjects.isNotEmpty) ...[
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: AbmTokens.s8,
+                runSpacing: AbmTokens.s8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text('Class subjects:', style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  Text('Class subjects:', style: AbmType.secondary),
                   ...curriculumSubjects.map((s) {
                     final isIncluded = _subjects.any((sub) => sub.name.text.trim().toLowerCase() == s.toLowerCase());
-                    return ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text(s, style: TextStyle(fontSize: 11, color: isIncluded ? colors.primary : colors.textPrimary)),
-                      avatar: Icon(
-                        isIncluded ? LucideIcons.check : LucideIcons.plus,
-                        size: 12,
-                        color: isIncluded ? colors.primary : colors.textSecondary,
-                      ),
-                      onPressed: () => _addSubjectIfNotExists(s),
+                    return _tokenChoiceChip(
+                      label: s,
+                      selected: isIncluded,
+                      icon: isIncluded ? LucideIcons.check : LucideIcons.plus,
+                      onTap: () => _addSubjectIfNotExists(s),
                     );
                   }),
                   TextButton(
                     onPressed: () => setState(() => _populateSubjects(curriculumSubjects)),
-                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
-                    child: const Text('Add all', style: TextStyle(fontSize: 11)),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8)),
+                    child: Text('Add all', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
-              const Gap(10),
+              const SizedBox(height: AbmTokens.s8),
             ],
 
-            ABMTextField(label: 'Term / Academic Year (optional)', hint: 'e.g. 2026', controller: _term),
-            const Gap(16),
+            _AbmField(label: 'Term / Academic Year (optional)', hint: 'e.g. 2026', controller: _term),
+            const SizedBox(height: AbmTokens.s16),
 
             // Subjects list
-            Row(
+            Wrap(
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(child: Text('Subjects & Respective Teachers', style: context.typography.bodyMediumSemiBold)),
-                const Spacer(),
+                Text('Subjects & Respective Teachers', style: AbmType.name),
                 TextButton.icon(
                   onPressed: _pulling ? null : () => _pullFromTimetable(),
                   icon: _pulling
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(LucideIcons.calendarClock, size: 16),
-                  label: const Text('From timetable'),
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.brand))
+                      : const Icon(LucideIcons.calendarClock, size: 16, color: AbmTokens.brand),
+                  label: Text('From timetable', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
                 TextButton.icon(
                   onPressed: () async {
@@ -2446,17 +2393,19 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                       });
                     }
                   },
-                  icon: const Icon(LucideIcons.slidersHorizontal, size: 15),
-                  label: const Text('Set all max'),
+                  icon: const Icon(LucideIcons.slidersHorizontal, size: 15, color: AbmTokens.brand),
+                  label: Text('Set all max', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
                 TextButton.icon(
                   onPressed: () => setState(() => _subjects.add(_makeRow(teacher: _assignedTeacher ?? ''))),
-                  icon: const Icon(LucideIcons.plus, size: 16),
-                  label: const Text('Add subject'),
+                  icon: const Icon(LucideIcons.plus, size: 16, color: AbmTokens.brand),
+                  label: Text('Add subject', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ],
             ),
-            const Gap(4),
+            const SizedBox(height: AbmTokens.s4),
             Builder(builder: (_) {
               final cls = _internalEnabled ? (int.tryParse(_classIntCtrl.text.trim()) ?? 2) : 0;
               final subj = _internalEnabled ? (int.tryParse(_subjIntCtrl.text.trim()) ?? 3) : 0;
@@ -2465,35 +2414,36 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                 _internalEnabled
                     ? '“Max Mark” is the external exam max per subject; “Pass %” is optional (blank uses institute default). Uncheck “Int.” to exclude internal marks ($cls + $subj = $internalTotal).'
                     : '“Max Mark” is the full marks for each subject; “Pass %” is optional (blank uses institute default).',
-                style: context.typography.bodySmall.copyWith(fontSize: 10.5, color: colors.textSecondary),
+                style: AbmType.tiny,
               );
             }),
-            const Gap(6),
+            const SizedBox(height: AbmTokens.s8),
             for (var i = 0; i < _subjects.length; i++)
               Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+                padding: const EdgeInsets.all(AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.border),
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br12,
+                  border: Border.all(color: AbmTokens.hairline),
                 ),
                 child: Column(
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           flex: 4,
-                          child: ABMTextField(
+                          child: _AbmField(
                             label: 'Subject',
                             hint: 'e.g. Quran',
                             controller: _subjects[i].name,
                           ),
                         ),
-                        const Gap(8),
+                        const SizedBox(width: AbmTokens.s8),
                         Expanded(
                           flex: 2,
-                          child: ABMTextField(
+                          child: _AbmField(
                             label: 'Max Mark',
                             hint: 'e.g. 25',
                             controller: _subjects[i].max,
@@ -2501,10 +2451,10 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                             onChanged: (_) => setState(() {}),
                           ),
                         ),
-                        const Gap(8),
+                        const SizedBox(width: AbmTokens.s8),
                         Expanded(
                           flex: 2,
-                          child: ABMTextField(
+                          child: _AbmField(
                             label: 'Pass %',
                             hint: '${(ref.watch(gradeSchemeProvider).value?.passMark ?? 40).toInt()}%',
                             controller: _subjects[i].pass,
@@ -2513,24 +2463,26 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                         ),
                       ],
                     ),
-                    const Gap(8),
+                    const SizedBox(height: AbmTokens.s8),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
-                          child: ABMTextField(
+                          child: _AbmField(
                             label: 'Subject Teacher',
                             hint: 'e.g. Ustadh Ahmed',
                             controller: _subjects[i].teacher,
                           ),
                         ),
                         if (_internalEnabled && (cr?.internalMarksEnabled ?? true)) ...[
-                          const Gap(8),
+                          const SizedBox(width: AbmTokens.s8),
                           Tooltip(
                             message: _subjects[i].internalEnabled
                                 ? 'Internal marks included (tap to exclude for this subject)'
                                 : 'Internal marks excluded (external only — tap to include)',
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
+                            child: AbmPressable(
+                              borderRadius: AbmTokens.br8,
+                              semanticLabel: 'Toggle internal marks',
                               onTap: () => setState(() {
                                 final cur = _subjects[i];
                                 _subjects[i] = (
@@ -2542,14 +2494,12 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                                 );
                               }),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                padding: const EdgeInsets.all(AbmTokens.s8),
                                 decoration: BoxDecoration(
-                                  color: _subjects[i].internalEnabled
-                                      ? colors.primary.withValues(alpha: 0.1)
-                                      : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: _subjects[i].internalEnabled ? AbmTokens.brandSoft : AbmTokens.fill,
+                                  borderRadius: AbmTokens.br8,
                                   border: Border.all(
-                                    color: _subjects[i].internalEnabled ? colors.primary : colors.border,
+                                    color: _subjects[i].internalEnabled ? AbmTokens.brand : AbmTokens.hairline,
                                   ),
                                 ),
                                 child: Column(
@@ -2558,9 +2508,9 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                                     Icon(
                                       _subjects[i].internalEnabled ? LucideIcons.checkSquare : LucideIcons.square,
                                       size: 14,
-                                      color: _subjects[i].internalEnabled ? colors.primary : colors.textSecondary,
+                                      color: _subjects[i].internalEnabled ? AbmTokens.brand : AbmTokens.muted,
                                     ),
-                                    const Text('Int.', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                                    Text('Int.', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700)),
                                   ],
                                 ),
                               ),
@@ -2568,11 +2518,12 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                           ),
                         ],
                         if (_subjects.length > 1) ...[
-                          const Gap(4),
-                          IconButton(
-                            icon: Icon(LucideIcons.x, size: 18, color: colors.red),
+                          const SizedBox(width: AbmTokens.s4),
+                          AbmIconButton(
+                            icon: LucideIcons.x,
                             tooltip: 'Remove subject',
-                            onPressed: () => setState(() {
+                            color: AbmTokens.danger,
+                            onTap: () => setState(() {
                               _subjects[i].name.dispose();
                               _subjects[i].max.dispose();
                               _subjects[i].pass.dispose();
@@ -2587,14 +2538,14 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                 ),
               ),
 
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
             // Internal assessment config (per subject): Class Teacher + Subject Teacher.
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(AbmTokens.s12),
               decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.border),
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br12,
+                border: Border.all(color: AbmTokens.hairline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2602,12 +2553,13 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('Internal marks (per subject)', style: context.typography.bodyMediumSemiBold),
+                        child: Text('Internal marks (per subject)', style: AbmType.name),
                       ),
                       // The class master switch wins: if the selected class has
                       // internals off (e.g. UKG), the toggle is forced off/disabled.
                       Switch(
                         value: _internalEnabled && (cr?.internalMarksEnabled ?? true),
+                        activeThumbColor: AbmTokens.brand,
                         onChanged: (cr?.internalMarksEnabled ?? true)
                             ? (v) => setState(() => _internalEnabled = v)
                             : null,
@@ -2615,33 +2567,37 @@ class _CreateExamSheetState extends ConsumerState<_CreateExamSheet> {
                     ],
                   ),
                   if (!(cr?.internalMarksEnabled ?? true)) ...[
-                    const Gap(6),
+                    const SizedBox(height: AbmTokens.s8),
                     Text(
                       'Internal marks are turned off for this class (external only). Change this in Class settings.',
-                      style: context.typography.caption.copyWith(color: colors.textSecondary),
+                      style: AbmType.tiny,
                     ),
                   ] else if (_internalEnabled) ...[
-                    const Gap(8),
+                    const SizedBox(height: AbmTokens.s8),
                     Row(
                       children: [
-                        Expanded(child: ABMTextField(label: 'Class Teacher max', hint: '2', controller: _classIntCtrl, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
-                        const Gap(10),
-                        Expanded(child: ABMTextField(label: 'Subject Teacher max', hint: '3', controller: _subjIntCtrl, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
+                        Expanded(child: _AbmField(label: 'Class Teacher max', hint: '2', controller: _classIntCtrl, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
+                        const SizedBox(width: AbmTokens.s8),
+                        Expanded(child: _AbmField(label: 'Subject Teacher max', hint: '3', controller: _subjIntCtrl, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}))),
                       ],
                     ),
-                    const Gap(6),
+                    const SizedBox(height: AbmTokens.s8),
                     Text(
                       'Each subject carries this internal split, added to its exam mark. The class teacher enters the class portion; the subject teacher enters theirs.',
-                      style: context.typography.caption.copyWith(color: colors.textSecondary),
+                      style: AbmType.tiny,
                     ),
                   ],
                 ],
               ),
             ),
 
-            const Gap(18),
-            ABMButton(text: _isEditing ? 'Save Changes' : 'Save and Schedule Exam', isLoading: _saving, onPressed: _save),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s16),
+            AbmButton(
+              label: _saving ? 'Saving…' : (_isEditing ? 'Save Changes' : 'Save and Schedule Exam'),
+              expand: true,
+              onPressed: _saving ? null : _save,
+            ),
+            const SizedBox(height: AbmTokens.s8),
           ],
         ),
       ),
@@ -2704,41 +2660,39 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
 
   // The annual-result workflow bar: status + plain-language actions + a help link.
   Widget _buildWorkflowBar(BuildContext context, ExamAccess access, List<StudentModel> students, List<ExamResult> results) {
-    final colors = context.colors;
-    final typography = context.typography;
-    final (String label, String desc, Color fg, Color bg, IconData icon) = !_exam.published
-        ? ('Hidden from students', 'Students and parents can’t see this exam right now. Tap “Show to students” to make it visible.', const Color(0xFF92400E), const Color(0xFFFEF9C3), LucideIcons.eyeOff)
+    final (String label, String desc, Color accent, Color bg, IconData icon) = !_exam.published
+        ? ('Hidden from students', 'Students and parents can’t see this exam right now. Tap “Show to students” to make it visible.', AbmTokens.warning, AbmTokens.warningSoft, LucideIcons.eyeOff)
         : _exam.classApproved
-            ? ('Students can see these results', '${_exam.classApprovedBy.isNotEmpty ? 'Signed off by ${_exam.classApprovedBy}. ' : ''}Their report card shows the class teacher’s name.', const Color(0xFF15803D), const Color(0xFFF0FDF4), LucideIcons.checkCircle2)
-            : ('Students can see these results', 'Visible automatically now that marks are in. “Approve & sign” adds your name to the report card (optional).', const Color(0xFF15803D), const Color(0xFFF0FDF4), LucideIcons.checkCircle2);
+            ? ('Students can see these results', '${_exam.classApprovedBy.isNotEmpty ? 'Signed off by ${_exam.classApprovedBy}. ' : ''}Their report card shows the class teacher’s name.', AbmTokens.success, AbmTokens.successSoft, LucideIcons.checkCircle2)
+            : ('Students can see these results', 'Visible automatically now that marks are in. “Approve & sign” adds your name to the report card (optional).', AbmTokens.success, AbmTokens.successSoft, LucideIcons.checkCircle2);
     final heldCount = results.where((r) => r.hold).length;
 
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: fg.withValues(alpha: 0.3))),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: BoxDecoration(color: bg, borderRadius: AbmTokens.br12, border: Border.all(color: accent.withValues(alpha: 0.3))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 18, color: fg),
-            const Gap(8),
+            Icon(icon, size: 18, color: accent),
+            const SizedBox(width: AbmTokens.s8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Result status: $label', style: typography.bodyMediumSemiBold.copyWith(color: fg)),
-                Text(desc, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                Text('Result status: $label', style: AbmType.name.copyWith(color: accent)),
+                Text(desc, style: AbmType.secondary),
                 if (heldCount > 0)
-                  Text('$heldCount student${heldCount == 1 ? '' : 's'} on hold.', style: typography.bodySmall.copyWith(color: const Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+                  Text('$heldCount student${heldCount == 1 ? '' : 's'} on hold.', style: AbmType.secondary.copyWith(color: AbmTokens.danger, fontWeight: FontWeight.w600)),
               ]),
             ),
             TextButton.icon(
               onPressed: _showPublishHelp,
               icon: const Icon(LucideIcons.helpCircle, size: 15),
               label: const Text('How does this work?'),
-              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: fg),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: accent, textStyle: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
             ),
           ]),
-          const Gap(10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
+          const SizedBox(height: AbmTokens.s8),
+          Wrap(spacing: AbmTokens.s8, runSpacing: AbmTokens.s8, children: [
             if (access.canApprove && !_exam.classApproved)
               FilledButton.icon(
                 onPressed: _workflowBusy
@@ -2750,33 +2704,35 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                         ),
                 icon: const Icon(LucideIcons.userCheck, size: 15),
                 label: const Text('Approve & sign'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1D4ED8), foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
               ),
             if (access.canApprove && _exam.classApproved)
               OutlinedButton.icon(
                 onPressed: _workflowBusy ? null : () => _runWorkflow((r) => r.unapproveExam(_exam.id), 'Sign-off withdrawn.'),
                 icon: const Icon(LucideIcons.undo2, size: 15),
                 label: const Text('Undo sign-off'),
+                style: OutlinedButton.styleFrom(foregroundColor: AbmTokens.ink, side: const BorderSide(color: AbmTokens.hairline)),
               ),
             if (access.canPublish && !_exam.published)
               FilledButton.icon(
                 onPressed: _workflowBusy ? null : () => _confirmThen('Show to students?', 'Students and parents will be able to see and download this exam’s results again.', () => _runWorkflow((r) => r.publishExam(_exam.id), 'Results now visible to students.')),
                 icon: const Icon(LucideIcons.eye, size: 15),
                 label: const Text('Show to students'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF15803D), foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(backgroundColor: AbmTokens.success, foregroundColor: AbmTokens.onBrand),
               ),
             if (access.canPublish && _exam.published)
               OutlinedButton.icon(
                 onPressed: _workflowBusy ? null : () => _confirmThen('Hide from students?', 'This temporarily removes the WHOLE exam from every student and parent. To keep just one student back, use Hold on that student instead.', () => _runWorkflow((r) => r.unpublishExam(_exam.id), 'Results hidden from students.')),
                 icon: const Icon(LucideIcons.eyeOff, size: 15),
                 label: const Text('Hide from students'),
+                style: OutlinedButton.styleFrom(foregroundColor: AbmTokens.ink, side: const BorderSide(color: AbmTokens.hairline)),
               ),
             if (access.canEditAll)
               OutlinedButton.icon(
                 onPressed: _workflowBusy ? null : () => _openHoldDialog(students, results),
                 icon: const Icon(LucideIcons.pauseCircle, size: 15),
                 label: Text(heldCount > 0 ? 'Hold / release students' : 'Hold a student'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB91C1C)),
+                style: OutlinedButton.styleFrom(foregroundColor: AbmTokens.danger, side: BorderSide(color: AbmTokens.danger.withValues(alpha: 0.35))),
               ),
           ]),
         ],
@@ -2786,17 +2742,16 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
 
   // Plain-language explainer the client can open from the workflow bar.
   Future<void> _showPublishHelp() async {
-    final colors = context.colors;
     Widget step(String n, String title, String body, Color color) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: AbmTokens.s12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CircleAvatar(radius: 12, backgroundColor: color, child: Text(n, style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold))),
-            const Gap(10),
+            CircleAvatar(radius: 12, backgroundColor: color, child: Text(n, style: AbmType.tiny.copyWith(color: AbmTokens.onBrand, fontWeight: FontWeight.bold))),
+            const SizedBox(width: AbmTokens.s8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                const Gap(2),
-                Text(body, style: TextStyle(fontSize: 12.5, color: colors.textSecondary, height: 1.3)),
+                Text(title, style: AbmType.name),
+                const SizedBox(height: 2),
+                Text(body, style: AbmType.secondary),
               ]),
             ),
           ]),
@@ -2809,10 +2764,10 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
           width: 420,
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              step('1', 'Enter marks → already visible', 'The moment marks are saved, students and parents can see this exam in their portal. There is no separate “publish” step to make results appear.', const Color(0xFF15803D)),
-              step('2', 'Approve & sign (optional)', 'The class teacher can sign off the class. This only adds their name to the report card — it does not change who can see the results. Undo anytime.', const Color(0xFF1D4ED8)),
-              step('3', 'Hold one student (optional)', 'To keep a single student’s result back — e.g. pending fees — open that student and tap Hold, then type a reason. The rest of the class is unaffected. Release when ready.', const Color(0xFFB91C1C)),
-              step('4', 'Hide everyone (rare)', 'To temporarily remove the whole exam from students, tap “Hide from students”. “Show to students” brings it back.', const Color(0xFF92400E)),
+              step('1', 'Enter marks → already visible', 'The moment marks are saved, students and parents can see this exam in their portal. There is no separate “publish” step to make results appear.', AbmTokens.success),
+              step('2', 'Approve & sign (optional)', 'The class teacher can sign off the class. This only adds their name to the report card — it does not change who can see the results. Undo anytime.', AbmTokens.brand),
+              step('3', 'Hold one student (optional)', 'To keep a single student’s result back — e.g. pending fees — open that student and tap Hold, then type a reason. The rest of the class is unaffected. Release when ready.', AbmTokens.danger),
+              step('4', 'Hide everyone (rare)', 'To temporarily remove the whole exam from students, tap “Hide from students”. “Show to students” brings it back.', AbmTokens.warning),
             ]),
           ),
         ),
@@ -2863,22 +2818,23 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                     decoration: const InputDecoration(labelText: 'Reason (shown to the parent on hold)', hintText: 'e.g. Pending fees', border: OutlineInputBorder()),
                     maxLines: 2,
                   ),
-                  const Gap(10),
-                  Text('Select students (${selected.length} selected)', style: context.typography.bodySmall),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
+                  Text('Select students (${selected.length} selected)', style: AbmType.secondary),
+                  const SizedBox(height: AbmTokens.s8),
                   Flexible(
                     child: withResult.isEmpty
-                        ? const Padding(padding: EdgeInsets.all(8), child: Text('No saved results to hold yet.'))
+                        ? const Padding(padding: EdgeInsets.all(AbmTokens.s8), child: Text('No saved results to hold yet.'))
                         : ListView(
                             shrinkWrap: true,
                             children: withResult.map((s) {
                               final held = resultByStudent[s.id]?.hold == true;
                               return CheckboxListTile(
                                 dense: true,
+                                activeColor: AbmTokens.brand,
                                 value: selected.contains(s.id),
                                 onChanged: (v) => setLocal(() => v == true ? selected.add(s.id) : selected.remove(s.id)),
-                                title: Text(s.fullName, style: const TextStyle(fontSize: 13)),
-                                subtitle: held ? Text('On hold: ${resultByStudent[s.id]?.holdReason ?? ''}', style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C))) : null,
+                                title: Text(s.fullName, style: AbmType.body),
+                                subtitle: held ? Text('On hold: ${resultByStudent[s.id]?.holdReason ?? ''}', style: AbmType.tiny.copyWith(color: AbmTokens.danger)) : null,
                               );
                             }).toList(),
                           ),
@@ -2897,7 +2853,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                 onPressed: selected.isEmpty || reasonCtrl.text.trim().isEmpty ? null : () => Navigator.pop(ctx, 'hold'),
                 icon: const Icon(LucideIcons.pauseCircle, size: 15),
                 label: const Text('Hold'),
-                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), foregroundColor: Colors.white),
+                style: FilledButton.styleFrom(backgroundColor: AbmTokens.danger, foregroundColor: AbmTokens.onBrand),
               ),
             ],
           );
@@ -2962,7 +2918,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('The marks stay hidden from the student & parent until released. The reason below is shown to the family.'),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               TextField(
                 controller: reasonCtrl,
                 autofocus: true,
@@ -2982,7 +2938,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
               onPressed: reasonCtrl.text.trim().isEmpty ? null : () => Navigator.pop(ctx, true),
               icon: const Icon(LucideIcons.pauseCircle, size: 15),
               label: const Text('Hold'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB91C1C), foregroundColor: Colors.white),
+              style: FilledButton.styleFrom(backgroundColor: AbmTokens.danger, foregroundColor: AbmTokens.onBrand),
             ),
           ],
         ),
@@ -3084,8 +3040,6 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final rosterQuery = ExamRosterQuery(
       classroom: widget.exam.classroom,
       shift: _selectedShift == 'All' ? null : _selectedShift,
@@ -3097,134 +3051,103 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
     final gradeScheme = ref.watch(gradeSchemeProvider).value;
     final passMark = gradeScheme?.passMark ?? 40;
     final passMarkStr = passMark % 1 == 0 ? '${passMark.toInt()}' : '$passMark';
+    final subjectPassCount = _exam.subjects.where((s) => s.passMark != null).length;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
           // Advanced Page Header with Quick Export Actions
-          ABMPageHeader(
-            title: _exam.name,
-            subtitle: '${_exam.classroom} · ${_exam.shift.isEmpty ? 'Shift-1' : _exam.shift}${_exam.assignedTeacher.isNotEmpty ? ' · Class Teacher: ${_exam.assignedTeacher}' : ''}',
-            actions: [
-              if (access.canEditAll || access.isClassTeacher) ...[
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final classrooms = ref.read(classroomControllerProvider).maybeWhen(data: (c) => c, orElse: () => <ClassroomModel>[]);
-                    final res = await showModalBottomSheet<Object?>(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: colors.cardBackground,
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                      builder: (_) => _CreateExamSheet(
-                        classrooms: classrooms,
-                        examToEdit: _exam,
-                      ),
-                    );
-                    if (res is Exam && mounted) {
-                      setState(() => _exam = res);
-                      ref.invalidate(examResultsProvider(_exam.id));
-                      ref.invalidate(examsListProvider);
-                      ref.invalidate(examsPageProvider);
-                    }
-                  },
-                  icon: const Icon(LucideIcons.settings2, size: 14, color: Colors.white),
-                  label: const Text('Edit Max Marks', style: TextStyle(fontSize: 12, color: Colors.white)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          SafeArea(
+            bottom: false,
+            child: AbmTopBar(
+              title: _exam.name,
+              subtitle: '${_exam.classroom} · ${_exam.shift.isEmpty ? 'Shift-1' : _exam.shift}${_exam.assignedTeacher.isNotEmpty ? ' · Class Teacher: ${_exam.assignedTeacher}' : ''}',
+              showBack: true,
+              actions: [
+                if (access.canEditAll || access.isClassTeacher) ...[
+                  AbmIconButton(
+                    icon: LucideIcons.settings2,
+                    tooltip: 'Edit Max Marks',
+                    onTap: () async {
+                      final classrooms = ref.read(classroomControllerProvider).maybeWhen(data: (c) => c, orElse: () => <ClassroomModel>[]);
+                      final res = await showModalBottomSheet<Object?>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: AbmTokens.canvas,
+                        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
+                        builder: (_) => _CreateExamSheet(
+                          classrooms: classrooms,
+                          examToEdit: _exam,
+                        ),
+                      );
+                      if (res is Exam && mounted) {
+                        setState(() => _exam = res);
+                        ref.invalidate(examResultsProvider(_exam.id));
+                        ref.invalidate(examsListProvider);
+                        ref.invalidate(examsPageProvider);
+                      }
+                    },
                   ),
+                  AbmIconButton(
+                    icon: LucideIcons.sliders,
+                    tooltip: subjectPassCount > 0 ? 'Subject Pass marks ($subjectPassCount set)' : 'Subject Pass marks',
+                    badge: subjectPassCount > 0,
+                    onTap: () async {
+                      final res = await showDialog<Exam>(
+                        context: context,
+                        builder: (_) => _SubjectPassMarksDialog(exam: _exam, defaultPassMark: passMark),
+                      );
+                      if (res != null && mounted) {
+                        setState(() => _exam = res);
+                        ref.invalidate(examResultsProvider(_exam.id));
+                        ref.invalidate(examsListProvider);
+                        ref.invalidate(examsPageProvider);
+                      }
+                    },
+                  ),
+                ],
+                if (access.canEditAll)
+                  AbmIconButton(
+                    icon: LucideIcons.graduationCap,
+                    tooltip: 'Grade scheme · Pass: $passMarkStr%',
+                    onTap: () async {
+                      final saved = await showDialog<bool>(context: context, builder: (_) => const _GradeSchemeDialog());
+                      if (saved == true && mounted) {
+                        ref.invalidate(gradeSchemeProvider);
+                        ref.invalidate(examResultsProvider(_exam.id));
+                      }
+                    },
+                  ),
+                AbmIconButton(
+                  icon: LucideIcons.fileText,
+                  tooltip: 'Gazette PDF',
+                  onTap: () => _exportGazette(asExcel: false, gradeScheme: gradeScheme),
                 ),
-                const Gap(8),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final res = await showDialog<Exam>(
-                      context: context,
-                      builder: (_) => _SubjectPassMarksDialog(exam: _exam, defaultPassMark: passMark),
-                    );
-                    if (res != null && mounted) {
-                      setState(() => _exam = res);
-                      ref.invalidate(examResultsProvider(_exam.id));
-                      ref.invalidate(examsListProvider);
-                      ref.invalidate(examsPageProvider);
-                    }
-                  },
-                  icon: const Icon(LucideIcons.sliders, size: 14, color: Colors.white),
-                  label: Text(
-                    () {
-                      final n = _exam.subjects.where((s) => s.passMark != null).length;
-                      return n > 0 ? 'Subject Pass ($n)' : 'Subject Pass';
-                    }(),
-                    style: const TextStyle(fontSize: 12, color: Colors.white),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
+                AbmIconButton(
+                  icon: LucideIcons.fileSpreadsheet,
+                  tooltip: 'Export Excel',
+                  color: AbmTokens.success,
+                  onTap: () => _exportGazette(asExcel: true, gradeScheme: gradeScheme),
                 ),
-                const Gap(8),
+                AbmIconButton(
+                  icon: LucideIcons.refreshCw,
+                  tooltip: 'Refresh Results',
+                  onTap: () {
+                    ref.invalidate(_examRosterProvider(rosterQuery));
+                    ref.invalidate(examResultsProvider(widget.exam.id));
+                  },
+                ),
               ],
-              if (access.canEditAll) ...[
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final saved = await showDialog<bool>(context: context, builder: (_) => const _GradeSchemeDialog());
-                    if (saved == true && mounted) {
-                      ref.invalidate(gradeSchemeProvider);
-                      ref.invalidate(examResultsProvider(_exam.id));
-                    }
-                  },
-                  icon: const Icon(LucideIcons.graduationCap, size: 14, color: Colors.white),
-                  label: Text('Pass: $passMarkStr%', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-                const Gap(8),
-              ],
-              FilledButton.icon(
-                onPressed: () => _exportGazette(asExcel: false, gradeScheme: gradeScheme),
-                icon: const Icon(LucideIcons.fileText, size: 15),
-                label: const Text('Gazette PDF', style: TextStyle(fontSize: 12)),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const Gap(6),
-              FilledButton.icon(
-                onPressed: () => _exportGazette(asExcel: true, gradeScheme: gradeScheme),
-                icon: const Icon(LucideIcons.fileSpreadsheet, size: 15),
-                label: const Text('Excel', style: TextStyle(fontSize: 12)),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF15803D),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
-              const Gap(6),
-              IconButton(
-                icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-                tooltip: 'Refresh Results',
-                onPressed: () {
-                  ref.invalidate(_examRosterProvider(rosterQuery));
-                  ref.invalidate(examResultsProvider(widget.exam.id));
-                },
-              ),
-            ],
+            ),
           ),
+          const AbmHairline(),
 
           Expanded(
             child: rosterAsync.when(
               data: (allStudents) {
                 if (allStudents.isEmpty) {
-                  return AbmEmptyState(
+                  return AbmEmpty(
                     icon: LucideIcons.users,
                     title: 'No students found',
                     message: _selectedShift == 'All'
@@ -3271,10 +3194,10 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                 final displayStudents = _filteredSortedStudents(allStudents, resultsByStudent, passMark);
 
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 40),
                   children: [
                     _buildWorkflowBar(context, access, allStudents, results),
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
                     // Advanced Performance KPI Strip
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -3285,28 +3208,28 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                             value: '${classAvg.toStringAsFixed(1)}%',
                             subtext: '$gradedCount of $totalStudents graded',
                             icon: LucideIcons.trendingUp,
-                            color: const Color(0xFF2563EB),
+                            color: AbmTokens.brand,
                           ),
                           _MetricStatCard(
                             label: 'Class Topper',
                             value: topperResult != null ? '${topperResult.percentage}%' : 'N/A',
                             subtext: topperStudent != null ? topperStudent.fullName : 'No records yet',
                             icon: LucideIcons.crown,
-                            color: const Color(0xFFD97706),
+                            color: AbmTokens.gold,
                           ),
                           _MetricStatCard(
                             label: 'Pass Rate ($passMarkStr%+)',
                             value: '${passRate.toStringAsFixed(1)}%',
                             subtext: '$passedCount passed evaluation',
                             icon: LucideIcons.checkCircle2,
-                            color: const Color(0xFF059669),
+                            color: AbmTokens.success,
                           ),
                           _MetricStatCard(
                             label: 'Evaluation Progress',
                             value: '${evaluationPct.toStringAsFixed(0)}%',
                             subtext: '$gradedCount / $totalStudents students evaluated',
                             icon: LucideIcons.pieChart,
-                            color: const Color(0xFF7C3AED),
+                            color: AbmTokens.brand,
                           ),
                         ];
 
@@ -3314,7 +3237,7 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                           return Row(
                             children: [
                               for (int i = 0; i < kpis.length; i++) ...[
-                                if (i > 0) const Gap(10),
+                                if (i > 0) const SizedBox(width: AbmTokens.s8),
                                 Expanded(child: kpis[i]),
                               ],
                             ],
@@ -3322,23 +3245,23 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                         }
                         return Column(
                           children: [
-                            Row(children: [Expanded(child: kpis[0]), const Gap(10), Expanded(child: kpis[1])]),
-                            const Gap(10),
-                            Row(children: [Expanded(child: kpis[2]), const Gap(10), Expanded(child: kpis[3])]),
+                            Row(children: [Expanded(child: kpis[0]), const SizedBox(width: AbmTokens.s8), Expanded(child: kpis[1])]),
+                            const SizedBox(height: AbmTokens.s8),
+                            Row(children: [Expanded(child: kpis[2]), const SizedBox(width: AbmTokens.s8), Expanded(child: kpis[3])]),
                           ],
                         );
                       },
                     ),
 
-                    const Gap(14),
+                    const SizedBox(height: AbmTokens.s12),
 
                     // Interactive Grade Distribution Filter Bar
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AbmTokens.s12),
                       decoration: BoxDecoration(
-                        color: colors.cardBackground,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: colors.border),
+                        color: AbmTokens.canvas,
+                        borderRadius: AbmTokens.br12,
+                        border: Border.all(color: AbmTokens.hairline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3348,39 +3271,33 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                             children: [
                               Text(
                                 'Grade Breakdown & Filter',
-                                style: typography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: colors.textSecondary),
+                                style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700),
                               ),
                               if (_gradeFilter != 'All')
                                 TextButton(
                                   onPressed: () => setState(() => _gradeFilter = 'All'),
                                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                  child: const Text('Clear grade filter', style: TextStyle(fontSize: 11)),
+                                  child: Text('Clear grade filter', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                                 ),
                             ],
                           ),
-                          const Gap(8),
+                          const SizedBox(height: AbmTokens.s8),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
-                                ChoiceChip(
-                                  label: Text('All (${gradedResults.length})', style: const TextStyle(fontSize: 11)),
+                                _tokenChoiceChip(
+                                  label: 'All (${gradedResults.length})',
                                   selected: _gradeFilter == 'All',
-                                  onSelected: (val) {
-                                    if (val) setState(() => _gradeFilter = 'All');
-                                  },
-                                  visualDensity: VisualDensity.compact,
+                                  onTap: () => setState(() => _gradeFilter = 'All'),
                                 ),
                                 for (final entry in gradeCounts.entries) ...[
-                                  const Gap(6),
-                                  ChoiceChip(
-                                    label: Text('${entry.key}: ${entry.value}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                  const SizedBox(width: AbmTokens.s8),
+                                  _tokenChoiceChip(
+                                    label: '${entry.key}: ${entry.value}',
                                     selected: _gradeFilter == entry.key,
-                                    onSelected: (val) {
-                                      setState(() => _gradeFilter = val ? entry.key : 'All');
-                                    },
-                                    selectedColor: gradeColor(context, entry.key).withValues(alpha: 0.2),
-                                    visualDensity: VisualDensity.compact,
+                                    accent: gradeColor(context, entry.key),
+                                    onTap: () => setState(() => _gradeFilter = _gradeFilter == entry.key ? 'All' : entry.key),
                                   ),
                                 ],
                               ],
@@ -3390,15 +3307,15 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                       ),
                     ),
 
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
 
                     // Search, Shift, Status & View Mode Controls
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AbmTokens.s12),
                       decoration: BoxDecoration(
-                        color: colors.cardBackground,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: colors.border),
+                        color: AbmTokens.canvas,
+                        borderRadius: AbmTokens.br12,
+                        border: Border.all(color: AbmTokens.hairline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3408,99 +3325,86 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                               Expanded(
                                 child: TextField(
                                   onChanged: (val) => setState(() => _search = val.trim()),
+                                  style: AbmType.body,
                                   decoration: InputDecoration(
                                     hintText: 'Search student by name or roll number...',
-                                    prefixIcon: const Icon(LucideIcons.search, size: 16),
+                                    hintStyle: AbmType.secondary,
+                                    prefixIcon: const Icon(LucideIcons.search, size: 16, color: AbmTokens.muted),
                                     isDense: true,
                                     filled: true,
-                                    fillColor: Colors.white,
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
+                                    fillColor: AbmTokens.fill,
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+                                    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                    focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 1.5)),
                                   ),
                                 ),
                               ),
-                              const Gap(10),
+                              const SizedBox(width: AbmTokens.s8),
                               // View mode toggle
                               Container(
                                 decoration: BoxDecoration(
-                                  color: colors.background,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: colors.border),
+                                  color: AbmTokens.fill,
+                                  borderRadius: AbmTokens.br8,
+                                  border: Border.all(color: AbmTokens.hairline),
                                 ),
                                 child: Row(
                                   children: [
-                                    IconButton(
-                                      icon: const Icon(LucideIcons.layoutList, size: 16),
+                                    AbmIconButton(
+                                      icon: LucideIcons.layoutList,
                                       tooltip: 'Student Cards',
-                                      color: _viewMode == _ResultViewMode.cards ? colors.primary : colors.textSecondary,
-                                      onPressed: () => setState(() => _viewMode = _ResultViewMode.cards),
-                                      visualDensity: VisualDensity.compact,
+                                      color: _viewMode == _ResultViewMode.cards ? AbmTokens.brand : AbmTokens.muted,
+                                      onTap: () => setState(() => _viewMode = _ResultViewMode.cards),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(LucideIcons.table, size: 16),
+                                    AbmIconButton(
+                                      icon: LucideIcons.table,
                                       tooltip: 'Marks Matrix Table',
-                                      color: _viewMode == _ResultViewMode.matrix ? colors.primary : colors.textSecondary,
-                                      onPressed: () => setState(() => _viewMode = _ResultViewMode.matrix),
-                                      visualDensity: VisualDensity.compact,
+                                      color: _viewMode == _ResultViewMode.matrix ? AbmTokens.brand : AbmTokens.muted,
+                                      onTap: () => setState(() => _viewMode = _ResultViewMode.matrix),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(LucideIcons.barChart2, size: 16),
+                                    AbmIconButton(
+                                      icon: LucideIcons.barChart2,
                                       tooltip: 'Subject Analytics',
-                                      color: _viewMode == _ResultViewMode.analytics ? colors.primary : colors.textSecondary,
-                                      onPressed: () => setState(() => _viewMode = _ResultViewMode.analytics),
-                                      visualDensity: VisualDensity.compact,
+                                      color: _viewMode == _ResultViewMode.analytics ? AbmTokens.brand : AbmTokens.muted,
+                                      onTap: () => setState(() => _viewMode = _ResultViewMode.analytics),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
                           ),
-                          const Gap(10),
+                          const SizedBox(height: AbmTokens.s8),
                           Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               // Shift Chip — shift-specific exams stay locked to their own shift so
                               // teachers never view or save Shift-1 students into a Shift-2 exam.
                               if (_exam.shift == 'Shift-1' || _exam.shift == 'Shift-2')
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: colors.primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
-                                  ),
-                                  child: Text(
-                                    '${_exam.shift} Only',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary),
-                                  ),
-                                )
+                                _metaTag('${_exam.shift} Only', color: AbmTokens.brand)
                               else
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: ['All', 'Shift-1', 'Shift-2'].map((s) {
                                     final isSel = _selectedShift == s;
                                     return Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: ChoiceChip(
-                                        label: Text(s == 'All' ? 'All Shifts' : s, style: const TextStyle(fontSize: 11)),
+                                      padding: const EdgeInsets.only(right: AbmTokens.s8),
+                                      child: _tokenChoiceChip(
+                                        label: s == 'All' ? 'All Shifts' : s,
                                         selected: isSel,
-                                        onSelected: (val) {
-                                          if (val) setState(() => _selectedShift = s);
-                                        },
-                                        visualDensity: VisualDensity.compact,
+                                        onTap: () => setState(() => _selectedShift = s),
                                       ),
                                     );
                                   }).toList(),
                                 ),
-                              const Gap(8),
+                              const SizedBox(width: AbmTokens.s4),
                               // Status Chip
                               DropdownButton<String>(
                                 value: _statusFilter,
                                 underline: const SizedBox.shrink(),
-                                style: TextStyle(fontSize: 12, color: colors.textPrimary, fontWeight: FontWeight.w600),
+                                borderRadius: AbmTokens.br8,
+                                style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600),
                                 items: const [
                                   DropdownMenuItem(value: 'All', child: Text('All Statuses')),
                                   DropdownMenuItem(value: 'Graded', child: Text('Graded Only')),
@@ -3512,12 +3416,13 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                                   if (v != null) setState(() => _statusFilter = v);
                                 },
                               ),
-                              const Gap(8),
+                              const SizedBox(width: AbmTokens.s4),
                               // Sort by
                               DropdownButton<String>(
                                 value: _sortBy,
                                 underline: const SizedBox.shrink(),
-                                style: TextStyle(fontSize: 12, color: colors.textPrimary, fontWeight: FontWeight.w600),
+                                borderRadius: AbmTokens.br8,
+                                style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600),
                                 items: const [
                                   DropdownMenuItem(value: 'Rank', child: Text('Sort: Highest Score')),
                                   DropdownMenuItem(value: 'Name', child: Text('Sort: Name (A-Z)')),
@@ -3533,21 +3438,22 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                       ),
                     ),
 
-                    const Gap(14),
+                    const SizedBox(height: AbmTokens.s12),
 
                     // Results content depending on View Mode
                     if (displayStudents.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(32),
-                        alignment: Alignment.center,
-                        child: Text('No students match the selected filters.', style: typography.bodyMediumSemiBold),
+                      Padding(
+                        padding: const EdgeInsets.all(AbmTokens.s32),
+                        child: Center(
+                          child: Text('No students match the selected filters.', style: AbmType.name),
+                        ),
                       )
                     else if (_viewMode == _ResultViewMode.cards)
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: displayStudents.length,
-                        separatorBuilder: (_, _) => const Gap(10),
+                        separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s8),
                         itemBuilder: (context, i) {
                           final student = displayStudents[i];
                           final result = resultsByStudent[student.id];
@@ -3563,8 +3469,8 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                               final saved = await showModalBottomSheet<bool>(
                                 context: context,
                                 isScrollControlled: true,
-                                backgroundColor: colors.cardBackground,
-                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                                backgroundColor: AbmTokens.canvas,
+                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
                                 builder: (_) => _MarksSheet(
                                   exam: _exam,
                                   student: student,
@@ -3604,8 +3510,8 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                           final saved = await showModalBottomSheet<bool>(
                             context: context,
                             isScrollControlled: true,
-                            backgroundColor: colors.cardBackground,
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                            backgroundColor: AbmTokens.canvas,
+                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
                             builder: (_) => _MarksSheet(
                               exam: _exam,
                               student: student,
@@ -3628,8 +3534,8 @@ class _ExamMarksScreenState extends ConsumerState<_ExamMarksScreen> {
                   ],
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => AbmErrorView(
+              loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+              error: (e, _) => AbmError(
                 message: friendlyErrorMessage(e),
                 onRetry: () => ref.invalidate(_examRosterProvider(rosterQuery)),
               ),
@@ -3660,15 +3566,12 @@ class _MetricStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
-
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3676,20 +3579,21 @@ class _MetricStatCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11)),
+              Flexible(child: Text(label, style: AbmType.tiny, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: AbmTokens.s4),
               Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(AbmTokens.s4),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Icon(icon, size: 14, color: color),
               ),
             ],
           ),
-          const Gap(4),
-          Text(value, style: t.h3.copyWith(fontWeight: FontWeight.bold)),
-          Text(subtext, style: t.bodySmall.copyWith(color: colors.textSecondary, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: AbmTokens.s4),
+          Text(value, style: AbmType.stat),
+          Text(subtext, style: AbmType.tiny, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -3721,20 +3625,17 @@ class _StudentResultDetailedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
-    Color rankBadgeColor = colors.primary;
-    if (rank == 1) rankBadgeColor = const Color(0xFFD97706); // Gold
-    if (rank == 2) rankBadgeColor = const Color(0xFF64748B); // Silver
-    if (rank == 3) rankBadgeColor = const Color(0xFFB45309); // Bronze
+    Color rankBadgeColor = AbmTokens.brand;
+    if (rank == 1) rankBadgeColor = AbmTokens.gold; // Gold
+    if (rank == 2) rankBadgeColor = AbmTokens.muted; // Silver
+    if (rank == 3) rankBadgeColor = AbmTokens.warning; // Bronze
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3754,54 +3655,44 @@ class _StudentResultDetailedCard extends StatelessWidget {
                   ),
                   child: Text(
                     '#$rank',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: rankBadgeColor,
-                    ),
+                    style: AbmType.tiny.copyWith(fontWeight: FontWeight.bold, color: rankBadgeColor),
                   ),
                 ),
-                const Gap(10),
+                const SizedBox(width: AbmTokens.s8),
               ] else ...[
-                abmInitialsAvatar(context, student.fullName),
-                const Gap(10),
+                AbmAvatar(name: student.fullName),
+                const SizedBox(width: AbmTokens.s8),
               ],
 
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(student.fullName, style: typography.bodyMediumSemiBold),
-                    const Gap(2),
+                    Text(student.fullName, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
                     Wrap(
-                      spacing: 6,
+                      spacing: AbmTokens.s4,
                       runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (student.admissionNumber.isNotEmpty)
-                          Text('ID: ${student.admissionNumber}', style: typography.bodySmall.copyWith(fontSize: 11, color: colors.textSecondary)),
+                          Text('ID: ${student.admissionNumber}', style: AbmType.tiny),
                         if (student.shift != null && student.shift!.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(student.shift!, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold)),
-                          ),
+                          _metaTag(student.shift!),
                         if (result?.hold == true)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFEF2F2),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFFFECACA)),
+                              color: AbmTokens.dangerSoft,
+                              borderRadius: AbmTokens.br8,
+                              border: Border.all(color: AbmTokens.danger.withValues(alpha: 0.3)),
                             ),
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(LucideIcons.pauseCircle, size: 10, color: Color(0xFFB91C1C)),
-                              const Gap(3),
+                              const Icon(LucideIcons.pauseCircle, size: 10, color: AbmTokens.danger),
+                              const SizedBox(width: AbmTokens.s4),
                               Text(
                                 result!.holdReason.isNotEmpty ? 'On hold · ${result!.holdReason}' : 'On hold',
-                                style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C)),
+                                style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.danger),
                               ),
                             ]),
                           ),
@@ -3819,27 +3710,27 @@ class _StudentResultDetailedCard extends StatelessWidget {
                     if (result!.maxTotal > 0) ...[
                       AbmStatusPill(
                         label: GradeScheme.resultPassed(exam, result, passMark) ? 'PASS' : 'FAIL',
-                        color: GradeScheme.resultPassed(exam, result, passMark) ? colors.green : colors.red,
+                        color: GradeScheme.resultPassed(exam, result, passMark) ? AbmTokens.success : AbmTokens.danger,
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s4),
                     ],
                     AbmStatusPill(label: result!.grade, color: gradeColor(context, result!.grade)),
                   ],
                 )
               else
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFFDE68A)),
+                    color: AbmTokens.warningSoft,
+                    borderRadius: AbmTokens.br8,
+                    border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
                   ),
-                  child: const Text('Pending Marks', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
+                  child: Text('Pending Marks', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.warning)),
                 ),
             ],
           ),
 
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
 
           // Total and Percentage
           if (result != null) ...[
@@ -3847,28 +3738,28 @@ class _StudentResultDetailedCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: AbmTokens.br8,
                     child: LinearProgressIndicator(
                       value: result!.percentage / 100,
-                      backgroundColor: const Color(0xFFF1F5F9),
+                      backgroundColor: AbmTokens.fill,
                       valueColor: AlwaysStoppedAnimation<Color>(gradeColor(context, result!.grade)),
                       minHeight: 6,
                     ),
                   ),
                 ),
-                const Gap(12),
+                const SizedBox(width: AbmTokens.s12),
                 Text(
                   '${result!.total} / ${result!.maxTotal} (${result!.percentage}%)',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
 
             // Subject marks chips
             Wrap(
-              spacing: 6,
-              runSpacing: 5,
+              spacing: AbmTokens.s4,
+              runSpacing: AbmTokens.s4,
               children: result!.marks.map((m) {
                 final subj = exam.subjects.where((s) => s.name == m.subject).firstOrNull;
                 final max = subj != null ? exam.subjectMaxTotal(subj) : 100;
@@ -3877,23 +3768,22 @@ class _StudentResultDetailedCard extends StatelessWidget {
                 final subjPass = subj?.effectivePassMark(passMark) ?? passMark;
                 final isPassing = pct >= subjPass;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isPassing ? const Color(0xFFF8FAFC) : const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isPassing ? colors.border : const Color(0xFFFECACA)),
+                    color: isPassing ? AbmTokens.fill : AbmTokens.dangerSoft,
+                    borderRadius: AbmTokens.br8,
+                    border: Border.all(color: isPassing ? AbmTokens.hairline : AbmTokens.danger.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(m.subject, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                      const Gap(4),
+                      Text(m.subject, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: AbmTokens.s4),
                       Text(
                         '$earned/$max (${pct.toStringAsFixed(0)}%)',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: isPassing ? colors.primary : colors.red,
+                        style: AbmType.tiny.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isPassing ? AbmTokens.brand : AbmTokens.danger,
                         ),
                       ),
                     ],
@@ -3903,50 +3793,42 @@ class _StudentResultDetailedCard extends StatelessWidget {
             ),
 
             if (result!.remarks.isNotEmpty) ...[
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s8),
               Text(
                 'Remark: ${result!.remarks}',
-                style: typography.bodySmall.copyWith(fontSize: 11, fontStyle: FontStyle.italic, color: colors.textSecondary),
+                style: AbmType.tiny.copyWith(fontStyle: FontStyle.italic),
               ),
             ],
           ],
 
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
 
           // Action buttons
           Row(
             children: [
               Expanded(
-                child: FilledButton.tonalIcon(
-                  onPressed: onEditMarks,
-                  icon: const Icon(LucideIcons.pencil, size: 14),
-                  label: Text(result == null ? 'Enter Marks' : 'Edit Marks', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  style: FilledButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
+                child: _CompactActionButton(
+                  label: result == null ? 'Enter Marks' : 'Edit Marks',
+                  icon: LucideIcons.pencil,
+                  onTap: onEditMarks,
+                  filled: true,
                 ),
               ),
               if (onToggleHold != null) ...[
-                const Gap(8),
-                IconButton.outlined(
-                  onPressed: onToggleHold,
-                  icon: Icon(
-                    result?.hold == true ? LucideIcons.playCircle : LucideIcons.pauseCircle,
-                    size: 16,
-                    color: result?.hold == true ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
-                  ),
+                const SizedBox(width: AbmTokens.s8),
+                AbmIconButton(
+                  onTap: onToggleHold!,
+                  icon: result?.hold == true ? LucideIcons.playCircle : LucideIcons.pauseCircle,
+                  color: result?.hold == true ? AbmTokens.success : AbmTokens.danger,
                   tooltip: result?.hold == true ? 'Release result' : 'Hold result (with reason)',
-                  visualDensity: VisualDensity.compact,
                 ),
               ],
               if (onDownloadReport != null) ...[
-                const Gap(8),
-                IconButton.outlined(
-                  onPressed: onDownloadReport,
-                  icon: const Icon(LucideIcons.printer, size: 16),
+                const SizedBox(width: AbmTokens.s8),
+                AbmIconButton(
+                  onTap: onDownloadReport!,
+                  icon: LucideIcons.printer,
                   tooltip: 'Print Report Card',
-                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ],
@@ -3976,37 +3858,38 @@ class _ExamMarksMatrixTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final headStyle = AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.border),
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.hairline),
         ),
         child: DataTable(
-          headingRowColor: WidgetStateProperty.all(colors.primary.withValues(alpha: 0.05)),
-          columnSpacing: 18,
+          headingRowColor: WidgetStateProperty.all(AbmTokens.fill),
+          dividerThickness: 1,
+          columnSpacing: AbmTokens.s16,
           columns: [
-            const DataColumn(label: Text('#', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Student Name', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Shift', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('#', style: headStyle)),
+            DataColumn(label: Text('Student Name', style: headStyle)),
+            DataColumn(label: Text('Shift', style: headStyle)),
             ...exam.subjects.map(
               (s) {
                 final pmTxt = s.passMark != null
                     ? ' · ≥${s.passMark! % 1 == 0 ? s.passMark!.toInt() : s.passMark}%'
                     : '';
                 return DataColumn(
-                  label: Text('${s.name}\n(${exam.subjectMaxTotal(s)}$pmTxt)', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                  label: Text('${s.name}\n(${exam.subjectMaxTotal(s)}$pmTxt)', textAlign: TextAlign.center, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
                 );
               },
             ),
-            const DataColumn(label: Text('Total', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('%', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Grade', style: TextStyle(fontWeight: FontWeight.bold))),
-            const DataColumn(label: Text('Action', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('Total', style: headStyle)),
+            DataColumn(label: Text('%', style: headStyle)),
+            DataColumn(label: Text('Grade', style: headStyle)),
+            DataColumn(label: Text('Action', style: headStyle)),
           ],
           rows: [
             for (int i = 0; i < students.length; i++) ...[
@@ -4019,16 +3902,16 @@ class _ExamMarksMatrixTable extends StatelessWidget {
   }
 
   DataRow _buildRow(BuildContext context, int index, StudentModel student, ExamResult? result) {
-    final colors = context.colors;
     final marksMap = {for (final m in (result?.marks ?? const <ExamMark>[])) m.subject: m};
+    final boldBody = AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700);
 
     return DataRow(
       cells: [
-        DataCell(Text('$index', style: const TextStyle(fontWeight: FontWeight.bold))),
+        DataCell(Text('$index', style: boldBody)),
         DataCell(
-          Text(student.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(student.fullName, style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
         ),
-        DataCell(Text(student.shift ?? exam.shift, style: const TextStyle(fontSize: 11))),
+        DataCell(Text(student.shift ?? exam.shift, style: AbmType.tiny)),
         ...exam.subjects.map((subj) {
           final mk = marksMap[subj.name];
           final hasInt = exam.hasInternalFor(subj);
@@ -4040,39 +3923,38 @@ class _ExamMarksMatrixTable extends StatelessWidget {
             Center(
               child: Text(
                 score != null ? score.toString() : '-',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  color: failed ? colors.red : colors.textPrimary,
+                style: AbmType.secondary.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: failed ? AbmTokens.danger : AbmTokens.ink,
                 ),
               ),
             ),
           );
         }),
-        DataCell(Text(result != null ? '${result.total}/${result.maxTotal}' : '-', style: const TextStyle(fontWeight: FontWeight.bold))),
-        DataCell(Text(result != null ? '${result.percentage}%' : '-', style: const TextStyle(fontWeight: FontWeight.bold))),
+        DataCell(Text(result != null ? '${result.total}/${result.maxTotal}' : '-', style: boldBody)),
+        DataCell(Text(result != null ? '${result.percentage}%' : '-', style: boldBody)),
         DataCell(
           result != null
               ? () {
                   final passed = GradeScheme.resultPassed(exam, result, passMark);
                   final label = result.maxTotal > 0 ? (passed ? result.grade : 'F') : result.grade;
-                  final col = (result.maxTotal > 0 && !passed) ? colors.red : gradeColor(context, label);
+                  final col = (result.maxTotal > 0 && !passed) ? AbmTokens.danger : gradeColor(context, label);
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
                     decoration: BoxDecoration(
                       color: col.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: AbmTokens.br8,
                     ),
-                    child: Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: col)),
+                    child: Text(label, style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: col)),
                   );
                 }()
               : const Text('-'),
         ),
         DataCell(
-          IconButton(
-            icon: const Icon(LucideIcons.pencil, size: 14),
+          AbmIconButton(
+            icon: LucideIcons.pencil,
             tooltip: 'Enter Marks',
-            onPressed: () => onEditMarks(student, result),
+            onTap: () => onEditMarks(student, result),
           ),
         ),
       ],
@@ -4097,8 +3979,6 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final studentIds = {for (final s in students) s.id};
     final scopedResults = results.where((r) => studentIds.contains(r.studentId)).toList();
 
@@ -4106,7 +3986,7 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: exam.subjects.length,
-      separatorBuilder: (_, _) => const Gap(12),
+      separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
       itemBuilder: (_, i) {
         final subj = exam.subjects[i];
         final max = exam.subjectMaxTotal(subj);
@@ -4130,11 +4010,11 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
         final passPct = count > 0 ? (passingCount / count) * 100 : 0.0;
 
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AbmTokens.s16),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.border),
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.hairline),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -4142,59 +4022,56 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(LucideIcons.bookOpen, size: 18, color: colors.primary),
-                      ),
-                      const Gap(10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(subj.name, style: typography.bodyLargeSemiBold),
-                          Text(
-                            subj.teacher.isNotEmpty ? 'Teacher: ${subj.teacher}' : 'Max Marks: ${subj.maxMarks}',
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(AbmTokens.s8),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.br8,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                          child: const Icon(LucideIcons.bookOpen, size: 18, color: AbmTokens.brand),
+                        ),
+                        const SizedBox(width: AbmTokens.s8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(subj.name, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                subj.teacher.isNotEmpty ? 'Teacher: ${subj.teacher}' : 'Max Marks: ${subj.maxMarks}',
+                                style: AbmType.secondary,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      'Max: ${subj.maxMarks}',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: colors.primary),
-                    ),
                   ),
+                  const SizedBox(width: AbmTokens.s8),
+                  _metaTag('Max: ${subj.maxMarks}', color: AbmTokens.brand),
                 ],
               ),
-              const Gap(14),
+              const SizedBox(height: AbmTokens.s12),
               Row(
                 children: [
                   Expanded(
-                    child: _analyticBox(context, 'Average', '${avg.toStringAsFixed(1)} / ${subj.maxMarks}', colors.primary),
+                    child: _analyticBox(context, 'Average', '${avg.toStringAsFixed(1)} / ${subj.maxMarks}', AbmTokens.brand),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: _analyticBox(context, 'Highest', '$highest / ${subj.maxMarks}', colors.green),
+                    child: _analyticBox(context, 'Highest', '$highest / ${subj.maxMarks}', AbmTokens.success),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: _analyticBox(context, 'Lowest', '$lowest / ${subj.maxMarks}', colors.red),
+                    child: _analyticBox(context, 'Lowest', '$lowest / ${subj.maxMarks}', AbmTokens.danger),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: _analyticBox(context, 'Pass Rate', '${passPct.toStringAsFixed(0)}%', colors.warning),
+                    child: _analyticBox(context, 'Pass Rate', '${passPct.toStringAsFixed(0)}%', AbmTokens.warning),
                   ),
                 ],
               ),
@@ -4207,18 +4084,18 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
 
   Widget _analyticBox(BuildContext context, String title, String val, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s8),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AbmTokens.br8,
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w600)),
-          const Gap(2),
-          Text(val, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
+          Text(title, style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 2),
+          Text(val, style: AbmType.secondary.copyWith(fontWeight: FontWeight.w700, color: color)),
         ],
       ),
     );
@@ -4385,28 +4262,30 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
 
   // A compact labeled number field; read-only when the user may not edit it.
   Widget _markField(BuildContext context, TextEditingController c, num max, bool enabled, String label) {
-    final colors = context.colors;
     return SizedBox(
       width: 100,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: context.typography.caption.copyWith(fontSize: 10, color: colors.textSecondary)),
-          const Gap(2),
+          Text(label, style: AbmType.tiny),
+          const SizedBox(height: 2),
           TextField(
             controller: c,
             enabled: enabled,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
             textAlign: TextAlign.center,
+            style: AbmType.body,
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              border: const OutlineInputBorder(),
+              contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s12),
+              border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+              enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+              focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 1.5)),
               suffixText: '/$max',
-              suffixStyle: const TextStyle(fontSize: 10),
-              filled: !enabled,
-              fillColor: enabled ? null : colors.border.withValues(alpha: 0.15),
+              suffixStyle: AbmType.tiny,
+              filled: true,
+              fillColor: enabled ? AbmTokens.fill : AbmTokens.hairline.withValues(alpha: 0.3),
             ),
           ),
         ],
@@ -4444,7 +4323,6 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
 
   void _popAndMaybeOpenNext({required bool saved, required bool proceedNext, required List<ExamResult> results}) {
     final navState = Navigator.of(context);
-    final cardBg = context.colors.cardBackground;
     navState.pop(saved);
     if (!proceedNext || widget.studentsList == null || widget.currentIndex == null) return;
     final nextIdx = widget.currentIndex! + 1;
@@ -4454,8 +4332,8 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
     showModalBottomSheet<bool>(
       context: navState.context,
       isScrollControlled: true,
-      backgroundColor: cardBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20))),
       builder: (_) => _MarksSheet(
         exam: _exam,
         student: nextStudent,
@@ -4536,8 +4414,6 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final examShift = _exam.shift.isNotEmpty ? _exam.shift : '';
     final studentShift = widget.student.shift ?? '';
     final shiftTag = (examShift == 'Shift-1' || examShift == 'Shift-2')
@@ -4546,18 +4422,18 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: AbmTokens.s16,
+        right: AbmTokens.s16,
+        top: AbmTokens.s16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s16,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(2)))),
-            const Gap(14),
+            Center(child: Container(width: 40, height: 4, decoration: const BoxDecoration(color: AbmTokens.hairline, borderRadius: AbmTokens.brFull))),
+            const SizedBox(height: AbmTokens.s12),
 
             // Header with Student Name & Live Grade Preview
             Row(
@@ -4567,10 +4443,10 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(widget.student.fullName, style: typography.h4),
+                      Text(widget.student.fullName, style: AbmType.section),
                       Text(
                         '${widget.exam.name} · ${widget.exam.classroom}${shiftTag.isNotEmpty ? ' · $shiftTag' : ''}',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: AbmType.secondary,
                       ),
                       if (studentShift.isNotEmpty &&
                           (examShift == 'Shift-1' || examShift == 'Shift-2') &&
@@ -4579,28 +4455,29 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                           padding: const EdgeInsets.only(top: 3),
                           child: Text(
                             'Warning: Student is enrolled in $studentShift, exam is $examShift.',
-                            style: typography.bodySmall.copyWith(color: const Color(0xFFB91C1C), fontSize: 11, fontWeight: FontWeight.w600),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.danger, fontWeight: FontWeight.w600),
                           ),
                         ),
                     ],
                   ),
                 ),
+                const SizedBox(width: AbmTokens.s8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s4),
                   decoration: BoxDecoration(
                     color: gradeColor(context, _computedGrade).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AbmTokens.br8,
                     border: Border.all(color: gradeColor(context, _computedGrade).withValues(alpha: 0.4)),
                   ),
                   child: Column(
                     children: [
                       Text(
                         _computedGrade,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: gradeColor(context, _computedGrade)),
+                        style: AbmType.name.copyWith(color: gradeColor(context, _computedGrade)),
                       ),
                       Text(
                         '$_computedPercentage%',
-                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: gradeColor(context, _computedGrade)),
+                        style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600, color: gradeColor(context, _computedGrade)),
                       ),
                     ],
                   ),
@@ -4608,29 +4485,29 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
               ],
             ),
 
-            const Gap(14),
+            const SizedBox(height: AbmTokens.s12),
 
             // Real-Time Calculation Strip
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
               decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: colors.border),
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br8,
+                border: Border.all(color: AbmTokens.hairline),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Calculated Total:', style: typography.bodySmall.copyWith(fontWeight: FontWeight.w600)),
+                  Text('Calculated Total:', style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600)),
                   Text(
                     '$_computedTotal / $_computedMaxTotal',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: colors.primary),
+                    style: AbmType.name.copyWith(color: AbmTokens.brand),
                   ),
                 ],
               ),
             ),
 
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // When this class has internal marks turned off (the class master
             // switch, e.g. UKG), no per-exam toggle can bring them back — point the
@@ -4638,76 +4515,76 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
             // wouldn't take effect.
             if (_access.canEditAll && !_exam.classInternalEnabled) ...[
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AbmTokens.s12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.hairline),
                 ),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.lock, size: 18, color: Color(0xFF475569)),
-                    const Gap(10),
+                    const Icon(LucideIcons.lock, size: 18, color: AbmTokens.muted),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Internal marks are off for this class',
-                              style: typography.bodyMediumSemiBold.copyWith(color: const Color(0xFF334155))),
-                          const Gap(1),
+                              style: AbmType.name),
+                          const SizedBox(height: 1),
                           Text('This class is external-only (e.g. UKG). Turn internal marks on in Class settings to record them.',
-                              style: typography.bodySmall.copyWith(color: const Color(0xFF475569), fontSize: 11)),
+                              style: AbmType.tiny),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const Gap(14),
+              const SizedBox(height: AbmTokens.s12),
             ]
             // Else — the class allows internals but this exam predates the feature
             // or was turned off: an admin/head can switch it on right here so the
             // Class (CT) and Subject (ST) fields appear for every student.
             else if (!_exam.internalEnabled && _access.canEditAll) ...[
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AbmTokens.s12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+                  color: AbmTokens.warningSoft,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.sparkles, size: 18, color: Color(0xFFB45309)),
-                    const Gap(10),
+                    const Icon(LucideIcons.sparkles, size: 18, color: AbmTokens.warning),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Internal marks are off for this exam',
-                              style: typography.bodyMediumSemiBold.copyWith(color: const Color(0xFF92400E))),
-                          const Gap(1),
+                              style: AbmType.name.copyWith(color: AbmTokens.warning)),
+                          const SizedBox(height: 1),
                           Text('Turn on to record Class Teacher (2) + Subject Teacher (3) marks per subject.',
-                              style: typography.bodySmall.copyWith(color: const Color(0xFFB45309), fontSize: 11)),
+                              style: AbmType.tiny.copyWith(color: AbmTokens.warning)),
                         ],
                       ),
                     ),
-                    const Gap(10),
+                    const SizedBox(width: AbmTokens.s8),
                     FilledButton(
                       onPressed: _enablingInternals ? null : _enableInternals,
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB45309),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        backgroundColor: AbmTokens.warning,
+                        foregroundColor: AbmTokens.onBrand,
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                       ),
                       child: _enablingInternals
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.onBrand))
                           : const Text('Enable'),
                     ),
                   ],
                 ),
               ),
-              const Gap(14),
+              const SizedBox(height: AbmTokens.s12),
             ],
 
             // Scope hint for teachers — makes the two-role model legible so the
@@ -4726,20 +4603,20 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                   msg = 'You are not assigned to enter marks for this class.';
                 }
                 final blocked = subs.isEmpty && !isCT;
-                final c = blocked ? const Color(0xFFB91C1C) : colors.primary;
+                final c = blocked ? AbmTokens.danger : AbmTokens.brand;
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+                  padding: const EdgeInsets.all(AbmTokens.s8),
                   decoration: BoxDecoration(
                     color: c.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AbmTokens.br8,
                     border: Border.all(color: c.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
                       Icon(blocked ? LucideIcons.lock : LucideIcons.info, size: 16, color: c),
-                      const Gap(8),
-                      Expanded(child: Text(msg, style: typography.bodySmall.copyWith(color: c, fontSize: 11.5))),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(child: Text(msg, style: AbmType.tiny.copyWith(color: c))),
                     ],
                   ),
                 );
@@ -4752,32 +4629,32 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                 _access.canEditClassInternal &&
                 _exam.subjects.any(_exam.hasInternalFor)) ...[
               Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+                padding: const EdgeInsets.all(AbmTokens.s12),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(LucideIcons.sparkles, size: 15, color: colors.primary),
-                        const Gap(6),
+                        const Icon(LucideIcons.sparkles, size: 15, color: AbmTokens.brand),
+                        const SizedBox(width: AbmTokens.s4),
                         Expanded(
                           child: Text(
                             'Class Teacher Internal (CT) — Apply to all subjects',
-                            style: typography.bodySmall.copyWith(fontWeight: FontWeight.bold, color: colors.primary),
+                            style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.brand),
                           ),
                         ),
                       ],
                     ),
-                    const Gap(8),
+                    const SizedBox(height: AbmTokens.s8),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
+                      spacing: AbmTokens.s8,
+                      runSpacing: AbmTokens.s8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         SizedBox(
@@ -4787,22 +4664,26 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                             onChanged: _applyCommonCt,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                            style: AbmType.body,
                             decoration: InputDecoration(
                               isDense: true,
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: AbmTokens.fill,
                               labelText: 'CT / ${_exam.classInternalMax}',
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              labelStyle: AbmType.secondary,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s8),
+                              border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                              enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                              focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 1.5)),
                             ),
                           ),
                         ),
                         if (_exam.classInternalMax <= 5)
                           for (int v = 0; v <= _exam.classInternalMax; v++)
-                            ActionChip(
-                              label: Text('$v', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _applyCommonCt('$v'),
+                            _tokenChoiceChip(
+                              label: '$v',
+                              selected: false,
+                              onTap: () => _applyCommonCt('$v'),
                             ),
                       ],
                     ),
@@ -4827,42 +4708,35 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                     (hasInt && (_classCtrls[s.name]?.text.trim().isNotEmpty == true || _subjCtrls[s.name]?.text.trim().isNotEmpty == true));
 
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+                  padding: const EdgeInsets.all(AbmTokens.s8),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: colors.border),
+                    borderRadius: AbmTokens.br8,
+                    border: Border.all(color: AbmTokens.hairline),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(s.name, style: typography.bodyMediumSemiBold)),
+                          Expanded(child: Text(s.name, style: AbmType.name)),
                           if (_exam.internalEnabled && !s.internalEnabled)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text('External only', style: TextStyle(fontSize: 9.5, color: colors.textSecondary, fontWeight: FontWeight.w600)),
-                            ),
+                            _metaTag('External only'),
                           if (hasTyped) ...[
-                            const Gap(6),
+                            const SizedBox(width: AbmTokens.s4),
                             Text(
                               '${subjTotal % 1 == 0 ? subjTotal.toInt() : subjTotal}/$subjMax (${subjPct.toStringAsFixed(0)}%)',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: colors.primary),
+                              style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.brand),
                             ),
                           ],
                         ],
                       ),
                       if (s.teacher.isNotEmpty)
-                        Text('Teacher: ${s.teacher}', style: typography.bodySmall.copyWith(fontSize: 10, color: colors.textSecondary)),
-                      const Gap(8),
+                        Text('Teacher: ${s.teacher}', style: AbmType.tiny),
+                      const SizedBox(height: AbmTokens.s8),
                       Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
+                        spacing: AbmTokens.s8,
+                        runSpacing: AbmTokens.s8,
                         children: [
                           _markField(context, _ctrls[s.name]!, s.maxMarks, _access.canScore(s.name), 'Exam'),
                           if (hasInt) ...[
@@ -4876,38 +4750,36 @@ class _MarksSheetState extends ConsumerState<_MarksSheet> {
                 );
               }),
 
-            const Gap(6),
+            const SizedBox(height: AbmTokens.s4),
             if (_access.canEditClassInternal)
-              ABMTextField(label: 'Teacher Remarks (optional)', hint: 'Any behavioral or performance note...', controller: _remarks, maxLines: 2),
+              _AbmField(label: 'Teacher Remarks (optional)', hint: 'Any behavioral or performance note...', controller: _remarks, maxLines: 2),
 
-            const Gap(18),
+            const SizedBox(height: AbmTokens.s16),
 
             Row(
               children: [
                 Expanded(
-                  child: ABMButton(
-                    text: 'Save Marks',
-                    isLoading: _saving,
-                    onPressed: () => _save(proceedNext: false),
+                  child: AbmButton(
+                    label: _saving ? 'Saving…' : 'Save Marks',
+                    expand: true,
+                    onPressed: _saving ? null : () => _save(proceedNext: false),
                   ),
                 ),
                 if (widget.studentsList != null && widget.currentIndex != null && widget.currentIndex! + 1 < widget.studentsList!.length) ...[
-                  const Gap(10),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AbmButton(
+                      label: 'Save & Next',
+                      kind: AbmButtonKind.secondary,
+                      icon: LucideIcons.arrowRight,
+                      expand: true,
                       onPressed: _saving ? null : () => _save(proceedNext: true),
-                      icon: const Icon(LucideIcons.arrowRight, size: 14),
-                      label: const Text('Save & Next', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
                     ),
                   ),
                 ],
               ],
             ),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s8),
           ],
         ),
       ),
@@ -4998,52 +4870,56 @@ class _GradeSchemeDialogState extends ConsumerState<_GradeSchemeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return AlertDialog(
       title: const Text('Grade scheme'),
       content: SizedBox(
         width: context.isMobile ? double.maxFinite : 460,
         child: _loading
-            ? const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+            ? const Padding(padding: EdgeInsets.all(AbmTokens.s24), child: Center(child: CircularProgressIndicator(color: AbmTokens.brand)))
             : SingleChildScrollView(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
                     'Used across all exams in this institute for Pass/Fail status and report-card grades. Tip: align your lowest passing grade\'s "From %" with the Pass mark (%).',
-                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                    style: AbmType.secondary,
                   ),
-                  const Gap(14),
+                  const SizedBox(height: AbmTokens.s12),
                   Row(children: [
-                    const Expanded(child: Text('Pass mark (%)', style: TextStyle(fontWeight: FontWeight.w600))),
+                    Expanded(child: Text('Pass mark (%)', style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600))),
                     SizedBox(
                       width: 90,
                       child: TextField(
                         controller: _passCtrl,
                         keyboardType: TextInputType.number,
                         textAlign: TextAlign.center,
+                        style: AbmType.body,
                         decoration: const InputDecoration(isDense: true, border: OutlineInputBorder()),
                       ),
                     ),
                   ]),
-                  const Gap(16),
+                  const SizedBox(height: AbmTokens.s16),
                   Row(children: [
-                    Expanded(flex: 3, child: Text('Grade', style: TextStyle(fontWeight: FontWeight.w600, color: colors.textSecondary, fontSize: 12))),
-                    Expanded(flex: 2, child: Text('From %', style: TextStyle(fontWeight: FontWeight.w600, color: colors.textSecondary, fontSize: 12))),
+                    Expanded(flex: 3, child: Text('Grade', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600))),
+                    Expanded(flex: 2, child: Text('From %', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600))),
                     const SizedBox(width: 40),
                   ]),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   for (int i = 0; i < _rows.length; i++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: AbmTokens.s8),
                       child: Row(children: [
-                        Expanded(flex: 3, child: TextField(controller: _rows[i].$1, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), hintText: 'A+'))),
-                        const Gap(8),
-                        Expanded(flex: 2, child: TextField(controller: _rows[i].$2, keyboardType: TextInputType.number, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), hintText: '90'))),
-                        IconButton(onPressed: () => _removeRow(i), icon: Icon(LucideIcons.trash2, size: 18, color: colors.red), visualDensity: VisualDensity.compact),
+                        Expanded(flex: 3, child: TextField(controller: _rows[i].$1, style: AbmType.body, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), hintText: 'A+'))),
+                        const SizedBox(width: AbmTokens.s8),
+                        Expanded(flex: 2, child: TextField(controller: _rows[i].$2, keyboardType: TextInputType.number, style: AbmType.body, decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), hintText: '90'))),
+                        AbmIconButton(onTap: () => _removeRow(i), icon: LucideIcons.trash2, tooltip: 'Remove grade', color: AbmTokens.danger),
                       ]),
                     ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(onPressed: _addRow, icon: const Icon(LucideIcons.plus, size: 16), label: const Text('Add grade')),
+                    child: TextButton.icon(
+                      onPressed: _addRow,
+                      icon: const Icon(LucideIcons.plus, size: 16, color: AbmTokens.brand),
+                      label: Text('Add grade', style: AbmType.secondary.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                    ),
                   ),
                 ]),
               ),
@@ -5052,7 +4928,8 @@ class _GradeSchemeDialogState extends ConsumerState<_GradeSchemeDialog> {
         TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
           onPressed: _saving || _loading ? null : _save,
-          child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
+          style: FilledButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
+          child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.onBrand)) : const Text('Save'),
         ),
       ],
     );
@@ -5135,7 +5012,6 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final def = widget.defaultPassMark;
     final defStr = def % 1 == 0 ? '${def.toInt()}' : '$def';
 
@@ -5143,7 +5019,7 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
       title: const Row(
         children: [
           Icon(LucideIcons.sliders, size: 18),
-          Gap(8),
+          SizedBox(width: AbmTokens.s8),
           Expanded(child: Text('Per-Subject Pass Marks')),
         ],
       ),
@@ -5156,9 +5032,9 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
             children: [
               Text(
                 'Override the pass % for individual subjects, or leave blank / reset to use the institute default ($defStr%). Saving recalculates exam grades automatically.',
-                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                style: AbmType.secondary,
               ),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s8),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -5169,11 +5045,11 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
                               c.clear();
                             }
                           }),
-                  icon: const Icon(LucideIcons.rotateCcw, size: 14),
-                  label: Text('Reset All to $defStr%', style: const TextStyle(fontSize: 12)),
+                  icon: const Icon(LucideIcons.rotateCcw, size: 14, color: AbmTokens.brand),
+                  label: Text('Reset All to $defStr%', style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
                 ),
               ),
-              const Gap(4),
+              const SizedBox(height: AbmTokens.s4),
               for (final s in widget.exam.subjects)
                 Builder(
                   builder: (_) {
@@ -5186,13 +5062,13 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
                     final isCustom = ctrl.text.trim().isNotEmpty;
 
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+                      padding: const EdgeInsets.all(AbmTokens.s8),
                       decoration: BoxDecoration(
-                        color: isCustom ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
+                        color: isCustom ? AbmTokens.warningSoft : AbmTokens.fill,
+                        borderRadius: AbmTokens.br8,
                         border: Border.all(
-                          color: isCustom ? const Color(0xFFFDE68A) : colors.border,
+                          color: isCustom ? AbmTokens.warning.withValues(alpha: 0.3) : AbmTokens.hairline,
                         ),
                       ),
                       child: Row(
@@ -5201,19 +5077,18 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                const Gap(2),
+                                Text(s.name, style: AbmType.name),
+                                const SizedBox(height: 2),
                                 Text(
                                   'Max: $max  ·  Min to pass: $minStr ($effPass%)${isCustom ? ' · Custom' : ' · Default'}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isCustom ? const Color(0xFFB45309) : colors.textSecondary,
+                                  style: AbmType.tiny.copyWith(
+                                    color: isCustom ? AbmTokens.warning : AbmTokens.muted,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const Gap(8),
+                          const SizedBox(width: AbmTokens.s8),
                           SizedBox(
                             width: 82,
                             child: TextField(
@@ -5223,23 +5098,25 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
                               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
                               textAlign: TextAlign.center,
                               onChanged: (_) => setState(() {}),
-                              decoration: InputDecoration(
+                              style: AbmType.body,
+                              decoration: const InputDecoration(
                                 isDense: true,
                                 filled: true,
-                                fillColor: Colors.white,
-                                border: const OutlineInputBorder(),
-                                hintText: '$defStr%',
+                                fillColor: AbmTokens.fill,
+                                border: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                enabledBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                                focusedBorder: OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 1.5)),
                                 suffixText: '%',
                               ),
                             ),
                           ),
-                          IconButton(
-                            onPressed: (!_saving && isCustom)
+                          AbmIconButton(
+                            onTap: (!_saving && isCustom)
                                 ? () => setState(() => ctrl.clear())
-                                : null,
-                            icon: const Icon(LucideIcons.rotateCcw, size: 15),
+                                : () {},
+                            icon: LucideIcons.rotateCcw,
                             tooltip: 'Reset to default ($defStr%)',
-                            visualDensity: VisualDensity.compact,
+                            color: (!_saving && isCustom) ? AbmTokens.muted : AbmTokens.hairline,
                           ),
                         ],
                       ),
@@ -5257,8 +5134,9 @@ class _SubjectPassMarksDialogState extends ConsumerState<_SubjectPassMarksDialog
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
+          style: FilledButton.styleFrom(backgroundColor: AbmTokens.brand, foregroundColor: AbmTokens.onBrand),
           child: _saving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.onBrand))
               : const Text('Save'),
         ),
       ],
