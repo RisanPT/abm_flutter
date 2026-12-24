@@ -119,6 +119,46 @@ OfflineResponse resolvePreviewRequest(
       // Staff check-in: today's status + the month's history.
       case '/staff-checkin/me':
         return OfflineResponse(200, sampleStaffCheckin());
+
+      // --- Phase-5 Section E admin screens ---------------------------------
+      // Teachers: bare list vs paged envelope, by query param (like /students).
+      case '/teachers':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleTeachersPaged()
+                : kSampleTeachers);
+      // User management (role assignment).
+      case '/admin/users':
+        return OfflineResponse(200, sampleAdminUsers());
+      case '/roles':
+        return OfflineResponse(200, sampleRoles());
+      // Student dashboard — today's timetable.
+      case '/student/schedule':
+        return OfflineResponse(200, sampleStudentDaySchedule());
+      // Attendance report list (NOT /attendance — that is the marking screen).
+      // One map each serves both the day-wise and monthly views.
+      case '/attendance/report':
+        return OfflineResponse(200, sampleStudentAttendanceReport());
+      case '/attendance/teacher-report':
+        return OfflineResponse(200, sampleTeacherAttendanceReport());
+      // Transportation (fleet management) tabs + KPIs.
+      case '/transport/vehicles':
+        return OfflineResponse(200, sampleVehicles());
+      case '/transport/drivers':
+        return OfflineResponse(200, sampleDrivers());
+      case '/transport/routes':
+        return OfflineResponse(200, sampleRoutes());
+      case '/transport/assignments':
+        return OfflineResponse(200, sampleTransportAssignments());
+      // Events.
+      case '/events':
+        return OfflineResponse(200, sampleEvents());
+      // Data backup.
+      case '/admin/backup/status':
+        return OfflineResponse(200, sampleBackupStatus());
+      case '/admin/backup/schemas':
+        return OfflineResponse(200, sampleBackupSchemas());
     }
 
     // Parent portal child detail + ledger (path carries the student id).
@@ -155,6 +195,24 @@ OfflineResponse resolvePreviewRequest(
     }
     if (RegExp(r'^/exams/([^/]+)/my-access$').hasMatch(path)) {
       return OfflineResponse(200, sampleExamAccess());
+    }
+
+    // --- Phase-5 Section E (id-bearing paths) ------------------------------
+    // Teacher schedule (path carries the teacher id). The exact '/teachers'
+    // list case above is matched first, so this only catches '.../schedule'.
+    if (RegExp(r'^/teachers/([^/]+)/schedule$').hasMatch(path)) {
+      return OfflineResponse(200, sampleTeacherScheduleEntries());
+    }
+    // Attendance drill-downs (path carries the student / teacher id). The exact
+    // '/attendance/teacher-report' list case above is matched first, so this
+    // only catches the id-bearing form.
+    final asr = RegExp(r'^/attendance/student-report/([^/]+)$').firstMatch(path);
+    if (asr != null) {
+      return OfflineResponse(200, sampleStudentAttendanceDrilldown(asr.group(1)!));
+    }
+    final atr = RegExp(r'^/attendance/teacher-report/([^/]+)$').firstMatch(path);
+    if (atr != null) {
+      return OfflineResponse(200, sampleTeacherAttendanceDrilldown(atr.group(1)!));
     }
   }
 

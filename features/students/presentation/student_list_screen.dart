@@ -1,6 +1,6 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/utils/file_export_helper.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
@@ -11,12 +11,13 @@ import 'package:abm_madrasa/features/students/presentation/classroom_controller.
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/widgets/student_list_widgets.dart';
 import 'package:abm_madrasa/features/students/data/student_repository.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:abm_madrasa/shared/widgets/abm_ui.dart' show AbmPaginationBar;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdf/pdf.dart';
@@ -183,7 +184,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
             if (win.enabled)
               TextButton(
                 onPressed: () => Navigator.pop(ctx, (enabled: false, days: null)),
-                child: const Text('Turn Off Now', style: TextStyle(color: Color(0xFFB91C1C))),
+                child: Text('Turn Off Now', style: AbmType.body.copyWith(color: AbmTokens.danger)),
               ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, (enabled: true, days: 14)),
@@ -251,154 +252,41 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final studentsAsync = ref.watch(studentControllerProvider);
+    final subtitle = studentsAsync.maybeWhen(
+      data: (s) => selectedStatus == 'active'
+          ? '${s.total} active students'
+          : selectedStatus == 'inactive'
+              ? '${s.total} inactive students'
+              : '${s.total} students',
+      orElse: () => 'Manage all enrolled students',
+    );
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: 'Student Directory',
+        subtitle: subtitle,
+        actions: [
+          AbmIconButton(
+            icon: LucideIcons.refreshCw,
+            tooltip: 'Refresh',
+            onTap: () => ref.read(studentControllerProvider.notifier).refresh(),
+          ),
+          AbmIconButton(
+            icon: LucideIcons.moreVertical,
+            tooltip: 'More actions',
+            onTap: () => _openMoreActions(context),
+          ),
+        ],
+      ),
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
           SliverToBoxAdapter(
-            child: ABMPageHeader(
-              title: 'Student Directory',
-              subtitle: studentsAsync.maybeWhen(
-                data: (s) => selectedStatus == 'active'
-                    ? '${s.total} active students'
-                    : selectedStatus == 'inactive'
-                        ? '${s.total} inactive students'
-                        : '${s.total} students',
-                orElse: () => 'Manage all enrolled students',
-              ),
-              showBackButton: false,
-              actions: context.isMobile
-                  ? [
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 20),
-                          tooltip: 'Refresh',
-                          onPressed: () => ref.read(studentControllerProvider.notifier).refresh(),
-                        ),
-                      ),
-                      const Gap(6),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: PopupMenuButton<String>(
-                          icon: const Icon(LucideIcons.moreVertical, color: Colors.white, size: 20),
-                          tooltip: 'More actions',
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          onSelected: (val) {
-                            if (val == 'bulk') context.push(RouteNames.bulkAddStudents);
-                            if (val == 'promote') _handlePromoteStudents(context);
-                            if (val == 'editWindow') _handleEditWindowDialog();
-                            if (val == 'exportPdf') _handleExportDirectory(asExcel: false);
-                            if (val == 'exportExcel') _handleExportDirectory(asExcel: true);
-                          },
-                          itemBuilder: (ctx) => [
-                              const PopupMenuItem(
-                                value: 'bulk',
-                                child: Row(children: [
-                                  Icon(LucideIcons.table, size: 18, color: Color(0xFF163D32)),
-                                  Gap(10),
-                                  Text('Bulk Import CSV'),
-                                ]),
-                              ),
-                              const PopupMenuItem(
-                                value: 'promote',
-                                child: Row(children: [
-                                  Icon(LucideIcons.arrowUpCircle, size: 18, color: Color(0xFF163D32)),
-                                  Gap(10),
-                                  Text('Promote Students'),
-                                ]),
-                              ),
-                              if (_isAdminRole(ref.read(authControllerProvider).value?.role))
-                                const PopupMenuItem(
-                                  value: 'editWindow',
-                                  child: Row(children: [
-                                    Icon(LucideIcons.userCheck, size: 18, color: Color(0xFF163D32)),
-                                    Gap(10),
-                                    Text('Student Self-Edit Window'),
-                                  ]),
-                                ),
-                              const PopupMenuItem(
-                                value: 'exportPdf',
-                                child: Row(children: [
-                                  Icon(LucideIcons.fileText, size: 18, color: Color(0xFF163D32)),
-                                  Gap(10),
-                                  Text('Export PDF (Filtered)'),
-                                ]),
-                              ),
-                              const PopupMenuItem(
-                                value: 'exportExcel',
-                                child: Row(children: [
-                                  Icon(LucideIcons.fileSpreadsheet, size: 18, color: Color(0xFF15803D)),
-                                  Gap(10),
-                                  Text('Export Excel (Filtered)'),
-                                ]),
-                              ),
-                            ],
-                        ),
-                      ),
-                    ]
-                  : [
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 20),
-                          tooltip: 'Refresh',
-                          onPressed: () => ref.read(studentControllerProvider.notifier).refresh(),
-                        ),
-                      ),
-                      const Gap(8),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.table, color: Colors.white, size: 20),
-                          tooltip: 'Bulk Add / Import CSV',
-                          onPressed: () => context.push(RouteNames.bulkAddStudents),
-                        ),
-                      ),
-                      const Gap(8),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.arrowUpCircle, color: Colors.white, size: 20),
-                          tooltip: 'Promote Eligible Students',
-                          onPressed: () => _handlePromoteStudents(context),
-                        ),
-                      ),
-                      if (_isAdminRole(ref.watch(authControllerProvider).value?.role)) ...[
-                        const Gap(8),
-                        Container(
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                          child: IconButton(
-                            icon: const Icon(LucideIcons.userCheck, color: Colors.white, size: 20),
-                            onPressed: _handleEditWindowDialog,
-                            tooltip: 'Student Self-Edit Window (2-Week Correction)',
-                          ),
-                        ),
-                      ],
-                      const Gap(8),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.fileText, color: Colors.white, size: 20),
-                          onPressed: () => _handleExportDirectory(asExcel: false),
-                          tooltip: 'Export PDF (Filtered)',
-                        ),
-                      ),
-                      const Gap(8),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                        child: IconButton(
-                          icon: const Icon(LucideIcons.fileSpreadsheet, color: Colors.white, size: 20),
-                          onPressed: () => _handleExportDirectory(asExcel: true),
-                          tooltip: 'Export Excel (Filtered)',
-                        ),
-                      ),
-                    ],
-              bottomChild: StudentSearchField(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 0),
+              child: StudentSearchField(
                 onChanged: (val) => ref.read(studentControllerProvider.notifier).search(val),
               ),
             ),
@@ -412,16 +300,76 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
           ? FloatingActionButton(
               heroTag: 'addStudentFab',
               onPressed: () => context.push(RouteNames.addStudent),
-              backgroundColor: colors.primary,
-              child: const Icon(LucideIcons.plus, color: Colors.white),
+              backgroundColor: AbmTokens.brand,
+              child: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
             )
           : FloatingActionButton.extended(
               heroTag: 'addStudentFab',
               onPressed: () => context.push(RouteNames.addStudent),
-              backgroundColor: colors.primary,
-              icon: const Icon(LucideIcons.plus, color: Colors.white),
-              label: const Text('Add Student', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              backgroundColor: AbmTokens.brand,
+              icon: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
+              label: Text('Add Student', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
             ),
+    );
+  }
+
+  // All directory-level actions in one flat sheet, keeping every feature reachable.
+  void _openMoreActions(BuildContext context) {
+    final isAdmin = _isAdminRole(ref.read(authControllerProvider).value?.role);
+    showAbmSheet(
+      context,
+      title: 'Student Directory',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AbmListRow(
+            leading: const Icon(LucideIcons.table, size: 22, color: AbmTokens.ink),
+            title: 'Bulk Import CSV',
+            onTap: () {
+              Navigator.pop(context);
+              context.push(RouteNames.bulkAddStudents);
+            },
+          ),
+          const AbmHairline(indent: 52),
+          AbmListRow(
+            leading: const Icon(LucideIcons.arrowUpCircle, size: 22, color: AbmTokens.ink),
+            title: 'Promote Students',
+            onTap: () {
+              Navigator.pop(context);
+              _handlePromoteStudents(context);
+            },
+          ),
+          if (isAdmin) ...[
+            const AbmHairline(indent: 52),
+            AbmListRow(
+              leading: const Icon(LucideIcons.userCheck, size: 22, color: AbmTokens.ink),
+              title: 'Student Self-Edit Window',
+              onTap: () {
+                Navigator.pop(context);
+                _handleEditWindowDialog();
+              },
+            ),
+          ],
+          const AbmHairline(indent: 52),
+          AbmListRow(
+            leading: const Icon(LucideIcons.fileText, size: 22, color: AbmTokens.ink),
+            title: 'Export PDF (Filtered)',
+            onTap: () {
+              Navigator.pop(context);
+              _handleExportDirectory(asExcel: false);
+            },
+          ),
+          const AbmHairline(indent: 52),
+          AbmListRow(
+            leading: const Icon(LucideIcons.fileSpreadsheet, size: 22, color: AbmTokens.success),
+            title: 'Export Excel (Filtered)',
+            onTap: () {
+              Navigator.pop(context);
+              _handleExportDirectory(asExcel: true);
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -455,7 +403,6 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
   }
 
   Widget _buildFilters(BuildContext context) {
-    final colors = context.colors;
     final classroomsAsync = ref.watch(classroomControllerProvider);
 
     return SliverToBoxAdapter(
@@ -463,102 +410,69 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
         data: (classes) {
           final filterOptions = ['All', ...classes.map((c) => c.name)];
           final shiftOptions = ['All', 'Shift-1', 'Shift-2'];
-          
+
           return Padding(
-            padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+            padding: const EdgeInsets.fromLTRB(0, AbmTokens.s16, 0, AbmTokens.s8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Show EVERY class at once (wrapping to new rows) so none get
                 // cut off / hidden off-screen the way a horizontal scroll did.
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
                   child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
                     children: filterOptions.map((c) {
                       final isSelected = (selectedClass ?? 'All') == c;
-                      return FilterChip(
-                        label: Text(c),
+                      return AbmChip(
+                        label: c,
                         selected: isSelected,
-                        onSelected: (val) {
+                        onTap: () {
                           setState(() => selectedClass = c == 'All' ? null : c);
                           ref.read(studentControllerProvider.notifier).filter(selectedClass, selectedShift);
                         },
-                        backgroundColor: colors.white,
-                        selectedColor: colors.primary.withValues(alpha: 0.1),
-                        checkmarkColor: colors.primary,
-                        labelStyle: TextStyle(
-                          color: isSelected ? const Color(0xFF163D32) : const Color(0xFF3B4C45),
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: isSelected ? colors.primary : colors.border),
-                        ),
                       );
                     }).toList(),
                   ),
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
                   child: Row(
                     children: shiftOptions.map((s) {
                       final isSelected = (selectedShift ?? 'All') == s;
                       return Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: FilterChip(
-                          label: Text(s),
+                        padding: const EdgeInsets.only(right: AbmTokens.s8),
+                        child: AbmChip(
+                          label: s,
                           selected: isSelected,
-                          onSelected: (val) {
+                          onTap: () {
                             setState(() => selectedShift = s == 'All' ? null : s);
                             ref.read(studentControllerProvider.notifier).filter(selectedClass, selectedShift);
                           },
-                          backgroundColor: colors.white,
-                          selectedColor: colors.primary.withValues(alpha: 0.1),
-                          checkmarkColor: colors.primary,
-                          labelStyle: TextStyle(
-                            color: isSelected ? const Color(0xFF163D32) : const Color(0xFF3B4C45),
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: isSelected ? colors.primary : colors.border),
-                          ),
                         ),
                       );
                     }).toList(),
                   ),
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
                   child: Row(
                     children: const [('active', 'Active'), ('inactive', 'Inactive'), ('all', 'All')].map((opt) {
                       final isSelected = selectedStatus == opt.$1;
                       return Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: FilterChip(
-                          label: Text(opt.$2),
+                        padding: const EdgeInsets.only(right: AbmTokens.s8),
+                        child: AbmChip(
+                          label: opt.$2,
                           selected: isSelected,
-                          onSelected: (val) {
+                          onTap: () {
                             setState(() => selectedStatus = opt.$1);
                             ref.read(studentControllerProvider.notifier).setStatus(opt.$1);
                           },
-                          backgroundColor: colors.white,
-                          selectedColor: colors.primary.withValues(alpha: 0.1),
-                          checkmarkColor: colors.primary,
-                          labelStyle: TextStyle(
-                            color: isSelected ? const Color(0xFF163D32) : const Color(0xFF3B4C45),
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            side: BorderSide(color: isSelected ? colors.primary : colors.border),
-                          ),
                         ),
                       );
                     }).toList(),
@@ -568,8 +482,14 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
             ),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text(friendlyErrorMessage(err))),
+        loading: () => const Padding(
+          padding: EdgeInsets.all(AbmTokens.s16),
+          child: Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+        ),
+        error: (err, _) => Padding(
+          padding: AbmTokens.screenPad,
+          child: Text(friendlyErrorMessage(err), style: AbmType.secondary),
+        ),
       ),
     );
   }
@@ -582,63 +502,40 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
           final filtering = selectedClass != null || selectedShift != null || selectedStatus != 'active';
           return SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(filtering ? LucideIcons.filterX : LucideIcons.users,
-                        size: 48, color: context.colors.textSecondary),
-                    const Gap(12),
-                    Text(
-                      filtering ? 'No students match these filters' : 'No students yet',
-                      style: context.typography.bodyLargeSemiBold.copyWith(color: context.colors.textPrimary),
-                    ),
-                    const Gap(6),
-                    Text(
-                      filtering
-                          ? 'Try clearing the class, shift or status filters.'
-                          : 'Tap "Add Student" to enroll your first student.',
-                      textAlign: TextAlign.center,
-                      style: context.typography.bodyMedium.copyWith(color: context.colors.textSecondary),
-                    ),
-                    const Gap(16),
-                    if (filtering)
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            selectedClass = null;
-                            selectedShift = null;
-                            selectedStatus = 'active';
-                          });
-                          ref.read(studentControllerProvider.notifier).filter(null, null);
-                          ref.read(studentControllerProvider.notifier).setStatus('active');
-                        },
-                        icon: const Icon(LucideIcons.x, size: 16),
-                        label: const Text('Clear filters'),
-                      )
-                    else
-                      ElevatedButton.icon(
-                        onPressed: () => context.push(RouteNames.addStudent),
-                        icon: const Icon(LucideIcons.plus, size: 16),
-                        label: const Text('Add Student'),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            child: filtering
+                ? AbmEmpty(
+                    icon: LucideIcons.filterX,
+                    title: 'No students match these filters',
+                    message: 'Try clearing the class, shift or status filters.',
+                    actionLabel: 'Clear filters',
+                    onAction: () {
+                      setState(() {
+                        selectedClass = null;
+                        selectedShift = null;
+                        selectedStatus = 'active';
+                      });
+                      ref.read(studentControllerProvider.notifier).filter(null, null);
+                      ref.read(studentControllerProvider.notifier).setStatus('active');
+                    },
+                  )
+                : AbmEmpty(
+                    icon: LucideIcons.users,
+                    title: 'No students yet',
+                    message: 'Tap "Add Student" to enroll your first student.',
+                    actionLabel: 'Add Student',
+                    onAction: () => context.push(RouteNames.addStudent),
+                  ),
           );
         }
         return SliverMainAxisGroup(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               sliver: SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 420,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
+                  mainAxisSpacing: AbmTokens.s12,
+                  crossAxisSpacing: AbmTokens.s12,
                   mainAxisExtent: 86,
                 ),
                 delegate: SliverChildBuilderDelegate(
@@ -648,12 +545,22 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
               ),
             ),
             // Space so the last row clears the sticky footer + FAB.
-            SliverToBoxAdapter(child: SizedBox(height: context.isMobile ? 88 : 24)),
+            SliverToBoxAdapter(child: SizedBox(height: context.isMobile ? 88 : AbmTokens.s24)),
           ],
         );
       },
-      loading: () => const SliverFillRemaining(child: Center(child: CircularProgressIndicator())),
-      error: (err, _) => SliverFillRemaining(child: Center(child: Text(friendlyErrorMessage(err)))),
+      loading: () => const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.only(top: AbmTokens.s8),
+          child: AbmListSkeleton(rows: 8),
+        ),
+      ),
+      error: (err, _) => SliverFillRemaining(
+        child: AbmError(
+          message: friendlyErrorMessage(err),
+          onRetry: () => ref.read(studentControllerProvider.notifier).refresh(),
+        ),
+      ),
     );
   }
 
@@ -662,14 +569,12 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
   Widget _buildPaginationFooter(BuildContext context, AsyncValue<StudentListState> studentsAsync) {
     final s = studentsAsync.value;
     if (s == null || s.items.isEmpty || s.totalPages <= 1) return const SizedBox.shrink();
-    final colors = context.colors;
-    return Material(
-      elevation: 8,
-      color: colors.background,
+    return Container(
+      decoration: const BoxDecoration(color: AbmTokens.canvas, border: AbmTokens.hairTop),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -685,9 +590,8 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                   ),
                 ),
               ),
-              const Gap(4),
-              Text('${s.total} students · 25 per page',
-                  style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
+              const SizedBox(height: AbmTokens.s4),
+              Text('${s.total} students · 25 per page', style: AbmType.tiny),
             ],
           ),
         ),
@@ -695,4 +599,3 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
     );
   }
 }
-

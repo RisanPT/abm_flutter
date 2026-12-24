@@ -3,18 +3,19 @@ import 'dart:typed_data';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/teachers/data/teacher_repository.dart';
 import 'package:abm_madrasa/features/teachers/domain/teacher_model.dart';
 import 'package:abm_madrasa/features/teachers/presentation/teacher_controller.dart';
 import 'package:abm_madrasa/features/timetable/presentation/timetable_controller.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
@@ -24,6 +25,37 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+
+// Token-styled InputDecoration for the form's non-ABMTextField inputs
+// (dropdowns, phone fields, the date picker) — flat fill, hairline-free, br8.
+InputDecoration _formFieldDecoration(String label, {IconData? icon}) {
+  return InputDecoration(
+    labelText: label,
+    labelStyle: AbmType.secondary,
+    filled: true,
+    fillColor: AbmTokens.fill,
+    isDense: true,
+    prefixIcon: icon != null ? Icon(icon, size: 18, color: AbmTokens.muted) : null,
+    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+    focusedBorder: const OutlineInputBorder(
+      borderRadius: AbmTokens.br8,
+      borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+    ),
+  );
+}
+
+// Shift accent + label for a teacher (Shift-1 brand, Shift-2 gold, dual success).
+// [longLabel] uses the full "Shift 1 + Shift 2" wording used in the detail header.
+(Color, String) _shiftTone(TeacherModel teacher, {bool longLabel = false}) {
+  if (teacher.isDualShift) {
+    return (AbmTokens.success, longLabel ? 'Shift 1 + Shift 2' : 'Shift 1 + 2');
+  }
+  if (teacher.hasShift1) return (AbmTokens.brand, 'Shift 1');
+  if (teacher.hasShift2) return (AbmTokens.gold, 'Shift 2');
+  return (AbmTokens.muted, 'No Shift');
+}
 
 class TeacherManagementScreen extends ConsumerStatefulWidget {
   const TeacherManagementScreen({super.key});
@@ -101,7 +133,6 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     // Paginated directory (infinite scroll) for the current search query.
     final teachersAsync = ref.watch(teacherDirectoryProvider(_query));
     // Unfiltered full list drives the summary stats so the "Total Teachers"
@@ -112,12 +143,20 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
     final allItems = allTeachers ?? dir?.items ?? const <TeacherModel>[];
     final displayedTeachers = _filteredTeachers(allItems);
 
+    final hPad = context.isMobile ? AbmTokens.s16 : AbmTokens.s24;
+
     Widget buildBody() {
       if (allTeachers == null && teachersAsync.isLoading) {
-        return const Center(child: CircularProgressIndicator());
+        return const AbmListSkeleton();
       }
       if (allTeachers == null && teachersAsync.hasError) {
-        return Center(child: Text('Failed to load teachers. ${friendlyErrorMessage(teachersAsync.error!)}'));
+        return AbmError(
+          message: 'Unable to load teachers.\n${friendlyErrorMessage(teachersAsync.error!)}',
+          onRetry: () {
+            ref.invalidate(teacherListProvider(''));
+            ref.invalidate(teacherDirectoryProvider(_query));
+          },
+        );
       }
       if (allItems.isEmpty) {
         return _TeacherEmptyState(onAdd: () => _showTeacherForm(context));
@@ -151,7 +190,7 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _TeacherStatsBar(teachers: statsSource),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.only(bottom: 100),
@@ -177,7 +216,7 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
                       onDelete: (teacher) => _deleteTeacher(context, teacher),
                     ),
                   ),
-                  const Gap(16),
+                  const SizedBox(height: AbmTokens.s16),
                   if (selectedTeacher != null)
                     _TeacherDetailsCard(
                       teacher: selectedTeacher,
@@ -195,7 +234,7 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _TeacherStatsBar(teachers: statsSource),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s24),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -221,7 +260,7 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
                     onDelete: (teacher) => _deleteTeacher(context, teacher),
                   ),
                 ),
-                const Gap(20),
+                const SizedBox(width: AbmTokens.s24),
                 Expanded(
                   child: selectedTeacher == null
                       ? const SizedBox.shrink()
@@ -241,42 +280,55 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
     }
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            context.isMobile ? 16 : 24,
-            context.isMobile ? 8 : 24,
-            context.isMobile ? 16 : 24,
-            0,
+      backgroundColor: AbmTokens.canvas,
+      // Keep the top bar & search TextField mounted outside async data loading
+      // so typing or pressing Enter never drops input focus.
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SafeArea(
+            bottom: false,
+            child: AbmTopBar(
+              title: 'Teacher Management',
+              subtitle: 'Manage teacher profiles, images, and class schedules.',
+              actions: [
+                AbmIconButton(
+                  icon: LucideIcons.plus,
+                  tooltip: 'Add teacher',
+                  onTap: () => _showTeacherForm(context),
+                ),
+                if (displayedTeachers.isNotEmpty)
+                  AbmIconButton(
+                    icon: LucideIcons.download,
+                    tooltip: 'Export PDF',
+                    onTap: () => _exportTeachersPdf(displayedTeachers),
+                  ),
+              ],
+            ),
           ),
-          // Keep the header & search TextField mounted outside async data
-          // loading so typing or pressing Enter never drops input focus.
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _TeacherScreenHeader(
-                searchController: _searchController,
-                searchFocusNode: _searchFocusNode,
-                onSearchChanged: _onSearchChanged,
-                onSearchSubmitted: _onSearchSubmitted,
-                onClearSearch: () {
-                  _searchDebounce?.cancel();
-                  _searchController.clear();
-                  setState(() => _query = '');
-                  _searchFocusNode.requestFocus();
-                },
-                onAddTeacher: () => _showTeacherForm(context),
-                onExportPdf: displayedTeachers.isEmpty
-                    ? null
-                    : () => _exportTeachersPdf(displayedTeachers),
-              ),
-              Gap(context.isMobile ? 16 : 20),
-              Expanded(child: buildBody()),
-            ],
+          const AbmHairline(),
+          Padding(
+            padding: EdgeInsets.fromLTRB(hPad, AbmTokens.s12, hPad, AbmTokens.s12),
+            child: _TeacherSearchBar(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              onChanged: _onSearchChanged,
+              onSubmitted: _onSearchSubmitted,
+              onClear: () {
+                _searchDebounce?.cancel();
+                _searchController.clear();
+                setState(() => _query = '');
+                _searchFocusNode.requestFocus();
+              },
+            ),
           ),
-        ),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: hPad),
+              child: buildBody(),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -347,7 +399,10 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AbmTokens.danger,
+              foregroundColor: AbmTokens.onBrand,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -374,129 +429,57 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
   }
 }
 
-class _TeacherScreenHeader extends StatelessWidget {
-  const _TeacherScreenHeader({
-    required this.searchController,
-    required this.searchFocusNode,
-    required this.onSearchChanged,
-    required this.onSearchSubmitted,
-    required this.onClearSearch,
-    required this.onAddTeacher,
-    this.onExportPdf,
+/// The screen's persistent search field (kept mounted so focus never drops).
+class _TeacherSearchBar extends StatelessWidget {
+  const _TeacherSearchBar({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClear,
   });
 
-  final TextEditingController searchController;
-  final FocusNode searchFocusNode;
-  final ValueChanged<String> onSearchChanged;
-  final ValueChanged<String> onSearchSubmitted;
-  final VoidCallback onClearSearch;
-  final VoidCallback onAddTeacher;
-  final VoidCallback? onExportPdf;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final intro = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Teacher Management', style: context.typography.h2),
-        const Gap(6),
-        Text(
-          'Manage teacher profiles, images, and class schedules from one place.',
-          style: context.typography.bodyMedium.copyWith(
-            color: context.colors.textSecondary,
-          ),
-        ),
-      ],
-    );
-
-    final search = ValueListenableBuilder<TextEditingValue>(
-      valueListenable: searchController,
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
       builder: (context, value, _) => TextField(
         key: const ValueKey('teacher_search_textfield'),
-        controller: searchController,
-        focusNode: searchFocusNode,
+        controller: controller,
+        focusNode: focusNode,
         textInputAction: TextInputAction.search,
-        onChanged: onSearchChanged,
-        onSubmitted: onSearchSubmitted,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        style: AbmType.body,
         decoration: InputDecoration(
-          hintText: 'Search teachers...',
-          prefixIcon: const Icon(Icons.search),
+          hintText: 'Search teachers…',
+          hintStyle: AbmType.secondary,
+          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
           suffixIcon: value.text.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: const Icon(LucideIcons.x, size: 18, color: AbmTokens.muted),
                   tooltip: 'Clear search',
-                  onPressed: onClearSearch,
+                  onPressed: onClear,
                 ),
+          isDense: true,
           filled: true,
-          fillColor: context.colors.cardBackground,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: context.colors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: context.colors.border),
+          fillColor: AbmTokens.fill,
+          contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+          border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+          enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+          focusedBorder: const OutlineInputBorder(
+            borderRadius: AbmTokens.br8,
+            borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
           ),
         ),
       ),
-    );
-
-    if (context.isMobile) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 48, right: 96),
-            child: intro,
-          ),
-          const Gap(16),
-          search,
-          const Gap(12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: onAddTeacher,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Teacher'),
-                ),
-              ),
-              if (onExportPdf != null) ...[
-                const Gap(12),
-                IconButton(
-                  icon: const Icon(LucideIcons.download),
-                  onPressed: onExportPdf,
-                  tooltip: 'Export PDF',
-                ),
-              ],
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      children: [
-        Expanded(child: intro),
-        const Gap(16),
-        SizedBox(width: 280, child: search),
-        const Gap(12),
-        ElevatedButton.icon(
-          onPressed: onAddTeacher,
-          icon: const Icon(Icons.add),
-          label: const Text('Add Teacher'),
-        ),
-        if (onExportPdf != null) ...[
-          const Gap(12),
-          IconButton(
-            icon: const Icon(LucideIcons.download),
-            onPressed: onExportPdf,
-            tooltip: 'Export PDF',
-          ),
-        ],
-        const Gap(152),
-      ],
     );
   }
 }
@@ -517,128 +500,24 @@ class _TeacherStatsBar extends StatelessWidget {
       for (final t in teachers) ...t.subjects.where((s) => s.trim().isNotEmpty),
     }.length;
 
-    final cards = <Widget>[
-      _StatCard(
-        icon: LucideIcons.users,
-        value: '$total',
-        label: 'Total Teachers',
-        tint: context.colors.primary,
-      ),
-      _StatCard(
-        icon: LucideIcons.userCheck,
-        value: '$active',
-        label: 'Active',
-        tint: const Color(0xFF2F855A),
-      ),
-      _StatCard(
-        icon: LucideIcons.wallet,
-        value: 'SAR ${payroll.toStringAsFixed(0)}',
-        label: 'Monthly Payroll',
-        tint: const Color(0xFFB8912F),
-      ),
-      _StatCard(
-        icon: LucideIcons.bookOpen,
-        value: '$subjects',
-        label: 'Subjects Covered',
-        tint: const Color(0xFF2B6CB0),
-      ),
+    final stats = <AbmStat>[
+      AbmStat(value: '$total', label: 'Total Teachers'),
+      AbmStat(value: '$active', label: 'Active'),
+      AbmStat(value: 'SAR ${payroll.toStringAsFixed(0)}', label: 'Monthly Payroll'),
+      AbmStat(value: '$subjects', label: 'Subjects Covered'),
     ];
 
     if (context.isMobile) {
       return Column(
         children: [
-          Row(children: [
-            Expanded(child: cards[0]),
-            const Gap(12),
-            Expanded(child: cards[1]),
-          ]),
-          const Gap(12),
-          Row(children: [
-            Expanded(child: cards[2]),
-            const Gap(12),
-            Expanded(child: cards[3]),
-          ]),
+          AbmStatRow(stats: stats.sublist(0, 2)),
+          const SizedBox(height: AbmTokens.s16),
+          AbmStatRow(stats: stats.sublist(2, 4)),
         ],
       );
     }
 
-    return Row(
-      children: [
-        for (var i = 0; i < cards.length; i++) ...[
-          if (i > 0) const Gap(16),
-          Expanded(child: cards[i]),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.tint,
-  });
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: colors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: tint.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: tint, size: 22),
-          ),
-          const Gap(14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    maxLines: 1,
-                    style: context.typography.h3.copyWith(
-                      color: colors.textPrimary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const Gap(2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.typography.bodySmall.copyWith(
-                    color: colors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return AbmStatRow(stats: stats);
   }
 }
 
@@ -677,38 +556,34 @@ class _TeacherDirectory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Directory header with the live count.
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 2, 6, 10),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s4, 2, AbmTokens.s4, AbmTokens.s8),
             child: Row(
               children: [
-                Icon(LucideIcons.users, size: 18, color: colors.textSecondary),
-                const Gap(8),
-                Text('Directory', style: context.typography.bodyMediumSemiBold),
-                const Gap(8),
+                const Icon(LucideIcons.users, size: 18, color: AbmTokens.muted),
+                const SizedBox(width: AbmTokens.s8),
+                Text('Directory', style: AbmType.section),
+                const SizedBox(width: AbmTokens.s8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(999),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.brFull,
                   ),
                   child: Text(
                     isSearching ? '${teachers.length} of $totalCount' : '$totalCount',
-                    style: context.typography.bodySmallSemiBold.copyWith(
-                      color: colors.primary,
-                    ),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -717,7 +592,7 @@ class _TeacherDirectory extends StatelessWidget {
           // Shift filter selector chips (All, Shift 1, Shift 2, Shift 1 + Shift 2)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+            padding: const EdgeInsets.fromLTRB(0, 0, 0, AbmTokens.s12),
             child: Row(
               children: [
                 _ShiftFilterPill(
@@ -726,28 +601,28 @@ class _TeacherDirectory extends StatelessWidget {
                   isSelected: selectedShift == 'All',
                   onTap: () => onShiftChanged('All'),
                 ),
-                const Gap(6),
+                const SizedBox(width: AbmTokens.s8),
                 _ShiftFilterPill(
                   label: 'Shift 1',
                   count: shiftCounts['Shift 1'] ?? 0,
                   isSelected: selectedShift == 'Shift 1',
                   onTap: () => onShiftChanged('Shift 1'),
                 ),
-                const Gap(6),
+                const SizedBox(width: AbmTokens.s8),
                 _ShiftFilterPill(
                   label: 'Shift 2',
                   count: shiftCounts['Shift 2'] ?? 0,
                   isSelected: selectedShift == 'Shift 2',
                   onTap: () => onShiftChanged('Shift 2'),
                 ),
-                const Gap(6),
+                const SizedBox(width: AbmTokens.s8),
                 _ShiftFilterPill(
                   label: 'S1+S2',
                   count: shiftCounts['Shift 1 + Shift 2'] ?? 0,
                   isSelected: selectedShift == 'Shift 1 + Shift 2',
                   onTap: () => onShiftChanged('Shift 1 + Shift 2'),
                 ),
-                const Gap(6),
+                const SizedBox(width: AbmTokens.s8),
                 _ShiftFilterPill(
                   label: 'Non-Teaching',
                   count: shiftCounts['Non-Teaching'] ?? 0,
@@ -759,31 +634,17 @@ class _TeacherDirectory extends StatelessWidget {
           ),
           Expanded(
             child: teachers.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.userX, size: 36, color: colors.textSecondary.withValues(alpha: 0.5)),
-                          const Gap(10),
-                          Text(
-                            isSearching
-                                ? 'No teachers match your search or shift filter.'
-                                : 'No teachers found in this shift.',
-                            style: context.typography.bodySmall.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
+                ? AbmEmpty(
+                    icon: LucideIcons.userX,
+                    title: isSearching ? 'No matches' : 'No teachers',
+                    message: isSearching
+                        ? 'No teachers match your search or shift filter.'
+                        : 'No teachers found in this shift.',
                   )
                 : ListView.separated(
                     padding: EdgeInsets.zero,
                     itemCount: teachers.length,
-                    separatorBuilder: (_, index) => const Gap(10),
+                    separatorBuilder: (_, index) => const SizedBox(height: AbmTokens.s8),
                     itemBuilder: (context, index) {
                       final teacher = teachers[index];
                       final selected = teacher.id == selectedTeacherId;
@@ -798,8 +659,8 @@ class _TeacherDirectory extends StatelessWidget {
                   ),
           ),
           if (totalPages > 1) ...[
-            const Gap(10),
-            AbmPaginationBar(
+            const SizedBox(height: AbmTokens.s8),
+            _TokenPaginationBar(
               page: page,
               totalPages: totalPages,
               total: totalCount,
@@ -828,45 +689,42 @@ class _ShiftFilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return InkWell(
+    return AbmPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.brFull,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        duration: AbmTokens.fast,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
         decoration: BoxDecoration(
-          color: isSelected ? colors.primary : colors.background,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isSelected ? colors.primary : colors.border,
-            width: 1,
-          ),
+          color: isSelected ? AbmTokens.brand : AbmTokens.fill,
+          borderRadius: AbmTokens.brFull,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
-              style: context.typography.bodySmallSemiBold.copyWith(
-                color: isSelected ? Colors.white : colors.textPrimary,
-                fontSize: 12,
+              style: AbmType.tiny.copyWith(
+                color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const Gap(5),
+            const SizedBox(width: AbmTokens.s4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? Colors.white.withValues(alpha: 0.22)
-                    : colors.border.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(999),
+                    ? AbmTokens.onBrand.withValues(alpha: 0.22)
+                    : AbmTokens.brandSoft,
+                borderRadius: AbmTokens.brFull,
               ),
               child: Text(
                 '$count',
-                style: context.typography.bodySmallSemiBold.copyWith(
-                  color: isSelected ? Colors.white : colors.textSecondary,
-                  fontSize: 10,
+                style: AbmType.tiny.copyWith(
+                  color: isSelected ? AbmTokens.onBrand : AbmTokens.brand,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -894,27 +752,25 @@ class _TeacherTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return InkWell(
+    return AbmPressable(
       onTap: onSelect,
-      borderRadius: BorderRadius.circular(20),
+      semanticLabel: teacher.fullName,
+      borderRadius: AbmTokens.br12,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.all(14),
+        duration: AbmTokens.fast,
+        padding: const EdgeInsets.all(AbmTokens.s12),
         decoration: BoxDecoration(
-          color: selected
-              ? colors.secondary.withValues(alpha: 0.22)
-              : colors.background,
-          borderRadius: BorderRadius.circular(20),
+          color: selected ? AbmTokens.brandSoft : AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
           border: Border.all(
-            color: selected ? colors.secondary : colors.border,
+            color: selected ? AbmTokens.brand : AbmTokens.hairline,
             width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
           children: [
-            _TeacherAvatar(teacher: teacher, radius: 26),
-            const Gap(12),
+            AbmAvatar(name: teacher.fullName, photoUrl: teacher.photoUrl, radius: 24),
+            const SizedBox(width: AbmTokens.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -926,60 +782,30 @@ class _TeacherTile extends StatelessWidget {
                           teacher.fullName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: context.typography.bodyMediumSemiBold.copyWith(
-                            color: colors.textPrimary,
-                          ),
+                          style: AbmType.name,
                         ),
                       ),
                       if (teacher.isHeadMaster) ...[
-                        const Gap(6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD6B64C).withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: const Color(0xFFD6B64C).withValues(alpha: 0.6)),
-                          ),
-                          child: const Text(
-                            'Head Master',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF9E7C10),
-                            ),
-                          ),
-                        ),
+                        const SizedBox(width: AbmTokens.s4),
+                        const AbmStatusPill(label: 'Head Master', color: AbmTokens.gold),
                       ],
-                      if (!teacher.isActive)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'Inactive',
-                            style: context.typography.bodySmall.copyWith(
-                              color: colors.textSecondary,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
+                      if (!teacher.isActive) ...[
+                        const SizedBox(width: AbmTokens.s4),
+                        const AbmStatusPill(label: 'Inactive', color: AbmTokens.muted),
+                      ],
                     ],
                   ),
-                  const Gap(3),
+                  const SizedBox(height: 2),
                   Text(
                     teacher.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: context.typography.bodySmall.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    style: AbmType.secondary,
                   ),
-                  const Gap(8),
+                  const SizedBox(height: AbmTokens.s8),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                    spacing: AbmTokens.s4,
+                    runSpacing: AbmTokens.s4,
                     children: [
                       _MetaPill(
                         icon: LucideIcons.hash,
@@ -996,7 +822,7 @@ class _TeacherTile extends StatelessWidget {
               ),
             ),
             PopupMenuButton<String>(
-              icon: Icon(LucideIcons.moreVertical, size: 18, color: colors.textSecondary),
+              icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
               onSelected: (value) {
                 if (value == 'edit') onEdit();
                 if (value == 'delete') onDelete();
@@ -1020,56 +846,21 @@ class _ShiftPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isDual = teacher.isDualShift;
-    final hasS1 = teacher.hasShift1;
-    final hasS2 = teacher.hasShift2;
-
-    Color bg;
-    Color fg;
-    Color border;
-    String label;
-
-    if (isDual) {
-      bg = const Color(0xFF6366F1).withValues(alpha: 0.12);
-      fg = const Color(0xFF6366F1);
-      border = const Color(0xFF6366F1).withValues(alpha: 0.3);
-      label = 'Shift 1 + 2';
-    } else if (hasS1) {
-      bg = colors.primary.withValues(alpha: 0.10);
-      fg = colors.primary;
-      border = colors.primary.withValues(alpha: 0.25);
-      label = 'Shift 1';
-    } else if (hasS2) {
-      bg = const Color(0xFFD97706).withValues(alpha: 0.12);
-      fg = const Color(0xFFD97706);
-      border = const Color(0xFFD97706).withValues(alpha: 0.3);
-      label = 'Shift 2';
-    } else {
-      bg = colors.cardBackground;
-      fg = colors.textSecondary;
-      border = colors.border;
-      label = 'No Shift';
-    }
-
+    final (color, label) = _shiftTone(teacher);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: AbmTokens.brFull,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.clock, size: 10, color: fg),
-          const Gap(4),
+          Icon(LucideIcons.clock, size: 11, color: color),
+          const SizedBox(width: AbmTokens.s4),
           Text(
             label,
-            style: context.typography.bodySmallSemiBold.copyWith(
-              color: fg,
-              fontSize: 10,
-            ),
+            style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1086,26 +877,18 @@ class _MetaPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: colors.border),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.brFull,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: colors.textSecondary),
-          const Gap(4),
-          Text(
-            text,
-            style: context.typography.bodySmall.copyWith(
-              color: colors.textSecondary,
-              fontSize: 11,
-            ),
-          ),
+          Icon(icon, size: 12, color: AbmTokens.muted),
+          const SizedBox(width: AbmTokens.s4),
+          Text(text, style: AbmType.tiny),
         ],
       ),
     );
@@ -1125,48 +908,44 @@ class _TeacherDetailsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return SingleChildScrollView(
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AbmTokens.s24),
             decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: colors.border),
+              color: AbmTokens.canvas,
+              borderRadius: AbmTokens.br12,
+              border: AbmTokens.hairAll,
             ),
             child: Column(
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _TeacherAvatar(teacher: teacher, radius: 44),
-                    const Gap(18),
+                    AbmAvatar(name: teacher.fullName, photoUrl: teacher.photoUrl, radius: 40),
+                    const SizedBox(width: AbmTokens.s16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             teacher.fullName,
-                            style: context.typography.h2,
+                            style: AbmType.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const Gap(6),
+                          const SizedBox(height: AbmTokens.s4),
                           Text(
                             '${teacher.title} • ${teacher.specialty.isEmpty ? 'Class Teacher' : teacher.specialty}',
-                            style: context.typography.bodyLarge.copyWith(
-                              color: colors.textSecondary,
-                            ),
+                            style: AbmType.secondary,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const Gap(14),
+                          const SizedBox(height: AbmTokens.s12),
                           Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             children: [
                               _Chip(text: teacher.employeeId),
                               _Chip(text: teacher.phone),
@@ -1181,22 +960,26 @@ class _TeacherDetailsCard extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: AbmTokens.s12),
                     Column(
                       children: [
-                        OutlinedButton(
+                        AbmButton(
+                          label: 'Edit',
+                          kind: AbmButtonKind.secondary,
                           onPressed: onEdit,
-                          child: const Text('Edit'),
                         ),
-                        const Gap(8),
-                        TextButton(
+                        const SizedBox(height: AbmTokens.s8),
+                        AbmButton(
+                          label: 'Delete',
+                          kind: AbmButtonKind.text,
+                          danger: true,
                           onPressed: onDelete,
-                          child: const Text('Delete'),
                         ),
                       ],
                     ),
                   ],
                 ),
-                const Gap(24),
+                const SizedBox(height: AbmTokens.s24),
                 if (context.isMobile)
                   Column(
                     children: [
@@ -1204,22 +987,22 @@ class _TeacherDetailsCard extends StatelessWidget {
                         title: 'Shift Assignment',
                         child: _TeacherShiftDetailsContent(teacher: teacher),
                       ),
-                      const Gap(16),
+                      const SizedBox(height: AbmTokens.s16),
                       _TeacherInfoCard(
                         title: 'Assigned Classes',
                         child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: AbmTokens.s8,
+                          runSpacing: AbmTokens.s8,
                           children:
                               teacher.classes.map((item) => _Chip(text: item)).toList(),
                         ),
                       ),
-                      const Gap(16),
+                      const SizedBox(height: AbmTokens.s16),
                       _TeacherInfoCard(
                         title: 'Subjects',
                         child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                          spacing: AbmTokens.s8,
+                          runSpacing: AbmTokens.s8,
                           children: teacher.subjects
                               .map((item) => _Chip(text: item))
                               .toList(),
@@ -1237,26 +1020,26 @@ class _TeacherDetailsCard extends StatelessWidget {
                           child: _TeacherShiftDetailsContent(teacher: teacher),
                         ),
                       ),
-                      const Gap(16),
+                      const SizedBox(width: AbmTokens.s16),
                       Expanded(
                         child: _TeacherInfoCard(
                           title: 'Assigned Classes',
                           child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             children: teacher.classes
                                 .map((item) => _Chip(text: item))
                                 .toList(),
                           ),
                         ),
                       ),
-                      const Gap(16),
+                      const SizedBox(width: AbmTokens.s16),
                       Expanded(
                         child: _TeacherInfoCard(
                           title: 'Subjects',
                           child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             children: teacher.subjects
                                 .map((item) => _Chip(text: item))
                                 .toList(),
@@ -1268,15 +1051,13 @@ class _TeacherDetailsCard extends StatelessWidget {
               ],
             ),
           ),
-          const Gap(18),
+          const SizedBox(height: AbmTokens.s16),
           _TeacherInfoCard(
             title: 'Weekly Class Assignments',
             child: teacher.schedule.isEmpty
                 ? Text(
                     'No class periods have been assigned yet.',
-                    style: context.typography.bodyMedium.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    style: AbmType.body.copyWith(color: AbmTokens.muted),
                   )
                 : Column(
                     children: teacher.schedule
@@ -1284,33 +1065,31 @@ class _TeacherDetailsCard extends StatelessWidget {
                         .toList(),
                   ),
           ),
-          const Gap(18),
+          const SizedBox(height: AbmTokens.s16),
           _TeacherInfoCard(
             title: 'Payroll Overview',
             child: Row(
               children: [
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius: BorderRadius.circular(24),
+                    padding: const EdgeInsets.all(AbmTokens.s16),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.brand,
+                      borderRadius: AbmTokens.br12,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Monthly Salary',
-                          style: context.typography.bodySmall.copyWith(
-                            color: Colors.white70,
+                          style: AbmType.secondary.copyWith(
+                            color: AbmTokens.onBrand.withValues(alpha: 0.8),
                           ),
                         ),
-                        const Gap(8),
+                        const SizedBox(height: AbmTokens.s8),
                         Text(
                           'SAR ${teacher.monthlySalary.toStringAsFixed(0)}',
-                          style: context.typography.h2.copyWith(
-                            color: Colors.white,
-                          ),
+                          style: AbmType.title.copyWith(color: AbmTokens.onBrand),
                         ),
                       ],
                     ),
@@ -1321,36 +1100,6 @@ class _TeacherDetailsCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TeacherAvatar extends StatelessWidget {
-  const _TeacherAvatar({
-    required this.teacher,
-    required this.radius,
-  });
-
-  final TeacherModel teacher;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: colors.background,
-      backgroundImage:
-          teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
-              ? NetworkImage(teacher.photoUrl!)
-              : null,
-      child: teacher.photoUrl == null || teacher.photoUrl!.isEmpty
-          ? Text(
-              teacher.fullName.isEmpty ? 'T' : teacher.fullName[0].toUpperCase(),
-              style: context.typography.h3.copyWith(color: colors.textPrimary),
-            )
-          : null,
     );
   }
 }
@@ -1366,21 +1115,19 @@ class _TeacherInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: context.typography.h4),
-          const Gap(16),
+          Text(title, style: AbmType.section),
+          const SizedBox(height: AbmTokens.s12),
           child,
         ],
       ),
@@ -1395,56 +1142,21 @@ class _ShiftHeaderBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isDual = teacher.isDualShift;
-    final hasS1 = teacher.hasShift1;
-    final hasS2 = teacher.hasShift2;
-
-    Color bg;
-    Color fg;
-    Color border;
-    String label;
-
-    if (isDual) {
-      bg = const Color(0xFF6366F1).withValues(alpha: 0.12);
-      fg = const Color(0xFF6366F1);
-      border = const Color(0xFF6366F1).withValues(alpha: 0.35);
-      label = 'Shift 1 + Shift 2';
-    } else if (hasS1) {
-      bg = colors.primary.withValues(alpha: 0.10);
-      fg = colors.primary;
-      border = colors.primary.withValues(alpha: 0.3);
-      label = 'Shift 1';
-    } else if (hasS2) {
-      bg = const Color(0xFFD97706).withValues(alpha: 0.12);
-      fg = const Color(0xFFD97706);
-      border = const Color(0xFFD97706).withValues(alpha: 0.35);
-      label = 'Shift 2';
-    } else {
-      bg = colors.cardBackground;
-      fg = colors.textSecondary;
-      border = colors.border;
-      label = 'No Shift';
-    }
-
+    final (color, label) = _shiftTone(teacher, longLabel: true);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: AbmTokens.brFull,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.clock, size: 12, color: fg),
-          const Gap(5),
+          Icon(LucideIcons.clock, size: 12, color: color),
+          const SizedBox(width: AbmTokens.s4),
           Text(
             label,
-            style: context.typography.bodySmallSemiBold.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1459,7 +1171,6 @@ class _TeacherShiftDetailsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isDual = teacher.isDualShift;
     final hasS1 = teacher.hasShift1;
     final hasS2 = teacher.hasShift2;
@@ -1467,9 +1178,7 @@ class _TeacherShiftDetailsContent extends StatelessWidget {
     if (!hasS1 && !hasS2 && teacher.shift.isEmpty) {
       return Text(
         'No shift assigned yet.',
-        style: context.typography.bodySmall.copyWith(
-          color: colors.textSecondary,
-        ),
+        style: AbmType.secondary,
       );
     }
 
@@ -1477,27 +1186,25 @@ class _TeacherShiftDetailsContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: AbmTokens.s8,
+          runSpacing: AbmTokens.s8,
           children: [
             if (hasS1)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.sun, size: 13, color: colors.primary),
-                    const Gap(6),
+                    const Icon(LucideIcons.sun, size: 13, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s4),
                     Text(
                       'Shift 1 (Morning)',
-                      style: context.typography.bodySmallSemiBold.copyWith(
-                        color: colors.primary,
-                      ),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -1506,20 +1213,18 @@ class _TeacherShiftDetailsContent extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFD97706).withValues(alpha: 0.3)),
+                  color: AbmTokens.goldSoft,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.gold.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.clock, size: 13, color: Color(0xFFD97706)),
-                    const Gap(6),
+                    const Icon(LucideIcons.clock, size: 13, color: AbmTokens.gold),
+                    const SizedBox(width: AbmTokens.s4),
                     Text(
                       'Shift 2 (Afternoon)',
-                      style: context.typography.bodySmallSemiBold.copyWith(
-                        color: const Color(0xFFD97706),
-                      ),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -1527,26 +1232,22 @@ class _TeacherShiftDetailsContent extends StatelessWidget {
           ],
         ),
         if (isDual) ...[
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(6),
+              color: AbmTokens.successSoft,
+              borderRadius: AbmTokens.br8,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.checkCheck, size: 13, color: Color(0xFF6366F1)),
-                const Gap(6),
+                const Icon(LucideIcons.checkCheck, size: 13, color: AbmTokens.success),
+                const SizedBox(width: AbmTokens.s4),
                 Flexible(
                   child: Text(
                     'Dual Shift Active (Both Shifts)',
-                    style: context.typography.bodySmall.copyWith(
-                      color: const Color(0xFF6366F1),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.success, fontWeight: FontWeight.w600),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -1566,14 +1267,12 @@ class _ScheduleListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(18),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
       ),
       child: context.isMobile
           ? Column(
@@ -1581,23 +1280,17 @@ class _ScheduleListTile extends StatelessWidget {
               children: [
                 Text(
                   entry.day,
-                  style: context.typography.bodyMediumSemiBold.copyWith(
-                    color: colors.textPrimary,
-                  ),
+                  style: AbmType.name,
                 ),
-                const Gap(6),
+                const SizedBox(height: AbmTokens.s4),
                 Text(
                   '${entry.startTime} - ${entry.endTime}',
-                  style: context.typography.bodySmall.copyWith(
-                    color: colors.textSecondary,
-                  ),
+                  style: AbmType.secondary,
                 ),
-                const Gap(6),
+                const SizedBox(height: AbmTokens.s4),
                 Text(
                   '${entry.subject} • ${entry.className}',
-                  style: context.typography.bodyMedium.copyWith(
-                    color: colors.textPrimary,
-                  ),
+                  style: AbmType.body,
                 ),
               ],
             )
@@ -1606,33 +1299,25 @@ class _ScheduleListTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     entry.day,
-                    style: context.typography.bodyMediumSemiBold.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: AbmType.name,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     '${entry.startTime} - ${entry.endTime}',
-                    style: context.typography.bodySmall.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    style: AbmType.secondary,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     entry.subject,
-                    style: context.typography.bodyMedium.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: AbmType.body,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     entry.className,
-                    style: context.typography.bodyMedium.copyWith(
-                      color: colors.textPrimary,
-                    ),
+                    style: AbmType.body,
                   ),
                 ),
               ],
@@ -1648,19 +1333,15 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.secondary.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.brFull,
       ),
       child: Text(
         text,
-        style: context.typography.bodySmallSemiBold.copyWith(
-          color: colors.textPrimary,
-        ),
+        style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -1673,26 +1354,12 @@ class _TeacherEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('No teachers found', style: context.typography.h3),
-          const Gap(8),
-          Text(
-            'Add the first teacher profile to start assigning classes.',
-            style: context.typography.bodyMedium.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const Gap(16),
-          ElevatedButton.icon(
-            onPressed: onAdd,
-            icon: const Icon(Icons.add),
-            label: const Text('Add Teacher'),
-          ),
-        ],
-      ),
+    return AbmEmpty(
+      icon: LucideIcons.users,
+      title: 'No teachers found',
+      message: 'Add the first teacher profile to start assigning classes.',
+      actionLabel: 'Add Teacher',
+      onAction: onAdd,
     );
   }
 }
@@ -1762,7 +1429,7 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       _specialtyController.text = teacher.specialty;
       _salaryController.text = teacher.monthlySalary.toStringAsFixed(0);
       _teacherType = teacher.teacherType;
-      
+
       _fullPhone = teacher.phone;
       _fullWhatsapp = teacher.whatsappNumber ?? '';
 
@@ -1819,11 +1486,15 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: const EdgeInsets.all(24),
+      backgroundColor: AbmTokens.canvas,
+      insetPadding: const EdgeInsets.all(AbmTokens.s24),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AbmTokens.r20)),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980, maxHeight: 820),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AbmTokens.s24),
           child: Form(
             key: _formKey,
             child: Column(
@@ -1834,22 +1505,23 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
                     Expanded(
                       child: Text(
                         _isEdit ? 'Edit Teacher' : 'Add Teacher',
-                        style: context.typography.h3,
+                        style: AbmType.section,
                       ),
                     ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
+                    AbmIconButton(
+                      icon: LucideIcons.x,
+                      tooltip: 'Close',
+                      onTap: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 // Institute scope indicator
                 _InstituteScopeBadge(
                   instituteId: widget.instituteId,
                   isLocked: !widget.isAdmin,
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 Expanded(
                   child: SingleChildScrollView(
                     child: Column(
@@ -1861,32 +1533,34 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
                           imageBytes: _pickedImageBytes,
                           onPick: _pickImage,
                         ),
-                        const Gap(24),
+                        const SizedBox(height: AbmTokens.s24),
                         _buildFormGrid(context),
-                        const Gap(20),
+                        const SizedBox(height: AbmTokens.s24),
                         SwitchListTile.adaptive(
                           value: _isActive,
+                          activeThumbColor: AbmTokens.brand,
                           onChanged: (value) => setState(() => _isActive = value),
-                          title: const Text('Active teacher'),
+                          title: Text('Active teacher', style: AbmType.body),
                         ),
-                        const Gap(8),
+                        const SizedBox(height: AbmTokens.s8),
                       ],
                     ),
                   ),
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
+                    AbmButton(
+                      label: 'Cancel',
+                      kind: AbmButtonKind.text,
                       onPressed:
                           _isSaving ? null : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
                     ),
-                    const Gap(12),
-                    ElevatedButton(
+                    const SizedBox(width: AbmTokens.s12),
+                    AbmButton(
+                      label: _isSaving ? 'Saving…' : 'Save Teacher',
                       onPressed: _isSaving ? null : _submit,
-                      child: Text(_isSaving ? 'Saving...' : 'Save Teacher'),
                     ),
                   ],
                 ),
@@ -1930,10 +1604,8 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       ),
       DropdownButtonFormField<String>(
         initialValue: ['Teacher', 'Head Master', 'Non-Teaching Staff'].contains(_teacherType) ? _teacherType : 'Teacher',
-        decoration: InputDecoration(
-          labelText: 'Staff Category / Role',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+        style: AbmType.body,
+        decoration: _formFieldDecoration('Staff Category / Role', icon: LucideIcons.userCog),
         items: const [
           DropdownMenuItem(value: 'Teacher', child: Text('Teacher (Teaching)')),
           DropdownMenuItem(value: 'Head Master', child: Text('Head Master (Teaching)')),
@@ -1946,10 +1618,8 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       IntlPhoneField(
         initialCountryCode: _phoneCountryCode,
         initialValue: _phoneNationalNumber,
-        decoration: InputDecoration(
-          labelText: 'Phone',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+        style: AbmType.body,
+        decoration: _formFieldDecoration('Phone'),
         onChanged: (phone) {
           _fullPhone = phone.number.isEmpty ? '' : phone.completeNumber;
         },
@@ -1957,10 +1627,8 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       IntlPhoneField(
         initialCountryCode: _whatsappCountryCode,
         initialValue: _whatsappNationalNumber,
-        decoration: InputDecoration(
-          labelText: 'WhatsApp Number',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+        style: AbmType.body,
+        decoration: _formFieldDecoration('WhatsApp Number'),
         onChanged: (phone) {
           _fullWhatsapp = phone.number.isEmpty ? '' : phone.completeNumber;
         },
@@ -2023,13 +1691,10 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       ),
       InkWell(
         onTap: _pickJoinedDate,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AbmTokens.br8,
         child: InputDecorator(
-          decoration: const InputDecoration(
-            labelText: 'Joined Date',
-            border: OutlineInputBorder(),
-          ),
-          child: Text(DateFormat('dd MMM yyyy').format(_joinedDate)),
+          decoration: _formFieldDecoration('Joined Date', icon: LucideIcons.calendar),
+          child: Text(DateFormat('dd MMM yyyy').format(_joinedDate), style: AbmType.body),
         ),
       ),
       ABMTextField(
@@ -2052,21 +1717,23 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Shifts', style: TextStyle(fontWeight: FontWeight.bold)),
-          const Gap(8),
+          Text('Shifts', style: AbmType.secondary.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
+          const SizedBox(height: AbmTokens.s8),
           Row(
             children: [
               Checkbox(
                 value: _shift1,
+                activeColor: AbmTokens.brand,
                 onChanged: (val) => setState(() => _shift1 = val ?? false),
               ),
-              const Text('Shift-1'),
-              const Gap(16),
+              Text('Shift-1', style: AbmType.body),
+              const SizedBox(width: AbmTokens.s16),
               Checkbox(
                 value: _shift2,
+                activeColor: AbmTokens.brand,
                 onChanged: (val) => setState(() => _shift2 = val ?? false),
               ),
-              const Text('Shift-2'),
+              Text('Shift-2', style: AbmType.body),
             ],
           ),
         ],
@@ -2077,7 +1744,7 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
       return Column(
         children: children
             .map((child) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: AbmTokens.s12),
                   child: child,
                 ))
             .toList(),
@@ -2085,8 +1752,8 @@ class _TeacherFormDialogState extends ConsumerState<_TeacherFormDialog> {
     }
 
     return Wrap(
-      spacing: 16,
-      runSpacing: 16,
+      spacing: AbmTokens.s16,
+      runSpacing: AbmTokens.s16,
       children: children
           .map(
             (child) => SizedBox(
@@ -2234,91 +1901,71 @@ class _PhotoPicker extends StatelessWidget {
   final Uint8List? imageBytes;
   final VoidCallback onPick;
 
+  Widget _avatar() {
+    // A freshly-picked image is in-memory bytes (no URL yet), so it can't go
+    // through AbmAvatar (network/initials only) — render it directly.
+    if (imageBytes != null) {
+      return ClipOval(
+        child: Image.memory(imageBytes!, width: 80, height: 80, fit: BoxFit.cover),
+      );
+    }
+    return AbmAvatar(name: teacherName, photoUrl: photoUrl, radius: 40);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    ImageProvider<Object>? imageProvider;
-    if (imageBytes != null) {
-      imageProvider = MemoryImage(imageBytes!);
-    } else if (photoUrl != null && photoUrl!.isNotEmpty) {
-      imageProvider = NetworkImage(photoUrl!);
-    }
-
     return context.isMobile
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: colors.background,
-                    backgroundImage: imageProvider,
-                    child: imageProvider == null
-                        ? Text(
-                            teacherName.isEmpty ? 'T' : teacherName[0].toUpperCase(),
-                            style: context.typography.h3,
-                          )
-                        : null,
-                  ),
-                  const Gap(16),
+                  _avatar(),
+                  const SizedBox(width: AbmTokens.s16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Teacher Image', style: context.typography.h4),
-                        const Gap(6),
+                        Text('Teacher Image', style: AbmType.section),
+                        const SizedBox(height: AbmTokens.s4),
                         Text(
                           'Upload a profile image for the teacher record.',
-                          style: context.typography.bodySmall.copyWith(
-                            color: colors.textSecondary,
-                          ),
+                          style: AbmType.secondary,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const Gap(16),
-              OutlinedButton.icon(
+              const SizedBox(height: AbmTokens.s16),
+              AbmButton(
+                label: 'Choose Image',
+                icon: LucideIcons.image,
+                kind: AbmButtonKind.secondary,
                 onPressed: onPick,
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Choose Image'),
               ),
             ],
           )
         : Row(
             children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: colors.background,
-                backgroundImage: imageProvider,
-                child: imageProvider == null
-                    ? Text(
-                        teacherName.isEmpty ? 'T' : teacherName[0].toUpperCase(),
-                        style: context.typography.h3,
-                      )
-                    : null,
-              ),
-              const Gap(16),
+              _avatar(),
+              const SizedBox(width: AbmTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Teacher Image', style: context.typography.h4),
-                    const Gap(6),
+                    Text('Teacher Image', style: AbmType.section),
+                    const SizedBox(height: AbmTokens.s4),
                     Text(
                       'Upload a profile image for the teacher record.',
-                      style: context.typography.bodySmall.copyWith(
-                        color: colors.textSecondary,
-                      ),
+                      style: AbmType.secondary,
                     ),
-                    const Gap(10),
-                    OutlinedButton.icon(
+                    const SizedBox(height: AbmTokens.s12),
+                    AbmButton(
+                      label: 'Choose Image',
+                      icon: LucideIcons.image,
+                      kind: AbmButtonKind.secondary,
                       onPressed: onPick,
-                      icon: const Icon(Icons.image_outlined),
-                      label: const Text('Choose Image'),
                     ),
                   ],
                 ),
@@ -2344,7 +1991,6 @@ class _InstituteScopeBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final institutesAsync = ref.watch(instituteListProvider);
 
     final instituteName = institutesAsync.maybeWhen(
@@ -2355,18 +2001,14 @@ class _InstituteScopeBadge extends ConsumerWidget {
       orElse: () => instituteId,
     );
 
+    final accent = isLocked ? AbmTokens.brand : AbmTokens.gold;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
       decoration: BoxDecoration(
-        color: isLocked
-            ? colors.primary.withValues(alpha: 0.06)
-            : colors.secondary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: isLocked
-              ? colors.primary.withValues(alpha: 0.2)
-              : colors.secondary.withValues(alpha: 0.3),
-        ),
+        color: accent.withValues(alpha: 0.08),
+        borderRadius: AbmTokens.br8,
+        border: Border.all(color: accent.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2374,37 +2016,90 @@ class _InstituteScopeBadge extends ConsumerWidget {
           Icon(
             isLocked ? LucideIcons.lock : LucideIcons.building2,
             size: 14,
-            color: isLocked ? colors.primary : colors.secondary,
+            color: accent,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AbmTokens.s8),
           Flexible(
             child: Text(
               isLocked
                   ? 'Adding to: $instituteName'
                   : 'Institute: $instituteName (via selected institute)',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isLocked ? colors.primary : colors.secondary,
-              ),
+              style: AbmType.tiny.copyWith(color: accent, fontWeight: FontWeight.w600),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
           if (isLocked) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: AbmTokens.s4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
+              decoration: const BoxDecoration(
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br8,
               ),
               child: Text(
                 'Auto-assigned',
-                style: TextStyle(fontSize: 10, color: colors.primary, fontWeight: FontWeight.bold),
+                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Token-styled pagination bar (flat, hairline border) — same paging behaviour
+/// as the legacy `AbmPaginationBar` (first / prev / next / last).
+class _TokenPaginationBar extends StatelessWidget {
+  const _TokenPaginationBar({
+    required this.page,
+    required this.totalPages,
+    required this.total,
+    required this.onPage,
+    this.loading = false,
+  });
+
+  final int page;
+  final int totalPages;
+  final int total;
+  final ValueChanged<int> onPage;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPrev = page > 1 && !loading;
+    final canNext = page < totalPages && !loading;
+
+    Widget btn(IconData icon, bool enabled, int target, String tip) => IconButton(
+          icon: Icon(icon, size: 20),
+          tooltip: tip,
+          color: AbmTokens.brand,
+          disabledColor: AbmTokens.muted.withValues(alpha: 0.35),
+          onPressed: enabled ? () => onPage(target) : null,
+          visualDensity: VisualDensity.compact,
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 6),
+      decoration: BoxDecoration(
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
+          btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: loading
+                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.brand))
+                : Text('Page $page of ${totalPages < 1 ? 1 : totalPages}', style: AbmType.name),
+          ),
+          btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
+          btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),
         ],
       ),
     );

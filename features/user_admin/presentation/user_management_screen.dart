@@ -1,14 +1,15 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
+import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
+import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
+import 'package:abm_madrasa/features/user_admin/data/admin_service.dart';
 import 'package:abm_madrasa/features/user_admin/domain/admin_user_model.dart';
 import 'package:abm_madrasa/features/user_admin/presentation/admin_controller.dart';
-import 'package:abm_madrasa/features/user_admin/data/admin_service.dart';
-import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class UserManagementScreen extends ConsumerWidget {
@@ -16,39 +17,44 @@ class UserManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final usersState = ref.watch(adminControllerProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        title: Text('Role Assignment', style: typography.h3.copyWith(color: colors.primary)),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showUserDialog(context, ref),
-        icon: const Icon(Icons.person_add),
-        label: const Text('Add User'),
-        backgroundColor: colors.primary,
-        foregroundColor: colors.white,
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: 'Role Assignment',
+        showBack: true,
+        actions: [
+          AbmIconButton(
+            icon: LucideIcons.userPlus,
+            tooltip: 'Add User',
+            onTap: () => _showUserDialog(context, ref),
+          ),
+        ],
       ),
       body: usersState.when(
         data: (users) {
           if (users.isEmpty) {
-            return const Center(child: Text('No users found.'));
+            return AbmEmpty(
+              icon: LucideIcons.users,
+              title: 'No users yet',
+              message: 'Add a user to assign roles and access.',
+              actionLabel: 'Add User',
+              onAction: () => _showUserDialog(context, ref),
+            );
           }
           return ListView.separated(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             itemCount: users.length,
-            separatorBuilder: (_, _) => const Gap(16),
-            itemBuilder: (context, index) {
-              final user = users[index];
-              return _UserTile(user: user);
-            },
+            separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
+            itemBuilder: (context, index) => _UserTile(user: users[index]),
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text(friendlyErrorMessage(error), style: TextStyle(color: colors.red))),
+        loading: () => const AbmListSkeleton(),
+        error: (error, _) => AbmError(
+          message: friendlyErrorMessage(error),
+          onRetry: () => ref.invalidate(adminControllerProvider),
+        ),
       ),
     );
   }
@@ -67,9 +73,6 @@ class _UserTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     final institutesAsync = ref.watch(instituteListProvider);
     String instituteName = '';
     if (institutesAsync.hasValue) {
@@ -83,77 +86,79 @@ class _UserTile extends ConsumerWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.05)),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: colors.primary.withValues(alpha: 0.1),
-            child: Icon(Icons.person, color: colors.primary),
-          ),
-          const Gap(16),
+          AbmAvatar(name: user.username, radius: 20),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.username, style: typography.bodySemiBold.copyWith(color: colors.textPrimary)),
-                const Gap(4),
+                Text(user.username, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: AbmTokens.s4),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s4,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        user.role.toUpperCase(),
-                        style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    if (instituteName.isNotEmpty) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colors.textSecondary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          instituteName,
-                          style: typography.caption.copyWith(color: colors.textSecondary, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
+                    AbmStatusPill(label: user.role.toUpperCase(), color: AbmTokens.brand),
+                    if (instituteName.isNotEmpty)
+                      AbmStatusPill(label: instituteName, color: AbmTokens.muted),
                   ],
                 ),
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(LucideIcons.keyRound, color: Colors.orange.shade700, size: 18),
-            tooltip: 'Change / Reset Password',
-            onPressed: () => _showResetPasswordDialog(context, ref),
+          AbmIconButton(
+            icon: LucideIcons.moreVertical,
+            tooltip: 'User actions',
+            onTap: () => _openActions(context, ref),
           ),
-          IconButton(
-            icon: Icon(Icons.edit_outlined, color: colors.primary),
-            tooltip: 'Edit User & Role',
-            onPressed: () {
+        ],
+      ),
+    );
+  }
+
+  void _openActions(BuildContext context, WidgetRef ref) {
+    showAbmSheet(
+      context,
+      title: user.username,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AbmListRow(
+            leading: const Icon(LucideIcons.keyRound, size: 22, color: AbmTokens.ink),
+            title: 'Change / reset password',
+            onTap: () {
+              Navigator.pop(context);
+              _showResetPasswordDialog(context, ref);
+            },
+          ),
+          const AbmHairline(indent: 52),
+          AbmListRow(
+            leading: const Icon(LucideIcons.pencil, size: 22, color: AbmTokens.ink),
+            title: 'Edit user & role',
+            onTap: () {
+              Navigator.pop(context);
               showDialog(
                 context: context,
                 builder: (context) => _UserDialog(existingUser: user),
               );
             },
           ),
-          IconButton(
-            icon: Icon(Icons.delete_outline, color: colors.red),
-            tooltip: 'Delete User',
-            onPressed: () => _confirmDelete(context, ref),
+          const AbmHairline(indent: 52),
+          AbmListRow(
+            leading: const Icon(LucideIcons.trash2, size: 22, color: AbmTokens.danger),
+            title: 'Delete user',
+            onTap: () {
+              Navigator.pop(context);
+              _confirmDelete(context, ref);
+            },
           ),
         ],
       ),
@@ -170,7 +175,7 @@ class _UserTile extends ConsumerWidget {
         title: Row(
           children: [
             const Icon(LucideIcons.keyRound, size: 18),
-            const Gap(8),
+            const SizedBox(width: AbmTokens.s8),
             Expanded(child: Text('Change Password · ${user.username}', overflow: TextOverflow.ellipsis)),
           ],
         ),
@@ -185,7 +190,7 @@ class _UserTile extends ConsumerWidget {
                 decoration: const InputDecoration(labelText: 'New Password', border: OutlineInputBorder(), isDense: true),
                 validator: (v) => (v == null || v.length < 6) ? 'Minimum 6 characters' : null,
               ),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               TextFormField(
                 controller: confirmCtrl,
                 obscureText: true,
@@ -243,7 +248,7 @@ class _UserTile extends ConsumerWidget {
                 }
               });
             },
-            style: TextButton.styleFrom(foregroundColor: context.colors.red),
+            style: TextButton.styleFrom(foregroundColor: AbmTokens.danger),
             child: const Text('Delete'),
           ),
         ],
@@ -289,6 +294,18 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     _salaryController.dispose();
     super.dispose();
   }
+
+  // Token-styled input decoration shared by every field in this dialog.
+  InputDecoration _dec(String label, {String? hint, String? prefixText}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixText: prefixText,
+        filled: true,
+        fillColor: AbmTokens.fill,
+        border: OutlineInputBorder(borderRadius: AbmTokens.br12, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: OutlineInputBorder(borderRadius: AbmTokens.br12, borderSide: const BorderSide(color: AbmTokens.hairline)),
+        focusedBorder: OutlineInputBorder(borderRadius: AbmTokens.br12, borderSide: const BorderSide(color: AbmTokens.brand)),
+      );
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
@@ -353,14 +370,14 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
               ),
               autofocus: true,
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               children: [
                 for (final p in presets)
                   ActionChip(
-                    label: Text(p, style: const TextStyle(fontSize: 11)),
+                    label: Text(p, style: AbmType.tiny),
                     onPressed: () => controller.text = p,
                   ),
               ],
@@ -395,19 +412,18 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
     } else {
       // Revert if cancelled and "Add Custom..." was somehow selected, though it shouldn't be the assigned value.
       setState(() {
-         // Reset to previously selected or default
-         if (!AppRoles.coreRoles.contains(_selectedRole)) {
-             _selectedRole = AppRoles.staff;
-         }
+        // Reset to previously selected or default
+        if (!AppRoles.coreRoles.contains(_selectedRole)) {
+          _selectedRole = AppRoles.staff;
+        }
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isEdit = widget.existingUser != null;
-    
+
     // Fetch logged in user and institutes
     final authState = ref.watch(authControllerProvider);
     final currentUser = authState.value;
@@ -422,14 +438,16 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
         if (!availableRoles.contains(r)) availableRoles.add(r);
       }
     }
-    
+
     // Ensure selected role is in the list (e.g. if a user has a custom role that isn't fetched yet)
     if (!availableRoles.contains(_selectedRole) && _selectedRole != '+ Add New Role...') {
       availableRoles.add(_selectedRole);
     }
 
     return AlertDialog(
-      title: Text(isEdit ? 'Edit User' : 'Add User'),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
+      title: Text(isEdit ? 'Edit User' : 'Add User', style: AbmType.section),
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -438,30 +456,27 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
             children: [
               TextFormField(
                 controller: _usernameController,
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+                decoration: _dec('Username'),
                 validator: (v) => v!.isEmpty ? 'Required' : null,
               ),
               if (isITAdmin) ...[
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 if (_selectedRole == AppRoles.superAdmin || _selectedRole == AppRoles.itAdmin)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+                      color: AbmTokens.brandSoft,
+                      borderRadius: BorderRadius.circular(AbmTokens.r12),
+                      border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.globe, size: 20, color: colors.primary),
-                        const SizedBox(width: 12),
+                        const Icon(LucideIcons.globe, size: 20, color: AbmTokens.brand),
+                        const SizedBox(width: AbmTokens.s12),
                         Text(
                           'Global Access (All Institutes)',
-                          style: TextStyle(fontWeight: FontWeight.w600, color: colors.primary),
+                          style: AbmType.name.copyWith(color: AbmTokens.brand),
                         ),
                       ],
                     ),
@@ -481,10 +496,7 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
 
                       return DropdownButtonFormField<String>(
                         value: effectiveValue,
-                        decoration: InputDecoration(
-                          labelText: 'Institute',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                        decoration: _dec('Institute'),
                         items: institutes.map((inst) {
                           return DropdownMenuItem(
                             value: inst.id,
@@ -498,17 +510,14 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                         },
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (_, _) => const Text('Error loading institutes'),
+                    loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+                    error: (_, _) => Text('Error loading institutes', style: AbmType.secondary),
                   ),
               ],
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               DropdownButtonFormField<String>(
                 initialValue: _selectedRole,
-                decoration: InputDecoration(
-                  labelText: 'Role',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+                decoration: _dec('Role'),
                 items: [
                   ...availableRoles.map((role) {
                     return DropdownMenuItem(
@@ -516,9 +525,9 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                       child: Text(role.toUpperCase()),
                     );
                   }),
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: '+ Add New Role...',
-                    child: Text('+ Add New Role...', style: TextStyle(color: Colors.blue)),
+                    child: Text('+ Add New Role...', style: AbmType.body.copyWith(color: AbmTokens.brand)),
                   ),
                 ],
                 onChanged: (val) {
@@ -529,13 +538,10 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
                   }
                 },
               ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               TextFormField(
                 controller: _passwordController,
-                decoration: InputDecoration(
-                  labelText: isEdit ? 'New Password (Optional)' : 'Password',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+                decoration: _dec(isEdit ? 'New Password (Optional)' : 'Password'),
                 obscureText: true,
                 validator: (v) {
                   if (!isEdit && (v == null || v.isEmpty)) return 'Required';
@@ -548,38 +554,35 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
               // Teachers screen. Adding a salary here makes the user appear in
               // Payroll with their self check-in attendance.
               if (_selectedRole != AppRoles.teacher && _selectedRole != '+ Add New Role...') ...[
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 TextFormField(
                   controller: _salaryController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Monthly Salary (SAR) — optional',
-                    hintText: isEdit ? 'Leave blank to keep unchanged' : 'e.g. 6000',
+                  decoration: _dec(
+                    'Monthly Salary (SAR) — optional',
+                    hint: isEdit ? 'Leave blank to keep unchanged' : 'e.g. 6000',
                     prefixText: 'SAR ',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
-              if (rolesAsync.isLoading) const Padding(
-                padding: EdgeInsets.only(top: 8.0),
-                child: LinearProgressIndicator(),
-              ),
+              if (rolesAsync.isLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: AbmTokens.s8),
+                  child: LinearProgressIndicator(color: AbmTokens.brand),
+                ),
             ],
           ),
         ),
       ),
       actions: [
-        TextButton(
+        AbmButton(
+          label: 'Cancel',
+          kind: AbmButtonKind.text,
           onPressed: _isLoading ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
         ),
-        ElevatedButton(
+        AbmButton(
+          label: _isLoading ? 'Saving…' : 'Save',
           onPressed: _isLoading ? null : _submit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colors.primary,
-            foregroundColor: colors.white,
-          ),
-          child: _isLoading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Save'),
         ),
       ],
     );

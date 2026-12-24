@@ -1,7 +1,7 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class ClassroomCard extends StatelessWidget {
@@ -38,28 +38,23 @@ class ClassroomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final hasMenu = onEdit != null || onDelete != null || onManageSubjects != null || onManageTimetable != null || onViewBooks != null;
     // Colour-code by shift so sections group visually at a glance.
-    final accent = (shift == 'Shift-2') ? colors.secondary : colors.primary;
+    final accent = (shift == 'Shift-2') ? AbmTokens.gold : AbmTokens.brand;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 12, offset: const Offset(0, 5)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: BorderRadius.circular(AbmTokens.r20),
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onViewStudents,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AbmTokens.r20),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -76,15 +71,15 @@ class ClassroomCard extends StatelessWidget {
                           height: 44,
                           decoration: BoxDecoration(
                             color: accent.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(13),
+                            borderRadius: AbmTokens.br12,
                           ),
                           child: Icon(LucideIcons.layers, color: accent, size: 21),
                         ),
-                        const Gap(12),
+                        const SizedBox(width: AbmTokens.s12),
                         Expanded(
                           child: Text(
                             title,
-                            style: typography.h4.copyWith(color: const Color(0xFF163D32), fontWeight: FontWeight.bold),
+                            style: AbmType.section,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -95,8 +90,8 @@ class ClassroomCard extends StatelessWidget {
                             width: 26,
                             child: PopupMenuButton<String>(
                               padding: EdgeInsets.zero,
-                              icon: Icon(LucideIcons.moreVertical, size: 18, color: colors.textSecondary),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
+                              shape: RoundedRectangleBorder(borderRadius: AbmTokens.br12),
                               itemBuilder: (context) => [
                                 if (onViewBooks != null)
                                   const PopupMenuItem(value: 'books', child: _MenuRow(icon: LucideIcons.book, label: 'Curriculum Books')),
@@ -120,38 +115,27 @@ class ClassroomCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
                     // Row 2 — student count (fills the slack) + shift pill on the right.
                     Row(
                       children: [
-                        Icon(LucideIcons.users, size: 14, color: colors.textSecondary),
-                        const Gap(5),
+                        const Icon(LucideIcons.users, size: 14, color: AbmTokens.muted),
+                        const SizedBox(width: AbmTokens.s4),
                         Expanded(
                           child: Text(
                             studentCount == 1 ? '1 student' : '$studentCount students',
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                            style: AbmType.secondary,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (shift != null && shift!.isNotEmpty) ...[
-                          const Gap(8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: accent.withValues(alpha: 0.22)),
-                            ),
-                            child: Text(
-                              shift!,
-                              style: typography.caption.copyWith(color: accent, fontWeight: FontWeight.w700),
-                            ),
-                          ),
+                          const SizedBox(width: AbmTokens.s8),
+                          AbmStatusPill(label: shift!, color: accent),
                         ],
                       ],
                     ),
-                    const Gap(7),
+                    const SizedBox(height: AbmTokens.s8),
                     // Row 3 — class teacher (a "missed field" admins can spot and
                     // fill) + an "External only" marker when this class has internal
                     // marks turned off.
@@ -161,12 +145,12 @@ class ClassroomCard extends StatelessWidget {
                           child: classTeacherName.trim().isNotEmpty
                               ? Row(
                                   children: [
-                                    Icon(LucideIcons.userCheck, size: 14, color: colors.textSecondary),
-                                    const Gap(5),
+                                    const Icon(LucideIcons.userCheck, size: 14, color: AbmTokens.muted),
+                                    const SizedBox(width: AbmTokens.s4),
                                     Expanded(
                                       child: Text(
                                         classTeacherName.trim(),
-                                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                                        style: AbmType.secondary,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -175,16 +159,16 @@ class ClassroomCard extends StatelessWidget {
                                 )
                               : InkWell(
                                   onTap: onEdit,
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: AbmTokens.br8,
                                   child: Row(
                                     children: [
-                                      Icon(LucideIcons.userPlus, size: 14, color: colors.warning),
-                                      const Gap(5),
+                                      const Icon(LucideIcons.userPlus, size: 14, color: AbmTokens.warning),
+                                      const SizedBox(width: AbmTokens.s4),
                                       Flexible(
                                         child: Text(
                                           onEdit != null ? 'Assign class teacher' : 'No class teacher',
-                                          style: typography.bodySmall.copyWith(
-                                            color: colors.warning,
+                                          style: AbmType.secondary.copyWith(
+                                            color: AbmTokens.warning,
                                             fontWeight: FontWeight.w600,
                                           ),
                                           maxLines: 1,
@@ -196,34 +180,23 @@ class ClassroomCard extends StatelessWidget {
                                 ),
                         ),
                         if (!internalMarksEnabled) ...[
-                          const Gap(8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: colors.textSecondary.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: colors.textSecondary.withValues(alpha: 0.22)),
-                            ),
-                            child: Text(
-                              'External only',
-                              style: typography.caption.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w700),
-                            ),
-                          ),
+                          const SizedBox(width: AbmTokens.s8),
+                          const AbmStatusPill(label: 'External only', color: AbmTokens.muted),
                         ],
                       ],
                     ),
                     if (booksCount > 0) ...[
-                      const Gap(6),
+                      const SizedBox(height: AbmTokens.s8),
                       InkWell(
                         onTap: onViewBooks,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: AbmTokens.br8,
                         child: Row(
                           children: [
-                            Icon(LucideIcons.book, size: 13, color: colors.primary),
-                            const Gap(5),
+                            const Icon(LucideIcons.book, size: 13, color: AbmTokens.brand),
+                            const SizedBox(width: AbmTokens.s4),
                             Text(
                               '$booksCount Books (${sar(booksTotalValue)})',
-                              style: typography.bodySmall.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
+                              style: AbmType.secondary.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -234,18 +207,17 @@ class ClassroomCard extends StatelessWidget {
                 // Bottom: view students action.
                 Material(
                   color: accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AbmTokens.br12,
                   child: InkWell(
                     onTap: onViewStudents,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AbmTokens.br12,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s12),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('View Students',
-                              style: typography.bodyMediumSemiBold.copyWith(color: accent)),
-                          const Gap(6),
+                          Text('View Students', style: AbmType.name.copyWith(color: accent)),
+                          const SizedBox(width: AbmTokens.s4),
                           Icon(LucideIcons.arrowRight, size: 16, color: accent),
                         ],
                       ),
@@ -269,12 +241,12 @@ class _MenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? context.colors.red : context.colors.textPrimary;
+    final color = danger ? AbmTokens.danger : AbmTokens.ink;
     return Row(
       children: [
         Icon(icon, size: 16, color: color),
-        const Gap(10),
-        Text(label, style: context.typography.bodyMedium.copyWith(color: color)),
+        const SizedBox(width: AbmTokens.s8),
+        Text(label, style: AbmType.body.copyWith(color: color)),
       ],
     );
   }

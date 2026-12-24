@@ -1,7 +1,9 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 
 class PhotoPickerCard extends StatelessWidget {
   const PhotoPickerCard({
@@ -19,8 +21,6 @@ class PhotoPickerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-
     ImageProvider? provider;
     if (imageBytes != null) {
       provider = MemoryImage(imageBytes!);
@@ -28,12 +28,46 @@ class PhotoPickerCard extends StatelessWidget {
       provider = NetworkImage(photoUrl!);
     }
 
+    final avatar = provider != null
+        ? ClipOval(
+            child: Image(image: provider, width: 80, height: 80, fit: BoxFit.cover),
+          )
+        : Container(
+            width: 80,
+            height: 80,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: AbmTokens.brand.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: Text(
+              (studentName.isEmpty ? 'S' : studentName[0]).toUpperCase(),
+              style: AbmType.title.copyWith(color: AbmTokens.brand),
+            ),
+          );
+
+    final caption = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Upload student photo', style: AbmType.name),
+        const SizedBox(height: AbmTokens.s4),
+        Text(
+          'Images will be uploaded to Cloudinary and stored in the student record.',
+          style: AbmType.secondary,
+        ),
+      ],
+    );
+
+    final pickButton = AbmButton(
+      label: 'Choose Image',
+      icon: LucideIcons.upload,
+      kind: AbmButtonKind.secondary,
+      onPressed: onPick,
+    );
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: context.isMobile
           ? Column(
@@ -41,92 +75,22 @@ class PhotoPickerCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 40,
-                      backgroundColor: const Color(0xFFDCE7E0),
-                      backgroundImage: provider,
-                      child: provider == null
-                          ? Text(
-                              (studentName.isEmpty ? 'S' : studentName[0]).toUpperCase(),
-                              style: context.typography.h3.copyWith(
-                                color: const Color(0xFF163D32),
-                              ),
-                            )
-                          : null,
-                    ),
-                    const Gap(16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Upload student photo',
-                            style: context.typography.bodyLargeSemiBold.copyWith(
-                              color: const Color(0xFF163D32),
-                            ),
-                          ),
-                          const Gap(6),
-                          Text(
-                            'Images will be uploaded to Cloudinary and stored in the student record.',
-                            style: context.typography.bodyMedium.copyWith(
-                              color: const Color(0xFF6F7A75),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    avatar,
+                    const SizedBox(width: AbmTokens.s16),
+                    Expanded(child: caption),
                   ],
                 ),
-                const Gap(16),
-                OutlinedButton.icon(
-                  onPressed: onPick,
-                  icon: const Icon(Icons.upload_rounded),
-                  label: const Text('Choose Image'),
-                ),
+                const SizedBox(height: AbmTokens.s16),
+                pickButton,
               ],
             )
           : Row(
               children: [
-                CircleAvatar(
-                  radius: 40,
-                  backgroundColor: const Color(0xFFDCE7E0),
-                  backgroundImage: provider,
-                  child: provider == null
-                      ? Text(
-                          (studentName.isEmpty ? 'S' : studentName[0]).toUpperCase(),
-                          style: context.typography.h3.copyWith(
-                            color: const Color(0xFF163D32),
-                          ),
-                        )
-                      : null,
-                ),
-                const Gap(16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Upload student photo',
-                        style: context.typography.bodyLargeSemiBold.copyWith(
-                          color: const Color(0xFF163D32),
-                        ),
-                      ),
-                      const Gap(6),
-                      Text(
-                        'Images will be uploaded to Cloudinary and stored in the student record.',
-                        style: context.typography.bodyMedium.copyWith(
-                          color: const Color(0xFF6F7A75),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Gap(16),
-                OutlinedButton.icon(
-                  onPressed: onPick,
-                  icon: const Icon(Icons.upload_rounded),
-                  label: const Text('Choose Image'),
-                ),
+                avatar,
+                const SizedBox(width: AbmTokens.s16),
+                Expanded(child: caption),
+                const SizedBox(width: AbmTokens.s16),
+                pickButton,
               ],
             ),
     );
@@ -140,24 +104,7 @@ class FormSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: context.typography.h3.copyWith(color: context.colors.primary),
-        ),
-        const Gap(4),
-        Container(
-          width: 40,
-          height: 3,
-          decoration: BoxDecoration(
-            color: context.colors.secondary,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-      ],
-    );
+    return Text(title, style: AbmType.title);
   }
 }
 
@@ -168,25 +115,6 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: context.typography.bodyLargeSemiBold.copyWith(
-            color: const Color(0xFF163D32),
-          ),
-        ),
-        const Gap(6),
-        Container(
-          width: 32,
-          height: 2,
-          decoration: BoxDecoration(
-            color: context.colors.secondary,
-            borderRadius: BorderRadius.circular(1),
-          ),
-        ),
-      ],
-    );
+    return Text(title, style: AbmType.section);
   }
 }

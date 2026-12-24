@@ -1,9 +1,8 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -14,10 +13,11 @@ class StudentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
+    final shiftColor = (student.shift?.toLowerCase().contains('2') ?? false)
+        ? AbmTokens.brand
+        : AbmTokens.gold;
 
-    return InkWell(
+    return AbmPressable(
       onTap: () {
         context.pushNamed(
           RouteNames.studentProfile,
@@ -25,33 +25,22 @@ class StudentCard extends StatelessWidget {
           extra: student,
         );
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AbmTokens.br12,
+      semanticLabel: student.fullName,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
         decoration: BoxDecoration(
-          color: colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.border),
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.hairline),
         ),
         child: Row(
           children: [
             Hero(
               tag: 'student_photo_${student.id}',
-              child: CircleAvatar(
-                radius: 22,
-                backgroundColor: colors.primary.withValues(alpha: 0.12),
-                backgroundImage: student.photoUrl?.isNotEmpty == true
-                    ? NetworkImage(student.photoUrl!)
-                    : null,
-                child: student.photoUrl?.isNotEmpty != true
-                    ? Text(
-                        student.fullName.isEmpty ? '?' : student.fullName[0].toUpperCase(),
-                        style: typography.bodyLargeSemiBold.copyWith(color: colors.primary),
-                      )
-                    : null,
-              ),
+              child: AbmAvatar(name: student.fullName, photoUrl: student.photoUrl, radius: 22),
             ),
-            const Gap(12),
+            const SizedBox(width: AbmTokens.s12),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -59,54 +48,28 @@ class StudentCard extends StatelessWidget {
                 children: [
                   Text(
                     student.fullName,
-                    style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                    style: AbmType.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const Gap(4),
+                  const SizedBox(height: AbmTokens.s4),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          student.classroom.isNotEmpty ? student.classroom : 'No Class',
-                          style: typography.caption.copyWith(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                          ),
-                        ),
+                      AbmStatusPill(
+                        label: student.classroom.isNotEmpty ? student.classroom : 'No Class',
+                        color: AbmTokens.brand,
                       ),
-                      const Gap(6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (student.shift?.toLowerCase().contains('2') ?? false)
-                              ? const Color(0xFF0D9488).withValues(alpha: 0.1)
-                              : const Color(0xFFD97706).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          student.shift?.isNotEmpty == true ? student.shift! : 'No Shift',
-                          style: typography.caption.copyWith(
-                            color: (student.shift?.toLowerCase().contains('2') ?? false)
-                                ? const Color(0xFF0F766E)
-                                : const Color(0xFFB45309),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                          ),
-                        ),
+                      const SizedBox(width: AbmTokens.s4),
+                      AbmStatusPill(
+                        label: student.shift?.isNotEmpty == true ? student.shift! : 'No Shift',
+                        color: shiftColor,
                       ),
                       if (student.admissionNumber.isNotEmpty) ...[
-                        const Gap(6),
+                        const SizedBox(width: AbmTokens.s8),
                         Flexible(
                           child: Text(
                             '#${student.admissionNumber}',
-                            style: typography.caption.copyWith(color: colors.textSecondary),
+                            style: AbmType.tiny,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -116,10 +79,10 @@ class StudentCard extends StatelessWidget {
                 ],
               ),
             ),
-            const Gap(8),
-            AbmStatusPill.status(context, student.isActive ? 'Active' : 'Inactive'),
-            const Gap(6),
-            Icon(LucideIcons.chevronRight, color: colors.textSecondary, size: 18),
+            const SizedBox(width: AbmTokens.s8),
+            AbmStatusPill.status(student.isActive ? 'Active' : 'Inactive'),
+            const SizedBox(width: AbmTokens.s4),
+            const Icon(LucideIcons.chevronRight, color: AbmTokens.muted, size: 18),
           ],
         ),
       ),
@@ -133,30 +96,20 @@ class StudentSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br8,
       ),
       child: TextField(
         onChanged: onChanged,
-        style: typography.bodyMedium.copyWith(color: const Color(0xFF163D32)),
+        style: AbmType.body,
         decoration: InputDecoration(
           hintText: 'Search by name or admission number...',
-          hintStyle: typography.bodyMedium.copyWith(color: const Color(0xFF7D857F)),
-          prefixIcon: Icon(LucideIcons.search, color: colors.primary, size: 20),
+          hintStyle: AbmType.secondary,
+          prefixIcon: const Icon(LucideIcons.search, color: AbmTokens.muted, size: 20),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
         ),
       ),
     );

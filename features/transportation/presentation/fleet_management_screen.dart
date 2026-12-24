@@ -1,24 +1,48 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/transportation/domain/transport_models.dart';
 import 'package:abm_madrasa/features/transportation/presentation/transport_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/institute_banner_chip.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
-// Brand colors matching the Madrasa theme
-const _madrasaGreen = Color(0xFF1B3D2F);
-const _madrasaGold = Color(0xFFB8860B);
+// Per-category accent tokens — one restrained visual language.
+const _vehicleAccent = AbmTokens.brand;
+const _driverAccent = AbmTokens.success;
+const _routeAccent = AbmTokens.gold;
+const _studentAccent = AbmTokens.warning;
 
 extension _AsyncValueExt<T> on AsyncValue<T> {
   T? get valueOrNull => asData?.value;
 }
+
+/// Token-styled input decoration for the fleet dialogs.
+InputDecoration _fleetFieldDecoration({String? hint, String? label, IconData? icon}) {
+  return InputDecoration(
+    hintText: hint,
+    hintStyle: AbmType.secondary,
+    labelText: label,
+    labelStyle: AbmType.secondary,
+    prefixIcon: icon != null ? Icon(icon, size: 18, color: AbmTokens.muted) : null,
+    filled: true,
+    fillColor: AbmTokens.fill,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.hairline)),
+    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.hairline)),
+    focusedBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 2)),
+  );
+}
+
+/// Field label used above dialog inputs.
+Widget _fieldLabel(String text) =>
+    Text(text, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600));
 
 class FleetManagementScreen extends ConsumerStatefulWidget {
   const FleetManagementScreen({super.key});
@@ -51,7 +75,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final vehiclesAsync = ref.watch(transportVehiclesProvider);
     final driversAsync = ref.watch(transportDriversProvider);
     final routesAsync = ref.watch(transportRoutesProvider);
@@ -70,225 +93,223 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final fleetUtilization = totalSeats > 0 ? ((assignedStudentsCount / totalSeats) * 100).clamp(0, 100).toInt() : 0;
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        children: [
-          ABMPageHeader(
-            title: 'Fleet & Transport',
-            subtitle: 'Manage vehicles, drivers, routes and student transit rosters',
-            showBackButton: false,
-            instituteBanner: const InstituteBannerChip(),
-            actions: [
-              FilledButton.icon(
-                onPressed: _showAddDialogForCurrentTab,
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: Text(_getAddButtonLabel()),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _madrasaGold,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      backgroundColor: AbmTokens.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            AbmTopBar(
+              title: 'Fleet & Transport',
+              subtitle: 'Manage vehicles, drivers, routes and student transit rosters',
+              actions: [
+                AbmIconButton(
+                  icon: LucideIcons.refreshCw,
+                  tooltip: 'Refresh Data',
+                  onTap: () {
+                    ref.invalidate(transportVehiclesProvider);
+                    ref.invalidate(transportDriversProvider);
+                    ref.invalidate(transportRoutesProvider);
+                    ref.invalidate(transportAssignmentsProvider);
+                    ref.invalidate(unassignedTransportStudentsProvider);
+                  },
                 ),
+              ],
+            ),
+
+            // Institute switcher banner
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+              child: const Align(
+                alignment: Alignment.centerLeft,
+                child: InstituteBannerChip(),
               ),
-              const Gap(8),
-              IconButton(
-                onPressed: () {
-                  ref.invalidate(transportVehiclesProvider);
-                  ref.invalidate(transportDriversProvider);
-                  ref.invalidate(transportRoutesProvider);
-                  ref.invalidate(transportAssignmentsProvider);
-                  ref.invalidate(unassignedTransportStudentsProvider);
-                },
-                icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-                tooltip: 'Refresh Data',
-              ),
-            ],
-          ),
+            ),
+            const AbmHairline(),
 
-          // Overview KPI Dashboard Cards
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth > 900;
-                final isMedium = constraints.maxWidth > 600;
+            // Overview KPI Dashboard Cards
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWide = constraints.maxWidth > 900;
+                  final isMedium = constraints.maxWidth > 600;
 
-                final cards = [
-                  _FleetKpiCard(
-                    title: 'Fleet Vehicles',
-                    value: '${vehicles.length}',
-                    subtext: '$totalSeats total seats',
-                    icon: LucideIcons.bus,
-                    color: const Color(0xFF059669),
-                    badge: '${vehicles.where((v) => v.isActive).length} Active',
-                  ),
-                  _FleetKpiCard(
-                    title: 'Drivers',
-                    value: '${drivers.length}',
-                    subtext: '$assignedDriversCount on vehicle duty',
-                    icon: LucideIcons.userCheck,
-                    color: const Color(0xFF2563EB),
-                    badge: '${drivers.length - assignedDriversCount} Standby',
-                  ),
-                  _FleetKpiCard(
-                    title: 'Transit Routes',
-                    value: '${routes.length}',
-                    subtext: '$totalStops stops mapped',
-                    icon: LucideIcons.mapPin,
-                    color: const Color(0xFF7C3AED),
-                    badge: '${routes.where((r) => r.assignedVehicleId != null).length} Assigned',
-                  ),
-                  _FleetKpiCard(
-                    title: 'Transport Students',
-                    value: '$assignedStudentsCount',
-                    subtext: '$fleetUtilization% capacity utilized',
-                    icon: LucideIcons.users,
-                    color: const Color(0xFFD97706),
-                    badge: '$totalSeats Seats Total',
-                  ),
-                ];
+                  final cards = [
+                    _FleetKpiCard(
+                      title: 'Fleet Vehicles',
+                      value: '${vehicles.length}',
+                      subtext: '$totalSeats total seats',
+                      icon: LucideIcons.bus,
+                      color: _vehicleAccent,
+                      badge: '${vehicles.where((v) => v.isActive).length} Active',
+                    ),
+                    _FleetKpiCard(
+                      title: 'Drivers',
+                      value: '${drivers.length}',
+                      subtext: '$assignedDriversCount on vehicle duty',
+                      icon: LucideIcons.userCheck,
+                      color: _driverAccent,
+                      badge: '${drivers.length - assignedDriversCount} Standby',
+                    ),
+                    _FleetKpiCard(
+                      title: 'Transit Routes',
+                      value: '${routes.length}',
+                      subtext: '$totalStops stops mapped',
+                      icon: LucideIcons.mapPin,
+                      color: _routeAccent,
+                      badge: '${routes.where((r) => r.assignedVehicleId != null).length} Assigned',
+                    ),
+                    _FleetKpiCard(
+                      title: 'Transport Students',
+                      value: '$assignedStudentsCount',
+                      subtext: '$fleetUtilization% capacity utilized',
+                      icon: LucideIcons.users,
+                      color: _studentAccent,
+                      badge: '$totalSeats Seats Total',
+                    ),
+                  ];
 
-                if (isWide) {
-                  return Row(
-                    children: [
-                      for (int i = 0; i < cards.length; i++) ...[
-                        if (i > 0) const Gap(14),
-                        Expanded(child: cards[i]),
-                      ],
-                    ],
-                  );
-                } else if (isMedium) {
-                  return Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: cards[0]),
-                          const Gap(12),
-                          Expanded(child: cards[1]),
-                        ],
-                      ),
-                      const Gap(12),
-                      Row(
-                        children: [
-                          Expanded(child: cards[2]),
-                          const Gap(12),
-                          Expanded(child: cards[3]),
-                        ],
-                      ),
-                    ],
-                  );
-                } else {
-                  return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
+                  if (isWide) {
+                    return Row(
                       children: [
-                        for (final c in cards) ...[
-                          SizedBox(width: 220, child: c),
-                          const Gap(12),
+                        for (int i = 0; i < cards.length; i++) ...[
+                          if (i > 0) const SizedBox(width: AbmTokens.s12),
+                          Expanded(child: cards[i]),
                         ],
+                      ],
+                    );
+                  } else if (isMedium) {
+                    return Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: cards[0]),
+                            const SizedBox(width: AbmTokens.s12),
+                            Expanded(child: cards[1]),
+                          ],
+                        ),
+                        const SizedBox(height: AbmTokens.s12),
+                        Row(
+                          children: [
+                            Expanded(child: cards[2]),
+                            const SizedBox(width: AbmTokens.s12),
+                            Expanded(child: cards[3]),
+                          ],
+                        ),
+                      ],
+                    );
+                  } else {
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final c in cards) ...[
+                            SizedBox(width: 220, child: c),
+                            const SizedBox(width: AbmTokens.s12),
+                          ],
+                        ],
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+
+            // Custom Segmented Navigation Bar
+            Container(
+              margin: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, AbmTokens.s4),
+              decoration: BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br12,
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              padding: const EdgeInsets.all(AbmTokens.s4),
+              child: TabBar(
+                controller: _tabController,
+                labelColor: AbmTokens.onBrand,
+                unselectedLabelColor: AbmTokens.muted,
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                indicator: const BoxDecoration(
+                  color: AbmTokens.brand,
+                  borderRadius: AbmTokens.br8,
+                ),
+                labelStyle: AbmType.tiny.copyWith(fontWeight: FontWeight.w700),
+                unselectedLabelStyle: AbmType.tiny.copyWith(fontWeight: FontWeight.w500),
+                tabs: [
+                  Tab(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.bus, size: 16),
+                        const SizedBox(width: AbmTokens.s8),
+                        const Text('Vehicles'),
+                        const SizedBox(width: AbmTokens.s4),
+                        _TabCounterBadge(count: vehicles.length, isSelected: _currentTabIndex == 0),
                       ],
                     ),
-                  );
-                }
-              },
-            ),
-          ),
-
-          // Custom Segmented Navigation Bar
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.border),
-            ),
-            padding: const EdgeInsets.all(4),
-            child: TabBar(
-              controller: _tabController,
-              labelColor: Colors.white,
-              unselectedLabelColor: colors.textSecondary,
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                color: _madrasaGreen,
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: _madrasaGreen.withValues(alpha: 0.25),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+                  ),
+                  Tab(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.userCheck, size: 16),
+                        const SizedBox(width: AbmTokens.s8),
+                        const Text('Drivers'),
+                        const SizedBox(width: AbmTokens.s4),
+                        _TabCounterBadge(count: drivers.length, isSelected: _currentTabIndex == 1),
+                      ],
+                    ),
+                  ),
+                  Tab(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.mapPin, size: 16),
+                        const SizedBox(width: AbmTokens.s8),
+                        const Text('Routes'),
+                        const SizedBox(width: AbmTokens.s4),
+                        _TabCounterBadge(count: routes.length, isSelected: _currentTabIndex == 2),
+                      ],
+                    ),
+                  ),
+                  Tab(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(LucideIcons.users, size: 16),
+                        const SizedBox(width: AbmTokens.s8),
+                        const Text('Students'),
+                        const SizedBox(width: AbmTokens.s4),
+                        _TabCounterBadge(count: assignments.length, isSelected: _currentTabIndex == 3),
+                      ],
+                    ),
                   ),
                 ],
               ),
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-              tabs: [
-                Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.bus, size: 16),
-                      const Gap(8),
-                      const Text('Vehicles'),
-                      const Gap(6),
-                      _TabCounterBadge(count: vehicles.length, isSelected: _currentTabIndex == 0),
-                    ],
-                  ),
-                ),
-                Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.userCheck, size: 16),
-                      const Gap(8),
-                      const Text('Drivers'),
-                      const Gap(6),
-                      _TabCounterBadge(count: drivers.length, isSelected: _currentTabIndex == 1),
-                    ],
-                  ),
-                ),
-                Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.mapPin, size: 16),
-                      const Gap(8),
-                      const Text('Routes'),
-                      const Gap(6),
-                      _TabCounterBadge(count: routes.length, isSelected: _currentTabIndex == 2),
-                    ],
-                  ),
-                ),
-                Tab(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(LucideIcons.users, size: 16),
-                      const Gap(8),
-                      const Text('Students'),
-                      const Gap(6),
-                      _TabCounterBadge(count: assignments.length, isSelected: _currentTabIndex == 3),
-                    ],
-                  ),
-                ),
-              ],
             ),
-          ),
 
-          // Main Tab Views
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _VehiclesListTab(onAdd: () => _showVehicleDialog()),
-                _DriversListTab(onAdd: () => _showDriverDialog()),
-                _RoutesListTab(onAdd: () => _showRouteDialog()),
-                _StudentAssignmentListTab(onAssign: () => _showAssignStudentDialog()),
-              ],
+            // Main Tab Views
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _VehiclesListTab(onAdd: () => _showVehicleDialog()),
+                  _DriversListTab(onAdd: () => _showDriverDialog()),
+                  _RoutesListTab(onAdd: () => _showRouteDialog()),
+                  _StudentAssignmentListTab(onAssign: () => _showAssignStudentDialog()),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showAddDialogForCurrentTab,
+        backgroundColor: AbmTokens.brand,
+        foregroundColor: AbmTokens.onBrand,
+        icon: const Icon(LucideIcons.plus, color: AbmTokens.onBrand),
+        label: Text(_getAddButtonLabel(), style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
       ),
     );
   }
@@ -331,20 +352,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: AbmTokens.canvas,
+          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
           title: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF059669).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: _vehicleAccent.withValues(alpha: 0.12),
+                  borderRadius: AbmTokens.br8,
                 ),
-                child: const Icon(LucideIcons.bus, color: Color(0xFF059669), size: 20),
+                child: const Icon(LucideIcons.bus, color: _vehicleAccent, size: 20),
               ),
-              const Gap(12),
-              Text(existing == null ? 'Add Fleet Vehicle' : 'Edit Vehicle',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(width: AbmTokens.s12),
+              Text(existing == null ? 'Add Fleet Vehicle' : 'Edit Vehicle', style: AbmType.section),
             ],
           ),
           content: SizedBox(
@@ -354,65 +375,52 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('License Plate Number *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  _fieldLabel('License Plate Number *'),
+                  const SizedBox(height: AbmTokens.s8),
                   TextField(
                     controller: plateCtrl,
                     textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. ABC 1234 or 5678-KSA',
-                      prefixIcon: const Icon(LucideIcons.hash, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    decoration: _fleetFieldDecoration(hint: 'e.g. ABC 1234 or 5678-KSA', icon: LucideIcons.hash),
                   ),
-                  const Gap(14),
-                  const Text('Vehicle Model / Make *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s12),
+                  _fieldLabel('Vehicle Model / Make *'),
+                  const SizedBox(height: AbmTokens.s8),
                   TextField(
                     controller: modelCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Toyota Coaster 2023 / Hyundai H1',
-                      prefixIcon: const Icon(LucideIcons.gauge, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    decoration: _fleetFieldDecoration(hint: 'e.g. Toyota Coaster 2023 / Hyundai H1', icon: LucideIcons.gauge),
                   ),
-                  const Gap(14),
-                  const Text('Seating Capacity *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s12),
+                  _fieldLabel('Seating Capacity *'),
+                  const SizedBox(height: AbmTokens.s8),
                   TextField(
                     controller: capCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. 14, 25, 30',
-                      prefixIcon: const Icon(LucideIcons.users, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    decoration: _fleetFieldDecoration(hint: 'e.g. 14, 25, 30', icon: LucideIcons.users),
                   ),
-                  const Gap(8),
+                  const SizedBox(height: AbmTokens.s8),
                   Wrap(
-                    spacing: 8,
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
                     children: [14, 22, 30, 50].map((preset) {
-                      return ActionChip(
-                        label: Text('$preset seats'),
-                        onPressed: () {
+                      return AbmChip(
+                        label: '$preset seats',
+                        onTap: () {
                           setDialogState(() => capCtrl.text = preset.toString());
                         },
                       );
                     }).toList(),
                   ),
-                  const Gap(14),
-                  const Text('Assign Default Driver (Optional)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s12),
+                  _fieldLabel('Assign Default Driver (Optional)'),
+                  const SizedBox(height: AbmTokens.s8),
                   DropdownButtonFormField<String?>(
                     initialValue: selectedDriverId,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(LucideIcons.userCheck, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    dropdownColor: AbmTokens.canvas,
+                    decoration: _fleetFieldDecoration(icon: LucideIcons.userCheck),
                     items: [
                       const DropdownMenuItem(value: null, child: Text('No Driver Assigned (Standby)')),
                       ...drivers.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.fullName} (${d.phone})'))),
@@ -423,18 +431,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               ),
             ),
           ),
-          actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          actionsPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
           actions: [
-            TextButton(
+            AbmButton(
+              label: 'Cancel',
+              kind: AbmButtonKind.text,
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _madrasaGreen,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
+            AbmButton(
+              label: existing == null ? 'Add Vehicle' : 'Save Changes',
               onPressed: () async {
                 final plate = plateCtrl.text.trim();
                 final model = modelCtrl.text.trim();
@@ -481,7 +486,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   }
                 }
               },
-              child: Text(existing == null ? 'Add Vehicle' : 'Save Changes'),
             ),
           ],
         ),
@@ -498,20 +502,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AbmTokens.s8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                color: _driverAccent.withValues(alpha: 0.12),
+                borderRadius: AbmTokens.br8,
               ),
-              child: const Icon(LucideIcons.userCheck, color: Color(0xFF2563EB), size: 20),
+              child: const Icon(LucideIcons.userCheck, color: _driverAccent, size: 20),
             ),
-            const Gap(12),
-            Text(existing == null ? 'Register New Driver' : 'Edit Driver Profile',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const SizedBox(width: AbmTokens.s12),
+            Text(existing == null ? 'Register New Driver' : 'Edit Driver Profile', style: AbmType.section),
           ],
         ),
         content: SizedBox(
@@ -520,55 +524,39 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Driver Full Name *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              const Gap(6),
+              _fieldLabel('Driver Full Name *'),
+              const SizedBox(height: AbmTokens.s8),
               TextField(
                 controller: nameCtrl,
                 textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  hintText: 'e.g. Tariq Al-Ghamdi',
-                  prefixIcon: const Icon(LucideIcons.user, size: 18),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
+                style: AbmType.body,
+                decoration: _fleetFieldDecoration(hint: 'e.g. Tariq Al-Ghamdi', icon: LucideIcons.user),
               ),
-              const Gap(14),
-              const Text('Phone Number *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              const Gap(6),
+              const SizedBox(height: AbmTokens.s12),
+              _fieldLabel('Phone Number *'),
+              const SizedBox(height: AbmTokens.s8),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  hintText: 'e.g. +966 50 123 4567',
-                  prefixIcon: const Icon(LucideIcons.phone, size: 18),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
+                style: AbmType.body,
+                decoration: _fleetFieldDecoration(hint: 'e.g. +966 50 123 4567', icon: LucideIcons.phone),
               ),
-              const Gap(14),
-              const Text('Driving License Number *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-              const Gap(6),
+              const SizedBox(height: AbmTokens.s12),
+              _fieldLabel('Driving License Number *'),
+              const SizedBox(height: AbmTokens.s8),
               TextField(
                 controller: licenseCtrl,
-                decoration: InputDecoration(
-                  hintText: 'e.g. DL-884920-KSA',
-                  prefixIcon: const Icon(LucideIcons.shieldCheck, size: 18),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                ),
+                style: AbmType.body,
+                decoration: _fleetFieldDecoration(hint: 'e.g. DL-884920-KSA', icon: LucideIcons.shieldCheck),
               ),
             ],
           ),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        actionsPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: _madrasaGreen,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            ),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: existing == null ? 'Register Driver' : 'Save Changes',
             onPressed: () async {
               final name = nameCtrl.text.trim();
               final phone = phoneCtrl.text.trim();
@@ -614,7 +602,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 }
               }
             },
-            child: Text(existing == null ? 'Register Driver' : 'Save Changes'),
           ),
         ],
       ),
@@ -633,20 +620,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: AbmTokens.canvas,
+          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
           title: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: _routeAccent.withValues(alpha: 0.12),
+                  borderRadius: AbmTokens.br8,
                 ),
-                child: const Icon(LucideIcons.mapPin, color: Color(0xFF7C3AED), size: 20),
+                child: const Icon(LucideIcons.mapPin, color: _routeAccent, size: 20),
               ),
-              const Gap(12),
-              Text(existing == null ? 'Create Transit Route' : 'Edit Transit Route',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              const SizedBox(width: AbmTokens.s12),
+              Text(existing == null ? 'Create Transit Route' : 'Edit Transit Route', style: AbmType.section),
             ],
           ),
           content: SizedBox(
@@ -656,27 +643,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Route Name *', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  _fieldLabel('Route Name *'),
+                  const SizedBox(height: AbmTokens.s8),
                   TextField(
                     controller: nameCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Al-Malaz & Al-Sulaimaniyah Express',
-                      prefixIcon: const Icon(LucideIcons.navigation, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    decoration: _fleetFieldDecoration(hint: 'e.g. Al-Malaz & Al-Sulaimaniyah Express', icon: LucideIcons.navigation),
                   ),
-                  const Gap(14),
-                  const Text('Assign Vehicle (Optional)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s12),
+                  _fieldLabel('Assign Vehicle (Optional)'),
+                  const SizedBox(height: AbmTokens.s8),
                   DropdownButtonFormField<String?>(
                     initialValue: selectedVehicleId,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(LucideIcons.bus, size: 18),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    ),
+                    style: AbmType.body,
+                    dropdownColor: AbmTokens.canvas,
+                    decoration: _fleetFieldDecoration(icon: LucideIcons.bus),
                     items: [
                       const DropdownMenuItem(value: null, child: Text('No Vehicle Assigned')),
                       ...vehicles.map((v) => DropdownMenuItem(
@@ -686,20 +667,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     ],
                     onChanged: (v) => setDialogState(() => selectedVehicleId = v),
                   ),
-                  const Gap(14),
+                  const SizedBox(height: AbmTokens.s12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Pickup Stops & Stations', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                      Text('${stops.length} stops', style: TextStyle(color: Colors.grey[600], fontSize: 12)),
+                      _fieldLabel('Pickup Stops & Stations'),
+                      Text('${stops.length} stops', style: AbmType.tiny),
                     ],
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   Row(
                     children: [
                       Expanded(
                         child: TextField(
                           controller: newStopCtrl,
+                          style: AbmType.body,
                           onSubmitted: (val) {
                             if (val.trim().isNotEmpty) {
                               setDialogState(() {
@@ -708,17 +690,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                               });
                             }
                           },
-                          decoration: InputDecoration(
-                            hintText: 'Add a pickup stop...',
-                            prefixIcon: const Icon(LucideIcons.mapPin, size: 18),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          ),
+                          decoration: _fleetFieldDecoration(hint: 'Add a pickup stop...', icon: LucideIcons.mapPin),
                         ),
                       ),
-                      const Gap(8),
-                      IconButton.filledTonal(
-                        onPressed: () {
+                      const SizedBox(width: AbmTokens.s8),
+                      AbmIconButton(
+                        icon: LucideIcons.plus,
+                        tooltip: 'Add stop',
+                        onTap: () {
                           if (newStopCtrl.text.trim().isNotEmpty) {
                             setDialogState(() {
                               stops.add(newStopCtrl.text.trim());
@@ -726,45 +705,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             });
                           }
                         },
-                        icon: const Icon(LucideIcons.plus, size: 18),
                       ),
                     ],
                   ),
-                  const Gap(10),
+                  const SizedBox(height: AbmTokens.s12),
                   if (stops.isEmpty)
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(AbmTokens.s12),
                       decoration: BoxDecoration(
-                        color: Colors.grey.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                        color: AbmTokens.fill,
+                        borderRadius: AbmTokens.br8,
+                        border: Border.all(color: AbmTokens.hairline),
                       ),
-                      child: const Text('No stops added yet. Type a stop name above and tap + to add.',
-                          style: TextStyle(color: Colors.grey, fontSize: 12)),
+                      child: Text('No stops added yet. Type a stop name above and tap + to add.',
+                          style: AbmType.secondary),
                     )
                   else
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: AbmTokens.s8,
+                      runSpacing: AbmTokens.s8,
                       children: stops.asMap().entries.map((entry) {
                         final index = entry.key;
                         final stop = entry.value;
-                        return Chip(
-                          avatar: CircleAvatar(
-                            backgroundColor: _madrasaGreen.withValues(alpha: 0.15),
-                            radius: 10,
-                            child: Text('${index + 1}',
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: _madrasaGreen)),
-                          ),
-                          label: Text(stop, style: const TextStyle(fontSize: 12)),
-                          onDeleted: () {
-                            setDialogState(() => stops.removeAt(index));
-                          },
-                          deleteIcon: const Icon(LucideIcons.x, size: 14),
-                          backgroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          side: BorderSide(color: Colors.grey.shade300),
+                        return _StopChip(
+                          index: index,
+                          label: stop,
+                          onDelete: () => setDialogState(() => stops.removeAt(index)),
                         );
                       }).toList(),
                     ),
@@ -772,15 +739,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               ),
             ),
           ),
-          actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          actionsPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _madrasaGreen,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
+            AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+            AbmButton(
+              label: existing == null ? 'Create Route' : 'Save Changes',
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) {
@@ -814,7 +777,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   }
                 }
               },
-              child: Text(existing == null ? 'Create Route' : 'Save Changes'),
             ),
           ],
         ),
@@ -852,14 +814,17 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
     final assignmentsAsync = ref.watch(transportAssignmentsProvider);
 
     return vehiclesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(transportVehiclesProvider),
+      ),
       data: (vehicles) {
         if (vehicles.isEmpty) {
-          return _FleetEmptyState(
+          return AbmEmpty(
             icon: LucideIcons.bus,
             title: 'No vehicles in the fleet yet',
-            subtitle: 'Register your madrasa buses, vans, and contracted transport vehicles.',
+            message: 'Register your madrasa buses, vans, and contracted transport vehicles.',
             actionLabel: 'Add First Vehicle',
             onAction: widget.onAdd,
           );
@@ -883,44 +848,34 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
         }).toList();
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s32),
           children: [
             // Filter and Search Toolbar
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    onChanged: (v) => setState(() => _search = v.trim()),
-                    decoration: InputDecoration(
-                      hintText: 'Search by plate number or model...',
-                      prefixIcon: const Icon(LucideIcons.search, size: 18),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
-                  ),
-                ),
-                const Gap(12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'All', label: Text('All')),
-                    ButtonSegment(value: 'Assigned', label: Text('With Driver')),
-                    ButtonSegment(value: 'Unassigned', label: Text('No Driver')),
-                  ],
-                  selected: {_filter},
-                  onSelectionChanged: (set) => setState(() => _filter = set.first),
-                ),
-              ],
+            _FleetSearchField(
+              hint: 'Search by plate number or model...',
+              onChanged: (v) => setState(() => _search = v.trim()),
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  AbmChip(label: 'All', selected: _filter == 'All', onTap: () => setState(() => _filter = 'All')),
+                  const SizedBox(width: AbmTokens.s8),
+                  AbmChip(label: 'With Driver', selected: _filter == 'Assigned', onTap: () => setState(() => _filter = 'Assigned')),
+                  const SizedBox(width: AbmTokens.s8),
+                  AbmChip(label: 'No Driver', selected: _filter == 'Unassigned', onTap: () => setState(() => _filter = 'Unassigned')),
+                ],
+              ),
+            ),
+            const SizedBox(height: AbmTokens.s16),
 
             if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Text('No vehicles match your search filter', style: TextStyle(color: context.colors.textSecondary)),
+              const Padding(
+                padding: EdgeInsets.only(top: AbmTokens.s32),
+                child: AbmEmpty(
+                  icon: LucideIcons.search,
+                  title: 'No vehicles match your search filter',
                 ),
               )
             else
@@ -929,11 +884,11 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                   final isWide = constraints.maxWidth > 700;
                   if (isWide) {
                     return Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
+                      spacing: AbmTokens.s16,
+                      runSpacing: AbmTokens.s16,
                       children: filtered.map((v) {
                         return SizedBox(
-                          width: (constraints.maxWidth - 16) / 2,
+                          width: (constraints.maxWidth - AbmTokens.s16) / 2,
                           child: _buildVehicleCard(context, ref, v, drivers, routes, assignments),
                         );
                       }).toList(),
@@ -942,7 +897,7 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                   return Column(
                     children: filtered.map((v) {
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.only(bottom: AbmTokens.s12),
                         child: _buildVehicleCard(context, ref, v, drivers, routes, assignments),
                       );
                     }).toList(),
@@ -977,17 +932,15 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
 
     final occupancyRate = v.capacity > 0 ? (studentCount / v.capacity).clamp(0.0, 1.0) : 0.0;
     final isFull = studentCount >= v.capacity && v.capacity > 0;
+    final seatColor = isFull ? AbmTokens.danger : AbmTokens.success;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -995,38 +948,40 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Styled Saudi plate badge
+              // Plate badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AbmTokens.s4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br8,
+                  border: Border.all(color: AbmTokens.hairline),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.bus, size: 14, color: _madrasaGreen),
-                    const Gap(6),
+                    const Icon(LucideIcons.bus, size: 14, color: _vehicleAccent),
+                    const SizedBox(width: AbmTokens.s4),
                     Text(
                       v.plateNumber.toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 0.8),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(v.model, style: context.typography.bodyLargeSemiBold, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text('${v.capacity} passenger seats', style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary)),
+                    Text(v.model, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text('${v.capacity} passenger seats', style: AbmType.secondary),
                   ],
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(LucideIcons.moreVertical, size: 18),
+                icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
+                shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+                color: AbmTokens.canvas,
                 onSelected: (action) {
                   if (action == 'edit') {
                     final parent = context.findAncestorStateOfType<_FleetManagementScreenState>();
@@ -1038,45 +993,49 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'assign', child: Text('Assign Driver')),
-                  const PopupMenuItem(value: 'edit', child: Text('Edit Vehicle')),
-                  const PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                  PopupMenuItem(value: 'assign', child: Text('Assign Driver', style: AbmType.body)),
+                  PopupMenuItem(value: 'edit', child: Text('Edit Vehicle', style: AbmType.body)),
+                  PopupMenuItem(value: 'delete', child: Text('Delete', style: AbmType.body.copyWith(color: AbmTokens.danger))),
                 ],
               ),
             ],
           ),
 
-          const Gap(14),
-          const Divider(height: 1),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
+          const AbmHairline(),
+          const SizedBox(height: AbmTokens.s12),
 
-          // Driver & Route Status Rows
+          // Driver status row
           Row(
             children: [
               Expanded(
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: assignedDriver != null ? const Color(0xFF2563EB).withValues(alpha: 0.12) : Colors.grey[200],
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: assignedDriver != null ? _driverAccent.withValues(alpha: 0.12) : AbmTokens.fill,
+                        shape: BoxShape.circle,
+                      ),
                       child: Icon(
                         assignedDriver != null ? LucideIcons.userCheck : LucideIcons.userX,
                         size: 14,
-                        color: assignedDriver != null ? const Color(0xFF2563EB) : Colors.grey,
+                        color: assignedDriver != null ? _driverAccent : AbmTokens.muted,
                       ),
                     ),
-                    const Gap(8),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Assigned Driver', style: TextStyle(fontSize: 10, color: context.colors.textSecondary)),
+                          Text('Assigned Driver', style: AbmType.tiny),
                           Text(
                             assignedDriver?.fullName ?? 'No driver assigned',
-                            style: TextStyle(
-                              fontSize: 12,
+                            style: AbmType.tiny.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: assignedDriver != null ? Colors.black87 : Colors.orange[800],
+                              color: assignedDriver != null ? AbmTokens.ink : AbmTokens.warning,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1087,27 +1046,24 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                   ],
                 ),
               ),
-              TextButton.icon(
+              AbmButton(
+                label: assignedDriver == null ? 'Assign' : 'Change',
+                kind: AbmButtonKind.text,
+                icon: LucideIcons.userCheck,
                 onPressed: () => _showAssignDriverDialog(context, ref, v, drivers),
-                icon: const Icon(LucideIcons.userCheck, size: 13),
-                label: Text(assignedDriver == null ? 'Assign' : 'Change', style: const TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
               ),
             ],
           ),
 
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s8),
 
           // Route info and Occupancy progress
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br8,
+              border: Border.all(color: AbmTokens.hairline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1115,46 +1071,47 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Icon(LucideIcons.mapPin, size: 14, color: Color(0xFF7C3AED)),
-                        const Gap(6),
-                        Text(
-                          assignedRoute != null ? assignedRoute.name : 'Not assigned to route',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: assignedRoute != null ? Colors.black87 : Colors.grey[600],
+                    Flexible(
+                      child: Row(
+                        children: [
+                          const Icon(LucideIcons.mapPin, size: 14, color: _routeAccent),
+                          const SizedBox(width: AbmTokens.s4),
+                          Flexible(
+                            child: Text(
+                              assignedRoute != null ? assignedRoute.name : 'Not assigned to route',
+                              style: AbmType.tiny.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: assignedRoute != null ? AbmTokens.ink : AbmTokens.muted,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: isFull ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7),
-                        borderRadius: BorderRadius.circular(6),
+                        color: seatColor.withValues(alpha: 0.12),
+                        borderRadius: AbmTokens.br8,
                       ),
                       child: Text(
                         '$studentCount / ${v.capacity} Seats',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: isFull ? const Color(0xFFB91C1C) : const Color(0xFF15803D),
-                        ),
+                        style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: seatColor),
                       ),
                     ),
                   ],
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: AbmTokens.brFull,
                   child: LinearProgressIndicator(
                     value: occupancyRate,
                     minHeight: 6,
-                    backgroundColor: Colors.grey[200],
+                    backgroundColor: AbmTokens.hairline,
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      isFull ? const Color(0xFFEF4444) : (occupancyRate > 0.8 ? Colors.amber : _madrasaGreen),
+                      isFull ? AbmTokens.danger : (occupancyRate > 0.8 ? AbmTokens.warning : AbmTokens.brand),
                     ),
                   ),
                 ),
@@ -1172,15 +1129,14 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text('Assign Driver to ${vehicle.plateNumber}'),
+          backgroundColor: AbmTokens.canvas,
+          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+          title: Text('Assign Driver to ${vehicle.plateNumber}', style: AbmType.section),
           content: DropdownButtonFormField<String?>(
             initialValue: selectedId,
-            decoration: InputDecoration(
-              labelText: 'Select Driver',
-              prefixIcon: const Icon(LucideIcons.userCheck, size: 18),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+            style: AbmType.body,
+            dropdownColor: AbmTokens.canvas,
+            decoration: _fleetFieldDecoration(label: 'Select Driver', icon: LucideIcons.userCheck),
             items: [
               const DropdownMenuItem(value: null, child: Text('No Driver (Unassign)')),
               ...drivers.map((d) => DropdownMenuItem(value: d.id, child: Text('${d.fullName} (${d.phone})'))),
@@ -1188,9 +1144,9 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
             onChanged: (v) => setDialogState(() => selectedId = v),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _madrasaGreen),
+            AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+            AbmButton(
+              label: 'Save Driver Assignment',
               onPressed: () async {
                 try {
                   await ref.read(fleetManagementControllerProvider.notifier).assignDriverToVehicle(vehicle.id, selectedId);
@@ -1201,7 +1157,6 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                   }
                 }
               },
-              child: const Text('Save Driver Assignment'),
             ),
           ],
         ),
@@ -1213,13 +1168,18 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Vehicle?'),
-        content: Text('Are you sure you want to delete vehicle "${v.plateNumber}" (${v.model})? Routes using this vehicle will become unassigned.'),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+        title: Text('Delete Vehicle?', style: AbmType.section),
+        content: Text(
+          'Are you sure you want to delete vehicle "${v.plateNumber}" (${v.model})? Routes using this vehicle will become unassigned.',
+          style: AbmType.body,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: 'Delete',
+            danger: true,
             onPressed: () async {
               try {
                 await ref.read(fleetManagementControllerProvider.notifier).deleteVehicle(v.id);
@@ -1230,7 +1190,6 @@ class _VehiclesListTabState extends ConsumerState<_VehiclesListTab> {
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1256,14 +1215,17 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
     final vehiclesAsync = ref.watch(transportVehiclesProvider);
 
     return driversAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(transportDriversProvider),
+      ),
       data: (drivers) {
         if (drivers.isEmpty) {
-          return _FleetEmptyState(
+          return AbmEmpty(
             icon: LucideIcons.userCheck,
             title: 'No registered drivers yet',
-            subtitle: 'Add drivers with valid licensing and contact info to assign them to your fleet.',
+            message: 'Add drivers with valid licensing and contact info to assign them to your fleet.',
             actionLabel: 'Register First Driver',
             onAction: widget.onAdd,
           );
@@ -1278,27 +1240,20 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
         }).toList();
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s32),
           children: [
-            TextField(
+            _FleetSearchField(
+              hint: 'Search drivers by name, phone, or license number...',
               onChanged: (v) => setState(() => _search = v.trim()),
-              decoration: InputDecoration(
-                hintText: 'Search drivers by name, phone, or license number...',
-                prefixIcon: const Icon(LucideIcons.search, size: 18),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              ),
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Text('No drivers match your search', style: TextStyle(color: context.colors.textSecondary)),
+              const Padding(
+                padding: EdgeInsets.only(top: AbmTokens.s32),
+                child: AbmEmpty(
+                  icon: LucideIcons.search,
+                  title: 'No drivers match your search',
                 ),
               )
             else
@@ -1307,11 +1262,11 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
                   final isWide = constraints.maxWidth > 700;
                   if (isWide) {
                     return Wrap(
-                      spacing: 16,
-                      runSpacing: 16,
+                      spacing: AbmTokens.s16,
+                      runSpacing: AbmTokens.s16,
                       children: filtered.map((d) {
                         return SizedBox(
-                          width: (constraints.maxWidth - 16) / 2,
+                          width: (constraints.maxWidth - AbmTokens.s16) / 2,
                           child: _buildDriverCard(context, ref, d, vehicles),
                         );
                       }).toList(),
@@ -1320,7 +1275,7 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
                   return Column(
                     children: filtered.map((d) {
                       return Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.only(bottom: AbmTokens.s12),
                         child: _buildDriverCard(context, ref, d, vehicles),
                       );
                     }).toList(),
@@ -1338,46 +1293,41 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                child: Text(
-                  d.fullName.isNotEmpty ? d.fullName[0].toUpperCase() : 'D',
-                  style: const TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-              const Gap(12),
+              AbmAvatar(name: d.fullName, radius: 22, tint: _driverAccent),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(d.fullName, style: context.typography.bodyLargeSemiBold, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    const Gap(2),
+                    Text(d.fullName, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(LucideIcons.shieldCheck, size: 13, color: Colors.grey),
-                        const Gap(4),
-                        Text('License: ${d.licenseNumber}', style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary)),
+                        const Icon(LucideIcons.shieldCheck, size: 13, color: AbmTokens.muted),
+                        const SizedBox(width: AbmTokens.s4),
+                        Flexible(
+                          child: Text('License: ${d.licenseNumber}',
+                              style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
               PopupMenuButton<String>(
-                icon: const Icon(LucideIcons.moreVertical, size: 18),
+                icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
+                shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+                color: AbmTokens.canvas,
                 onSelected: (action) {
                   if (action == 'edit') {
                     final parent = context.findAncestorStateOfType<_FleetManagementScreenState>();
@@ -1386,70 +1336,51 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
                     _confirmDeleteDriver(context, ref, d);
                   }
                 },
-                itemBuilder: (ctx) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit Profile')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete', style: TextStyle(color: Colors.red))),
+                itemBuilder: (ctx) => [
+                  PopupMenuItem(value: 'edit', child: Text('Edit Profile', style: AbmType.body)),
+                  PopupMenuItem(value: 'delete', child: Text('Delete', style: AbmType.body.copyWith(color: AbmTokens.danger))),
                 ],
               ),
             ],
           ),
 
-          const Gap(12),
-          const Divider(height: 1),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
+          const AbmHairline(),
+          const SizedBox(height: AbmTokens.s12),
 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // Phone with copy button
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
+              AbmPressable(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: d.phone));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('Phone ${d.phone} copied to clipboard')),
                   );
                 },
+                borderRadius: AbmTokens.br8,
+                semanticLabel: 'Copy phone ${d.phone}',
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: AbmTokens.s4),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.phone, size: 14, color: _madrasaGreen),
-                      const Gap(6),
-                      Text(d.phone, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: _madrasaGreen)),
-                      const Gap(4),
-                      const Icon(LucideIcons.copy, size: 12, color: Colors.grey),
+                      const Icon(LucideIcons.phone, size: 14, color: AbmTokens.brand),
+                      const SizedBox(width: AbmTokens.s4),
+                      Text(d.phone, style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: AbmTokens.s4),
+                      const Icon(LucideIcons.copy, size: 12, color: AbmTokens.muted),
                     ],
                   ),
                 ),
               ),
 
-              // Duty status badge
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: assignedVehicle != null ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      assignedVehicle != null ? LucideIcons.bus : LucideIcons.coffee,
-                      size: 12,
-                      color: assignedVehicle != null ? const Color(0xFF15803D) : const Color(0xFFB45309),
-                    ),
-                    const Gap(6),
-                    Text(
-                      assignedVehicle != null ? 'Bus: ${assignedVehicle.plateNumber}' : 'Standby Driver',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: assignedVehicle != null ? const Color(0xFF15803D) : const Color(0xFFB45309),
-                      ),
-                    ),
-                  ],
-                ),
+              // Duty status pill
+              AbmStatusPill(
+                label: assignedVehicle != null ? 'Bus: ${assignedVehicle.plateNumber}' : 'Standby Driver',
+                color: assignedVehicle != null ? AbmTokens.success : AbmTokens.warning,
+                icon: assignedVehicle != null ? LucideIcons.bus : LucideIcons.coffee,
               ),
             ],
           ),
@@ -1462,13 +1393,18 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Driver?'),
-        content: Text('Delete driver "${d.fullName}"? Any vehicle currently driven by this driver will be unassigned.'),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+        title: Text('Delete Driver?', style: AbmType.section),
+        content: Text(
+          'Delete driver "${d.fullName}"? Any vehicle currently driven by this driver will be unassigned.',
+          style: AbmType.body,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: 'Delete',
+            danger: true,
             onPressed: () async {
               try {
                 await ref.read(fleetManagementControllerProvider.notifier).deleteDriver(d.id);
@@ -1479,7 +1415,6 @@ class _DriversListTabState extends ConsumerState<_DriversListTab> {
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1507,14 +1442,17 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
     final assignmentsAsync = ref.watch(transportAssignmentsProvider);
 
     return routesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(transportRoutesProvider),
+      ),
       data: (routes) {
         if (routes.isEmpty) {
-          return _FleetEmptyState(
+          return AbmEmpty(
             icon: LucideIcons.mapPin,
             title: 'No routes created yet',
-            subtitle: 'Map out pickup points, neighborhoods, and assign buses to regular student routes.',
+            message: 'Map out pickup points, neighborhoods, and assign buses to regular student routes.',
             actionLabel: 'Create First Route',
             onAction: widget.onAdd,
           );
@@ -1531,34 +1469,27 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
         }).toList();
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s32),
           children: [
-            TextField(
+            _FleetSearchField(
+              hint: 'Search routes or pickup stations...',
               onChanged: (v) => setState(() => _search = v.trim()),
-              decoration: InputDecoration(
-                hintText: 'Search routes or pickup stations...',
-                prefixIcon: const Icon(LucideIcons.search, size: 18),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              ),
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Text('No routes match your search', style: TextStyle(color: context.colors.textSecondary)),
+              const Padding(
+                padding: EdgeInsets.only(top: AbmTokens.s32),
+                child: AbmEmpty(
+                  icon: LucideIcons.search,
+                  title: 'No routes match your search',
                 ),
               )
             else
               Column(
                 children: filtered.map((r) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.only(bottom: AbmTokens.s12),
                     child: _buildRouteCard(context, ref, r, vehicles, drivers, assignments),
                   );
                 }).toList(),
@@ -1589,14 +1520,11 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 3)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1605,41 +1533,42 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: _routeAccent.withValues(alpha: 0.12),
+                  borderRadius: AbmTokens.br12,
                 ),
-                child: const Icon(LucideIcons.navigation, color: Color(0xFF7C3AED), size: 20),
+                child: const Icon(LucideIcons.navigation, color: _routeAccent, size: 20),
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(r.name, style: context.typography.bodyLargeSemiBold),
-                    Text('${r.pickupPoints.length} pickup points registered',
-                        style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary)),
+                    Text(r.name, style: AbmType.name),
+                    Text('${r.pickupPoints.length} pickup points registered', style: AbmType.secondary),
                   ],
                 ),
               ),
               // Student count badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AbmTokens.s4),
                 decoration: BoxDecoration(
-                  color: _madrasaGreen.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Row(
                   children: [
-                    const Icon(LucideIcons.users, size: 14, color: _madrasaGreen),
-                    const Gap(6),
+                    const Icon(LucideIcons.users, size: 14, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s4),
                     Text('$studentCount Students',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _madrasaGreen)),
+                        style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.brand)),
                   ],
                 ),
               ),
-              const Gap(8),
+              const SizedBox(width: AbmTokens.s8),
               PopupMenuButton<String>(
-                icon: const Icon(LucideIcons.moreVertical, size: 18),
+                icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
+                shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+                color: AbmTokens.canvas,
                 onSelected: (action) {
                   if (action == 'edit') {
                     final parent = context.findAncestorStateOfType<_FleetManagementScreenState>();
@@ -1650,86 +1579,91 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
                     _confirmDeleteRoute(context, ref, r);
                   }
                 },
-                itemBuilder: (ctx) => const [
-                  PopupMenuItem(value: 'assign', child: Text('Assign Vehicle')),
-                  PopupMenuItem(value: 'edit', child: Text('Edit Route')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete Route', style: TextStyle(color: Colors.red))),
+                itemBuilder: (ctx) => [
+                  PopupMenuItem(value: 'assign', child: Text('Assign Vehicle', style: AbmType.body)),
+                  PopupMenuItem(value: 'edit', child: Text('Edit Route', style: AbmType.body)),
+                  PopupMenuItem(value: 'delete', child: Text('Delete Route', style: AbmType.body.copyWith(color: AbmTokens.danger))),
                 ],
               ),
             ],
           ),
 
-          const Gap(14),
+          const SizedBox(height: AbmTokens.s12),
 
           // Vehicle & Driver Info Pill
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br8,
+              border: Border.all(color: AbmTokens.hairline),
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.bus, size: 16, color: Color(0xFF2563EB)),
-                const Gap(8),
+                const Icon(LucideIcons.bus, size: 16, color: _driverAccent),
+                const SizedBox(width: AbmTokens.s8),
                 Expanded(
                   child: Text(
                     assignedVehicle != null
                         ? '${assignedVehicle.plateNumber} (${assignedVehicle.model}) · Driver: ${assignedDriver?.fullName ?? "Unassigned"}'
                         : 'No bus assigned to this route',
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: AbmType.tiny.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: assignedVehicle != null ? Colors.black87 : Colors.orange[800],
+                      color: assignedVehicle != null ? AbmTokens.ink : AbmTokens.warning,
                     ),
                   ),
                 ),
-                TextButton.icon(
+                AbmButton(
+                  label: assignedVehicle == null ? 'Assign Bus' : 'Change',
+                  kind: AbmButtonKind.text,
+                  icon: LucideIcons.bus,
                   onPressed: () => _showAssignVehicleDialog(context, ref, r, vehicles),
-                  icon: const Icon(LucideIcons.bus, size: 13),
-                  label: Text(assignedVehicle == null ? 'Assign Bus' : 'Change', style: const TextStyle(fontSize: 12)),
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                 ),
               ],
             ),
           ),
 
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
 
           // Pickup points timeline / chips
           if (r.pickupPoints.isNotEmpty) ...[
-            const Text('Pickup Stations Sequence:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-            const Gap(6),
+            Text('Pickup Stations Sequence:',
+                style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.muted)),
+            const SizedBox(height: AbmTokens.s8),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (int i = 0; i < r.pickupPoints.length; i++) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.grey.shade300),
+                      color: AbmTokens.canvas,
+                      borderRadius: AbmTokens.br8,
+                      border: Border.all(color: AbmTokens.hairline),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircleAvatar(
-                          radius: 8,
-                          backgroundColor: const Color(0xFF7C3AED).withValues(alpha: 0.15),
+                        Container(
+                          width: 16,
+                          height: 16,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _routeAccent.withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
                           child: Text('${i + 1}',
-                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED))),
+                              style: AbmType.tiny.copyWith(color: _routeAccent, fontWeight: FontWeight.w700, height: 1)),
                         ),
-                        const Gap(6),
-                        Text(r.pickupPoints[i], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+                        const SizedBox(width: AbmTokens.s4),
+                        Text(r.pickupPoints[i], style: AbmType.tiny.copyWith(color: AbmTokens.ink)),
                       ],
                     ),
                   ),
                   if (i < r.pickupPoints.length - 1)
-                    const Icon(LucideIcons.arrowRight, size: 12, color: Colors.grey),
+                    const Icon(LucideIcons.arrowRight, size: 12, color: AbmTokens.muted),
                 ],
               ],
             ),
@@ -1745,15 +1679,14 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          title: Text('Assign Bus to ${route.name}'),
+          backgroundColor: AbmTokens.canvas,
+          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+          title: Text('Assign Bus to ${route.name}', style: AbmType.section),
           content: DropdownButtonFormField<String?>(
             initialValue: selectedId,
-            decoration: InputDecoration(
-              labelText: 'Select Vehicle',
-              prefixIcon: const Icon(LucideIcons.bus, size: 18),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
+            style: AbmType.body,
+            dropdownColor: AbmTokens.canvas,
+            decoration: _fleetFieldDecoration(label: 'Select Vehicle', icon: LucideIcons.bus),
             items: [
               const DropdownMenuItem(value: null, child: Text('No Vehicle (Unassigned)')),
               ...vehicles.map((v) => DropdownMenuItem(
@@ -1764,9 +1697,9 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
             onChanged: (v) => setDialogState(() => selectedId = v),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _madrasaGreen),
+            AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+            AbmButton(
+              label: 'Save Vehicle Assignment',
               onPressed: () async {
                 try {
                   await ref.read(fleetManagementControllerProvider.notifier).assignVehicleToRoute(route.id, selectedId);
@@ -1777,7 +1710,6 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
                   }
                 }
               },
-              child: const Text('Save Vehicle Assignment'),
             ),
           ],
         ),
@@ -1789,13 +1721,18 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete Route?'),
-        content: Text('Delete route "${r.name}"? All student transit assignments under this route will be removed.'),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+        title: Text('Delete Route?', style: AbmType.section),
+        content: Text(
+          'Delete route "${r.name}"? All student transit assignments under this route will be removed.',
+          style: AbmType.body,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: 'Delete',
+            danger: true,
             onPressed: () async {
               try {
                 await ref.read(fleetManagementControllerProvider.notifier).deleteRoute(r.id);
@@ -1806,7 +1743,6 @@ class _RoutesListTabState extends ConsumerState<_RoutesListTab> {
                 }
               }
             },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1833,14 +1769,17 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
     final routesAsync = ref.watch(transportRoutesProvider);
 
     return assignmentsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(transportAssignmentsProvider),
+      ),
       data: (assignments) {
         if (assignments.isEmpty) {
-          return _FleetEmptyState(
+          return AbmEmpty(
             icon: LucideIcons.users,
             title: 'No students assigned to transport',
-            subtitle: 'Assign registered students who requested transportation to designated routes.',
+            message: 'Assign registered students who requested transportation to designated routes.',
             actionLabel: 'Assign Student to Route',
             onAction: widget.onAssign,
           );
@@ -1865,37 +1804,25 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
         }).toList();
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s32),
           children: [
             // Filter Toolbar
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: _FleetSearchField(
+                    hint: 'Search by student name, admission number, or grade...',
                     onChanged: (v) => setState(() => _search = v.trim()),
-                    decoration: InputDecoration(
-                      hintText: 'Search by student name, admission number, or grade...',
-                      prefixIcon: const Icon(LucideIcons.search, size: 18),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    ),
                   ),
                 ),
-                const Gap(12),
+                const SizedBox(width: AbmTokens.s12),
                 SizedBox(
                   width: 220,
                   child: DropdownButtonFormField<String?>(
                     initialValue: _selectedRouteId,
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: context.colors.border)),
-                    ),
+                    style: AbmType.body,
+                    dropdownColor: AbmTokens.canvas,
+                    decoration: _fleetFieldDecoration(),
                     items: [
                       const DropdownMenuItem(value: null, child: Text('All Routes')),
                       ...routes.map((r) => DropdownMenuItem(value: r.id, child: Text(r.name, overflow: TextOverflow.ellipsis))),
@@ -1905,20 +1832,21 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
                 ),
               ],
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: Center(
-                  child: Text('No students match your filter criteria', style: TextStyle(color: context.colors.textSecondary)),
+              const Padding(
+                padding: EdgeInsets.only(top: AbmTokens.s32),
+                child: AbmEmpty(
+                  icon: LucideIcons.search,
+                  title: 'No students match your filter criteria',
                 ),
               )
             else
               Column(
                 children: filtered.map((a) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.only(bottom: AbmTokens.s8),
                     child: _buildStudentRow(context, ref, a, routes),
                   );
                 }).toList(),
@@ -1954,42 +1882,35 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: _madrasaGreen.withValues(alpha: 0.12),
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : 'S',
-              style: const TextStyle(color: _madrasaGreen, fontWeight: FontWeight.bold),
-            ),
-          ),
-          const Gap(14),
+          AbmAvatar(name: name, radius: 20, tint: AbmTokens.brand),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: context.typography.bodyMediumSemiBold),
-                const Gap(2),
+                Text(name, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 2),
                 Row(
                   children: [
                     if (admNo.isNotEmpty) ...[
-                      Text('Adm: $admNo', style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary)),
-                      const Text(' · ', style: TextStyle(color: Colors.grey)),
+                      Text('Adm: $admNo', style: AbmType.secondary),
+                      Text(' · ', style: AbmType.secondary),
                     ],
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 1),
                       decoration: BoxDecoration(
-                        color: Colors.grey.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
+                        color: AbmTokens.fill,
+                        borderRadius: AbmTokens.br8,
                       ),
                       child: Text(grade.isNotEmpty ? grade : 'Grade N/A',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -2001,31 +1922,32 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AbmTokens.s4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7C3AED).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(6),
+                  color: _routeAccent.withValues(alpha: 0.12),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(LucideIcons.mapPin, size: 12, color: Color(0xFF7C3AED)),
-                    const Gap(4),
-                    Text(routeName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED))),
+                    const Icon(LucideIcons.mapPin, size: 12, color: _routeAccent),
+                    const SizedBox(width: AbmTokens.s4),
+                    Text(routeName, style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: _routeAccent)),
                   ],
                 ),
               ),
               if (busPlate != null) ...[
-                const Gap(3),
-                Text('Bus: $busPlate', style: TextStyle(fontSize: 11, color: Colors.grey[600], fontWeight: FontWeight.w500)),
+                const SizedBox(height: 3),
+                Text('Bus: $busPlate', style: AbmType.tiny),
               ],
             ],
           ),
-          const Gap(10),
-          IconButton(
-            icon: const Icon(LucideIcons.userMinus, color: Colors.red, size: 18),
+          const SizedBox(width: AbmTokens.s8),
+          AbmIconButton(
+            icon: LucideIcons.userMinus,
             tooltip: 'Remove from transport',
-            onPressed: () {
+            color: AbmTokens.danger,
+            onTap: () {
               if (studentId != null) {
                 _confirmRemoveStudent(context, ref, studentId, name);
               }
@@ -2040,13 +1962,15 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Remove Student from Transport?'),
-        content: Text('Remove "$studentName" from their assigned transport route?'),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+        title: Text('Remove Student from Transport?', style: AbmType.section),
+        content: Text('Remove "$studentName" from their assigned transport route?', style: AbmType.body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: 'Remove',
+            danger: true,
             onPressed: () async {
               try {
                 await ref.read(fleetManagementControllerProvider.notifier).removeStudent(studentId);
@@ -2057,7 +1981,6 @@ class _StudentAssignmentListTabState extends ConsumerState<_StudentAssignmentLis
                 }
               }
             },
-            child: const Text('Remove', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -2079,19 +2002,20 @@ class _AssignStudentDialog extends ConsumerWidget {
 
     return StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
         title: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AbmTokens.s8),
               decoration: BoxDecoration(
-                color: _madrasaGreen.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br8,
               ),
-              child: const Icon(LucideIcons.userPlus, color: _madrasaGreen, size: 20),
+              child: const Icon(LucideIcons.userPlus, color: AbmTokens.brand, size: 20),
             ),
-            const Gap(12),
-            const Text('Assign Student to Route', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const SizedBox(width: AbmTokens.s12),
+            Text('Assign Student to Route', style: AbmType.section),
           ],
         ),
         content: SizedBox(
@@ -2100,28 +2024,28 @@ class _AssignStudentDialog extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('1. Filter & Select Student', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              const Gap(8),
+              _fieldLabel('1. Filter & Select Student'),
+              const SizedBox(height: AbmTokens.s8),
               studentsAsync.when(
-                loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
-                error: (e, _) => Text(friendlyErrorMessage(e)),
+                loading: () => const Center(child: Padding(padding: EdgeInsets.all(AbmTokens.s12), child: CircularProgressIndicator())),
+                error: (e, _) => Text(friendlyErrorMessage(e), style: AbmType.secondary),
                 data: (allStudents) {
                   if (allStudents.isEmpty) {
                     return Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(AbmTokens.s12),
                       decoration: BoxDecoration(
-                        color: Colors.amber.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                        color: AbmTokens.warningSoft,
+                        borderRadius: AbmTokens.br8,
+                        border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(LucideIcons.info, color: Colors.amber, size: 18),
-                          Gap(10),
+                          const Icon(LucideIcons.info, color: AbmTokens.warning, size: 18),
+                          const SizedBox(width: AbmTokens.s8),
                           Expanded(
                             child: Text(
                               'All students who requested transportation have already been assigned to routes.',
-                              style: TextStyle(fontSize: 12),
+                              style: AbmType.secondary,
                             ),
                           ),
                         ],
@@ -2142,12 +2066,9 @@ class _AssignStudentDialog extends ConsumerWidget {
                     children: [
                       DropdownButtonFormField<String?>(
                         initialValue: selectedClass,
-                        decoration: InputDecoration(
-                          labelText: 'Filter by Class/Grade',
-                          prefixIcon: const Icon(LucideIcons.filter, size: 16),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
+                        style: AbmType.body,
+                        dropdownColor: AbmTokens.canvas,
+                        decoration: _fleetFieldDecoration(label: 'Filter by Class/Grade', icon: LucideIcons.filter),
                         items: [
                           const DropdownMenuItem(value: null, child: Text('All Enrolled Classes')),
                           ...classes.map((c) => DropdownMenuItem(value: c, child: Text(c))),
@@ -2157,15 +2078,12 @@ class _AssignStudentDialog extends ConsumerWidget {
                           selectedStudentId = null;
                         }),
                       ),
-                      const Gap(10),
+                      const SizedBox(height: AbmTokens.s8),
                       DropdownButtonFormField<String?>(
                         initialValue: selectedStudentId,
-                        decoration: InputDecoration(
-                          labelText: 'Select Student *',
-                          prefixIcon: const Icon(LucideIcons.user, size: 16),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        ),
+                        style: AbmType.body,
+                        dropdownColor: AbmTokens.canvas,
+                        decoration: _fleetFieldDecoration(label: 'Select Student *', icon: LucideIcons.user),
                         items: filteredStudents.map((s) {
                           final id = s['_id'] as String;
                           final name = s['fullName'] as String? ?? 'Unknown';
@@ -2182,24 +2100,22 @@ class _AssignStudentDialog extends ConsumerWidget {
                   );
                 },
               ),
-              const Gap(16),
-              const Text('2. Select Destination Route', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s16),
+              _fieldLabel('2. Select Destination Route'),
+              const SizedBox(height: AbmTokens.s8),
               routesAsync.when(
-                loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
-                error: (e, _) => Text(friendlyErrorMessage(e)),
+                loading: () => const Center(child: Padding(padding: EdgeInsets.all(AbmTokens.s12), child: CircularProgressIndicator())),
+                error: (e, _) => Text(friendlyErrorMessage(e), style: AbmType.secondary),
                 data: (routes) {
                   if (routes.isEmpty) {
-                    return const Text('No routes created yet. Create a route first.', style: TextStyle(color: Colors.red));
+                    return Text('No routes created yet. Create a route first.',
+                        style: AbmType.secondary.copyWith(color: AbmTokens.danger));
                   }
                   return DropdownButtonFormField<String>(
                     initialValue: selectedRouteId,
-                    decoration: InputDecoration(
-                      labelText: 'Transit Route *',
-                      prefixIcon: const Icon(LucideIcons.mapPin, size: 16),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    ),
+                    style: AbmType.body,
+                    dropdownColor: AbmTokens.canvas,
+                    decoration: _fleetFieldDecoration(label: 'Transit Route *', icon: LucideIcons.mapPin),
                     items: routes.map((r) {
                       return DropdownMenuItem(value: r.id, child: Text('${r.name} (${r.pickupPoints.length} stops)'));
                     }).toList(),
@@ -2210,15 +2126,11 @@ class _AssignStudentDialog extends ConsumerWidget {
             ],
           ),
         ),
-        actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        actionsPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: _madrasaGreen,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            ),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(
+            label: 'Confirm Assignment',
             onPressed: selectedStudentId != null && selectedRouteId != null
                 ? () async {
                     try {
@@ -2242,7 +2154,6 @@ class _AssignStudentDialog extends ConsumerWidget {
                     }
                   }
                 : null,
-            child: const Text('Confirm Assignment'),
           ),
         ],
       ),
@@ -2251,6 +2162,76 @@ class _AssignStudentDialog extends ConsumerWidget {
 }
 
 // ── UI Helpers & Subwidgets ───────────────────────────────────────────────────
+
+/// Token search field used across the fleet tabs.
+class _FleetSearchField extends StatelessWidget {
+  const _FleetSearchField({required this.hint, required this.onChanged});
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+      child: TextField(
+        onChanged: onChanged,
+        style: AbmType.body,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: hint,
+          hintStyle: AbmType.secondary,
+          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: 12),
+        ),
+      ),
+    );
+  }
+}
+
+/// A numbered, deletable pickup-stop chip for the route dialog.
+class _StopChip extends StatelessWidget {
+  const _StopChip({required this.index, required this.label, required this.onDelete});
+  final int index;
+  final String label;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
+      decoration: BoxDecoration(
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br8,
+        border: Border.all(color: AbmTokens.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AbmTokens.brandSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Text('${index + 1}',
+                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700, height: 1)),
+          ),
+          const SizedBox(width: AbmTokens.s8),
+          Text(label, style: AbmType.tiny.copyWith(color: AbmTokens.ink)),
+          const SizedBox(width: AbmTokens.s4),
+          GestureDetector(
+            onTap: onDelete,
+            child: const Icon(LucideIcons.x, size: 14, color: AbmTokens.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _FleetKpiCard extends StatelessWidget {
   const _FleetKpiCard({
@@ -2272,14 +2253,11 @@ class _FleetKpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 6, offset: const Offset(0, 2)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2289,29 +2267,27 @@ class _FleetKpiCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                padding: const EdgeInsets.all(AbmTokens.s8),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
                 child: Icon(icon, color: color, size: 16),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(999),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                  decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: AbmTokens.brFull),
+                  child: Text(badge,
+                      style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
-                child: Text(badge, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
               ),
             ],
           ),
-          const Gap(8),
-          Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.1)),
-          const Gap(2),
-          Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: context.colors.textSecondary)),
-          const Gap(1),
-          Text(subtext, style: TextStyle(fontSize: 10, color: context.colors.textSecondary)),
+          const SizedBox(height: AbmTokens.s8),
+          Text(value, style: AbmType.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
+          Text(title, style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 1),
+          Text(subtext, style: AbmType.tiny, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -2326,77 +2302,16 @@ class _TabCounterBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
       decoration: BoxDecoration(
-        color: isSelected ? Colors.white.withValues(alpha: 0.25) : Colors.grey.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(999),
+        color: isSelected ? AbmTokens.onBrand.withValues(alpha: 0.25) : AbmTokens.fill,
+        borderRadius: AbmTokens.brFull,
       ),
       child: Text(
         '$count',
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: isSelected ? Colors.white : Colors.grey[700],
-        ),
-      ),
-    );
-  }
-}
-
-class _FleetEmptyState extends StatelessWidget {
-  const _FleetEmptyState({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.actionLabel,
-    required this.onAction,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String actionLabel;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _madrasaGreen.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 36, color: _madrasaGreen),
-            ),
-            const Gap(12),
-            Text(title, style: context.typography.bodyLargeSemiBold.copyWith(fontSize: 16), textAlign: TextAlign.center),
-            const Gap(6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
-              ),
-            ),
-            const Gap(16),
-            FilledButton.icon(
-              onPressed: onAction,
-              icon: const Icon(LucideIcons.plus, size: 15),
-              label: Text(actionLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              style: FilledButton.styleFrom(
-                backgroundColor: _madrasaGreen,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-            ),
-          ],
+        style: AbmType.tiny.copyWith(
+          fontWeight: FontWeight.w700,
+          color: isSelected ? AbmTokens.onBrand : AbmTokens.muted,
         ),
       ),
     );

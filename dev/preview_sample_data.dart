@@ -1110,3 +1110,562 @@ Map<String, dynamic> sampleStaffCheckin() {
     'records': records,
   };
 }
+
+// ── Phase-5 Section E admin screens (preview-only) ─────────────────────────────
+// Each helper below mirrors exactly one screen's repository/model parsing (see
+// the source noted on each), so the screen renders the fixture without error.
+// Ids/names reuse kSampleStudents where a record refers to a student. Dates sit
+// around 2026-12 (today = 2026-12-24, Thursday).
+
+// ── Teachers ───────────────────────────────────────────────────────────────────
+/// One TeacherModel map (mirrors TeacherModel.fromJson in
+/// features/teachers/domain/teacher_model.dart).
+Map<String, dynamic> _teacher(
+  String id,
+  String employeeId,
+  String fullName,
+  String title,
+  String specialty, {
+  required List<String> subjects,
+  required List<String> classes,
+  required List<String> shift,
+  double monthlySalary = 6000,
+  bool isActive = true,
+  String teacherType = 'Teacher',
+  String nationality = 'India',
+  List<Map<String, dynamic>> schedule = const [],
+}) =>
+    {
+      '_id': id,
+      'employeeId': employeeId,
+      'fullName': fullName,
+      'title': title,
+      'phone': '+966 50 000 0000',
+      'email': '${employeeId.toLowerCase()}@demo.abm',
+      'specialty': specialty,
+      'joinedDate': '2024-06-01T00:00:00.000Z',
+      'monthlySalary': monthlySalary,
+      'subjects': subjects,
+      'classes': classes,
+      'schedule': schedule,
+      'photoUrl': null,
+      'isActive': isActive,
+      'instituteId': 'inst_demo',
+      'whatsappNumber': '+966 50 000 0000',
+      'nationality': nationality,
+      'motherTongue': 'Malayalam',
+      'qualificationIslamic': 'Aalim Course',
+      'qualificationAcademics': 'B.A.',
+      'shift': shift,
+      'teacherType': teacherType,
+    };
+
+/// One TeacherScheduleEntry map (day, startTime, endTime, className, subject, room).
+Map<String, dynamic> _scheduleEntry(
+        String day, String start, String end, String className, String subject,
+        {String room = ''}) =>
+    {
+      'day': day,
+      'startTime': start,
+      'endTime': end,
+      'className': className,
+      'subject': subject,
+      'room': room,
+    };
+
+/// GET /teachers → bare list (teacherListProvider) / envelope (TeacherDirectory,
+/// when `page` is present). A Head Master, active + one inactive, Shift-1 /
+/// Shift-2 / dual-shift, some with subjects + classes.
+final List<Map<String, dynamic>> kSampleTeachers = [
+  _teacher('tch_01', 'EMP-001', 'Ustadh Ibrahim al-Hafiz', 'Head Master',
+      'Administration & Hifz',
+      subjects: ['Hifz', 'Tajweed'],
+      classes: ['Hifz 1', 'Hifz 2'],
+      shift: ['Shift-1'],
+      monthlySalary: 12000,
+      teacherType: 'Head Master',
+      schedule: [
+        _scheduleEntry('Sunday', '08:00', '08:45', 'Hifz 1', 'Hifz', room: 'Room 2'),
+        _scheduleEntry('Sunday', '08:50', '09:35', 'Hifz 2', 'Revision', room: 'Room 5'),
+      ]),
+  _teacher('tch_02', 'EMP-002', 'Ustadh Yusuf Rahman', 'Senior Hifz Teacher',
+      'Hifz & Tajweed',
+      subjects: ['Hifz', 'Tajweed'],
+      classes: ['Hifz 1', 'Hifz 2'],
+      shift: ['Shift-1'],
+      monthlySalary: 8000,
+      schedule: [
+        _scheduleEntry('Sunday', '09:40', '10:25', 'Hifz 1', 'Tajweed', room: 'Room 2'),
+        _scheduleEntry('Monday', '08:00', '08:45', 'Hifz 2', 'Hifz', room: 'Room 5'),
+        _scheduleEntry('Monday', '08:50', '09:35', 'Hifz 1', 'Hifz', room: 'Room 2'),
+      ]),
+  _teacher('tch_03', 'EMP-003', 'Ustadha Maryam Noor', 'Nazirah Teacher',
+      'Nazirah & Adab',
+      subjects: ['Nazirah', 'Duʿāʾ & Adab'],
+      classes: ['Nazirah 1'],
+      shift: ['Shift-2'],
+      monthlySalary: 7000,
+      nationality: 'India'),
+  _teacher('tch_04', 'EMP-004', 'Ustadha Khadijah Suleiman al-Ansariyyah',
+      'Nazirah & Arabic Teacher', 'Arabic Language',
+      subjects: ['Arabic', 'Nazirah'],
+      classes: ['Nazirah 1', 'Nazirah 2'],
+      shift: ['Shift-1', 'Shift-2'],
+      monthlySalary: 9000),
+  _teacher('tch_05', 'EMP-005', 'Ustadh Bilal Haq', 'Relief Teacher',
+      'Fiqh & Islamic Studies',
+      subjects: ['Fiqh'],
+      classes: ['Hifz 2'],
+      shift: ['Shift-1'],
+      monthlySalary: 6500,
+      isActive: false),
+];
+
+/// Paged envelope ({data,total,page,totalPages,hasMore}) for TeacherDirectory.
+Map<String, dynamic> sampleTeachersPaged() => {
+      'data': kSampleTeachers,
+      'total': kSampleTeachers.length,
+      'page': 1,
+      'totalPages': 1,
+      'hasMore': false,
+    };
+
+/// GET `/teachers/<id>/schedule` → a small list of TeacherScheduleEntry. (The
+/// shipped app reads the schedule embedded in each TeacherModel; this is here
+/// for completeness so the path is never a bare 404.)
+List<Map<String, dynamic>> sampleTeacherScheduleEntries() => [
+      _scheduleEntry('Sunday', '08:00', '08:45', 'Hifz 1', 'Hifz', room: 'Room 2'),
+      _scheduleEntry('Sunday', '08:50', '09:35', 'Hifz 2', 'Revision', room: 'Room 5'),
+      _scheduleEntry('Monday', '08:00', '08:45', 'Hifz 1', 'Tajweed', room: 'Room 2'),
+    ];
+
+// ── User management (role assignment) ───────────────────────────────────────────
+/// GET /admin/users → bare list of AdminUser (features/user_admin). `id`,
+/// `username`, `role`, `createdAt` (parseable) required; `instituteId` optional.
+/// Roles use AppRoles labels; one global (Super Admin, no institute).
+List<Map<String, dynamic>> sampleAdminUsers() => [
+      {'id': 'usr_01', 'username': 'superadmin', 'role': 'Super Admin', 'createdAt': '2024-06-01T09:00:00.000Z'},
+      {'id': 'usr_02', 'username': 'principal.demo', 'role': 'Principal', 'createdAt': '2024-07-12T09:00:00.000Z', 'instituteId': 'inst_demo'},
+      {'id': 'usr_03', 'username': 'ibrahim.hifz', 'role': 'Teacher', 'createdAt': '2024-08-01T09:00:00.000Z', 'instituteId': 'inst_demo'},
+      {'id': 'usr_04', 'username': 'accounts.demo', 'role': 'Treasurer', 'createdAt': '2024-09-03T09:00:00.000Z', 'instituteId': 'inst_demo'},
+      {'id': 'usr_05', 'username': 'office.falah', 'role': 'Staff', 'createdAt': '2025-01-15T09:00:00.000Z', 'instituteId': 'inst_demo_2'},
+      {'id': 'usr_06', 'username': 'headmaster.demo', 'role': 'Head Master', 'createdAt': '2024-06-20T09:00:00.000Z', 'instituteId': 'inst_demo'},
+    ];
+
+/// GET /roles → bare list of { name } (AdminService.getRoles reads `role['name']`).
+/// A few custom roles beyond AppRoles.coreRoles (the screen merges + dedupes).
+List<Map<String, dynamic>> sampleRoles() => [
+      {'name': 'Office Admin', 'key': 'office_admin', 'permissions': <String>[]},
+      {'name': 'Organisation Bearer', 'key': 'org_bearer', 'permissions': <String>[]},
+      {'name': 'Accountant', 'key': 'accountant', 'permissions': <String>[]},
+    ];
+
+// ── Student schedule (student dashboard "Today's Timetable") ─────────────────────
+/// GET /student/schedule → { periods: [StudentPeriod] } (planner_repository
+/// getStudentSchedule; StudentPeriod in timetable/domain/planning_models.dart).
+/// A day of periods for 2026-12-24.
+Map<String, dynamic> sampleStudentDaySchedule() {
+  const date = '2026-12-24T00:00:00.000Z';
+  Map<String, dynamic> period(int p, String subject, String teacher,
+          String start, String end, String room,
+          {String status = 'Published'}) =>
+      {
+        'id': 'sp_$p',
+        'date': date,
+        'classroomName': 'Hifz 1',
+        'period': p,
+        'subjectName': subject,
+        'teacherName': teacher,
+        'startTime': start,
+        'endTime': end,
+        'room': room,
+        'status': status,
+      };
+  return {
+    'periods': [
+      period(1, 'Hifz — New Sabaq', 'Ustadh Ibrahim al-Hafiz', '08:00', '08:45', 'Room 2'),
+      period(2, 'Tajweed', 'Ustadh Yusuf Rahman', '08:50', '09:35', 'Room 2'),
+      period(3, 'Revision (Manzil)', 'Ustadh Ibrahim al-Hafiz', '09:40', '10:25', 'Room 2'),
+      period(4, 'Arabic', 'Ustadha Khadijah Suleiman al-Ansariyyah', '10:45', '11:30', 'Room 4'),
+      period(5, 'Fiqh', 'Ustadh Bilal Haq', '11:35', '12:20', 'Room 4', status: 'Cancelled'),
+    ],
+  };
+}
+
+// ── Attendance reports (attendance_report_screen) ───────────────────────────────
+// The report list providers hit `/attendance/report` (students) and
+// `/attendance/teacher-report` (teachers) — NOT `/attendance` (that is the
+// attendance-MARK screen, mocked by sampleAttendance()). The drill-downs hit
+// `/attendance/student-report/<id>` and `/attendance/teacher-report/<id>`.
+
+/// GET /attendance/report (type=student). One map that serves both the day-wise
+/// view (classroom rows carry a `students` list with `status`) and the monthly
+/// view (`summary` aggregates + `studentSummary` + `counts`). Keys mirror
+/// _attendanceReportProvider consumers in attendance_report_screen.dart.
+Map<String, dynamic> sampleStudentAttendanceReport() {
+  const today = '2026-12-24T00:00:00.000Z';
+  List<Map<String, dynamic>> days(int present, int absent, int late) {
+    // A short per-day history (used by the classroom "Date Breakdown" + drill-down).
+    final out = <Map<String, dynamic>>[];
+    const dates = [
+      '2026-12-24', '2026-12-23', '2026-12-22', '2026-12-21', '2026-12-20'
+    ];
+    for (var i = 0; i < dates.length; i++) {
+      final status = i == 2 && late > 0
+          ? 'Late'
+          : (i == 3 && absent > 0 ? 'Absent' : 'Present');
+      out.add({'date': '${dates[i]}T00:00:00.000Z', 'status': status});
+    }
+    return out;
+  }
+
+  Map<String, dynamic> stu(String id, String name, String adm, String contact,
+          String status, int present, int absent, int late) =>
+      {
+        '_id': id,
+        'studentId': adm,
+        'admissionNumber': adm,
+        'fullName': name,
+        'grade': 'Hifz 1',
+        'classroom': 'Hifz 1',
+        'shift': 'Shift-1',
+        'parentContact': contact,
+        'status': status,
+        'remarks': status == 'Absent' ? 'No intimation' : '',
+        'present': present,
+        'absent': absent,
+        'late': late,
+        'total': present + absent + late,
+        'rate': ((present / (present + absent + late)) * 100).round(),
+        'days': days(present, absent, late),
+      };
+
+  final hifz1Students = [
+    stu('stu_demo_01', 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari', 'ABM-1001',
+        '+966 50 123 4567', 'Present', 21, 1, 0),
+    stu('stu_demo_03', 'Bilal Khan', 'ABM-1003', '+91 90000 10003', 'Absent', 16, 5, 1),
+    stu('stu_demo_07', 'Ismail Haq', 'ABM-1007', '+91 90000 10007', 'Late', 18, 2, 2),
+    stu('stu_demo_11', 'Umar Faruq', 'ABM-1011', '+91 90000 10011', 'Present', 20, 1, 1),
+  ];
+  final naz2Students = [
+    stu('stu_demo_02', 'عائشة بنت إبراهيم', 'ABM-1002', '+966 50 765 4321', 'Present', 22, 0, 0),
+    stu('stu_demo_06', 'Maryam Noor', 'ABM-1006', '+91 90000 10006', 'Present', 19, 2, 1),
+  ];
+
+  Map<String, dynamic> classroom(String name, String shift,
+      List<Map<String, dynamic>> students) {
+    final present = students.where((s) => s['status'] == 'Present').length;
+    final late = students.where((s) => s['status'] == 'Late').length;
+    final absent = students.where((s) => s['status'] == 'Absent').length;
+    final total = students.length;
+    return {
+      'classroom': name,
+      'shift': shift,
+      'present': present,
+      'absent': absent,
+      'late': late,
+      'total': total,
+      'rate': total > 0 ? (((present + late) / total) * 100).round() : 0,
+      'isMarked': true,
+      'students': students,
+    };
+  }
+
+  final summary = [
+    classroom('Hifz 1', 'Shift-1', hifz1Students),
+    classroom('Nazirah 2', 'Shift-2', naz2Students),
+  ];
+
+  // Per-student monthly rows (classroom sheet "Monthly Totals").
+  final studentSummary = [...hifz1Students, ...naz2Students];
+
+  final totalPresent = summary.fold<int>(0, (a, c) => a + (c['present'] as int));
+  final totalAbsent = summary.fold<int>(0, (a, c) => a + (c['absent'] as int));
+  final totalLate = summary.fold<int>(0, (a, c) => a + (c['late'] as int));
+  final totalRecords = totalPresent + totalAbsent + totalLate;
+
+  return {
+    'date': today,
+    'summary': summary,
+    'studentSummary': studentSummary,
+    'counts': {
+      'total': totalRecords,
+      'present': totalPresent,
+      'absent': totalAbsent,
+      'late': totalLate,
+      'rate': totalRecords > 0
+          ? (((totalPresent + totalLate) / totalRecords) * 100).round()
+          : 0,
+    },
+    'totalRecords': totalRecords,
+    'instituteWorkingDays': 22,
+  };
+}
+
+/// GET /attendance/teacher-report (type=teacher). One map serving both the
+/// day-wise view (`teachers` list, read via _stateOf → status/isScheduled) and
+/// the monthly view (`summary` list of per-teacher aggregates).
+Map<String, dynamic> sampleTeacherAttendanceReport() {
+  Map<String, dynamic> dayRow(String id, String emp, String name, String status,
+          {String? checkInAt,
+          List<String> shifts = const ['Shift-1'],
+          List<String> classes = const [],
+          List<String> subjects = const [],
+          String remarks = ''}) =>
+      {
+        '_id': id,
+        'employeeId': emp,
+        'fullName': name,
+        'status': status,
+        'isScheduled': true,
+        'shifts': shifts,
+        'classes': classes,
+        'subjects': subjects,
+        'checkInAt': ?checkInAt,
+        'verificationMethod': checkInAt != null ? 'Biometric' : null,
+        'remarks': remarks,
+      };
+
+  Map<String, dynamic> monthRow(String id, String emp, String name,
+          int present, int late, int absent, int total,
+          {List<String> shifts = const ['Shift-1'],
+          List<String> classes = const [],
+          List<String> subjects = const []}) =>
+      {
+        '_id': id,
+        'employeeId': emp,
+        'fullName': name,
+        'present': present,
+        'late': late,
+        'absent': absent,
+        'total': total,
+        'rate': total > 0 ? ((present / total) * 100).round() : 0,
+        'shifts': shifts,
+        'classes': classes,
+        'subjects': subjects,
+      };
+
+  return {
+    'teachers': [
+      dayRow('tch_01', 'EMP-001', 'Ustadh Ibrahim al-Hafiz', 'Present',
+          checkInAt: '2026-12-24T08:02:00.000Z',
+          classes: ['Hifz 1', 'Hifz 2'], subjects: ['Hifz', 'Tajweed']),
+      dayRow('tch_02', 'EMP-002', 'Ustadh Yusuf Rahman', 'Late',
+          checkInAt: '2026-12-24T08:24:00.000Z',
+          classes: ['Hifz 1', 'Hifz 2'], subjects: ['Hifz', 'Tajweed'],
+          remarks: 'Traffic on the ring road.'),
+      dayRow('tch_03', 'EMP-003', 'Ustadha Maryam Noor', 'On Leave',
+          shifts: ['Shift-2'], classes: ['Nazirah 1'], subjects: ['Nazirah']),
+      dayRow('tch_04', 'EMP-004', 'Ustadha Khadijah Suleiman al-Ansariyyah', 'Present',
+          checkInAt: '2026-12-24T07:58:00.000Z',
+          shifts: ['Shift-1', 'Shift-2'],
+          classes: ['Nazirah 1', 'Nazirah 2'], subjects: ['Arabic', 'Nazirah']),
+    ],
+    'summary': [
+      monthRow('tch_01', 'EMP-001', 'Ustadh Ibrahim al-Hafiz', 21, 1, 0, 22,
+          classes: ['Hifz 1', 'Hifz 2'], subjects: ['Hifz', 'Tajweed']),
+      monthRow('tch_02', 'EMP-002', 'Ustadh Yusuf Rahman', 19, 2, 1, 22,
+          classes: ['Hifz 1', 'Hifz 2'], subjects: ['Hifz', 'Tajweed']),
+      monthRow('tch_03', 'EMP-003', 'Ustadha Maryam Noor', 18, 0, 4, 22,
+          shifts: ['Shift-2'], classes: ['Nazirah 1'], subjects: ['Nazirah']),
+      monthRow('tch_04', 'EMP-004', 'Ustadha Khadijah Suleiman al-Ansariyyah', 22, 0, 0, 22,
+          shifts: ['Shift-1', 'Shift-2'],
+          classes: ['Nazirah 1', 'Nazirah 2'], subjects: ['Arabic', 'Nazirah']),
+    ],
+    'counts': {'total': 4, 'present': 2, 'late': 1, 'absent': 0, 'leave': 1},
+  };
+}
+
+/// GET `/attendance/student-report/<id>` → { student, summary, days } for the
+/// per-student drill-down (_studentReportProvider).
+Map<String, dynamic> sampleStudentAttendanceDrilldown(String studentId) {
+  final match = kSampleStudents.firstWhere(
+    (s) => s['_id'] == studentId,
+    orElse: () => kSampleStudents.first,
+  );
+  final days = <Map<String, dynamic>>[];
+  const records = [
+    ['2026-12-24', 'Present'],
+    ['2026-12-23', 'Present'],
+    ['2026-12-22', 'Late'],
+    ['2026-12-21', 'Absent'],
+    ['2026-12-20', 'Present'],
+    ['2026-12-18', 'Present'],
+    ['2026-12-17', 'Present'],
+    ['2026-12-16', 'Present'],
+  ];
+  for (final r in records) {
+    days.add({
+      'date': '${r[0]}T00:00:00.000Z',
+      'status': r[1],
+      'remarks': r[1] == 'Absent' ? 'No intimation' : '',
+    });
+  }
+  final present = days.where((d) => d['status'] == 'Present').length;
+  final late = days.where((d) => d['status'] == 'Late').length;
+  final absent = days.where((d) => d['status'] == 'Absent').length;
+  final total = days.length;
+  return {
+    'student': {
+      '_id': match['_id'],
+      'fullName': match['fullName'],
+      'admissionNumber': match['studentId'],
+      'grade': match['grade'],
+      'shift': match['shift'],
+      'parentContact': match['parentContact'],
+    },
+    'summary': {
+      'present': present,
+      'absent': absent,
+      'late': late,
+      'total': total,
+      'rate': total > 0 ? (((present + late) / total) * 100).round() : 0,
+    },
+    'days': days,
+  };
+}
+
+/// GET `/attendance/teacher-report/<id>` → { days } for the per-teacher
+/// drill-down (_teacherDaysProvider).
+Map<String, dynamic> sampleTeacherAttendanceDrilldown(String teacherId) {
+  final days = <Map<String, dynamic>>[];
+  const records = [
+    ['2026-12-24', 'Present'],
+    ['2026-12-23', 'Present'],
+    ['2026-12-22', 'Late'],
+    ['2026-12-21', 'Present'],
+    ['2026-12-20', 'Present'],
+    ['2026-12-18', 'Absent'],
+    ['2026-12-17', 'Present'],
+  ];
+  for (final r in records) {
+    days.add({'date': '${r[0]}T00:00:00.000Z', 'status': r[1], 'shift': 'Shift-1'});
+  }
+  return {'days': days};
+}
+
+// ── Transportation (fleet management) ───────────────────────────────────────────
+/// GET /transport/vehicles → bare list of VehicleModel. `driver` is a plain id
+/// (VehicleModel._readDriverId accepts an id or a populated object). One
+/// inactive (in maintenance), varied capacities.
+List<Map<String, dynamic>> sampleVehicles() => [
+      {'_id': 'veh_01', 'plateNumber': 'RUH 4821', 'model': 'Toyota Coaster', 'capacity': 22, 'driver': 'drv_01', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'veh_02', 'plateNumber': 'RUH 1190', 'model': 'Hyundai County', 'capacity': 18, 'driver': 'drv_02', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'veh_03', 'plateNumber': 'RUH 7705', 'model': 'Toyota Hiace', 'capacity': 14, 'driver': null, 'isActive': false, 'instituteId': 'inst_demo'},
+    ];
+
+/// GET /transport/drivers → bare list of DriverModel. One off-duty (inactive).
+List<Map<String, dynamic>> sampleDrivers() => [
+      {'_id': 'drv_01', 'fullName': 'Abdul Kareem', 'phone': '+966 50 111 2233', 'licenseNumber': 'DL-55120', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'drv_02', 'fullName': 'Sulaiman Farooq', 'phone': '+966 50 444 5566', 'licenseNumber': 'DL-77341', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'drv_03', 'fullName': 'Rashid Ali', 'phone': '+966 50 777 8899', 'licenseNumber': 'DL-90218', 'isActive': false, 'instituteId': 'inst_demo'},
+    ];
+
+/// GET /transport/routes → bare list of RouteModel. `assignedVehicle` is a plain
+/// id (RouteModel._readVehicleId accepts an id or a populated object).
+List<Map<String, dynamic>> sampleRoutes() => [
+      {'_id': 'rt_01', 'name': 'North Loop — Al Olaya', 'pickupPoints': ['Al Olaya Tower', 'King Fahd Rd', 'Tahlia St'], 'assignedVehicle': 'veh_01', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'rt_02', 'name': 'South Loop — Al Malaz', 'pickupPoints': ['Al Malaz Park', 'Salahuddin Rd'], 'assignedVehicle': 'veh_02', 'isActive': true, 'instituteId': 'inst_demo'},
+      {'_id': 'rt_03', 'name': 'East Loop — Al Naseem', 'pickupPoints': ['Al Naseem Square', 'Khurais Rd', 'Second Ring Rd'], 'assignedVehicle': null, 'isActive': true, 'instituteId': 'inst_demo'},
+    ];
+
+/// GET /transport/assignments → bare list of raw maps (the screen reads
+/// `a['studentId']` and `a['routeId']` as populated objects). `routeId._id` is
+/// matched against a route to count per-vehicle occupancy.
+List<Map<String, dynamic>> sampleTransportAssignments() {
+  Map<String, dynamic> assign(String id, String stuId, String name, String adm,
+          String grade, String routeId, String routeName, String plate) =>
+      {
+        '_id': id,
+        'studentId': {'_id': stuId, 'fullName': name, 'studentId': adm, 'grade': grade},
+        'routeId': {
+          '_id': routeId,
+          'name': routeName,
+          'assignedVehicle': {'plateNumber': plate},
+        },
+        'instituteId': 'inst_demo',
+      };
+  return [
+    assign('asg_01', 'stu_demo_05', 'Yusuf Adeyemi Olatunji-Abdallah', 'ABM-1005',
+        'Hifz 2', 'rt_01', 'North Loop — Al Olaya', 'RUH 4821'),
+    assign('asg_02', 'stu_demo_01', 'Muhammad Abdur-Rahman ibn Yusuf al-Ansari',
+        'ABM-1001', 'Hifz 1', 'rt_01', 'North Loop — Al Olaya', 'RUH 4821'),
+    assign('asg_03', 'stu_demo_06', 'Maryam Noor', 'ABM-1006', 'Nazirah 2',
+        'rt_02', 'South Loop — Al Malaz', 'RUH 1190'),
+  ];
+}
+
+// ── Events ───────────────────────────────────────────────────────────────────
+/// GET /events → bare list of EventModel (features/events/domain/event_model.dart).
+/// `status` is one of 'Upcoming' / 'Completed' / 'Cancelled'. Dates around
+/// 2026-12-24.
+List<Map<String, dynamic>> sampleEvents() => [
+      {
+        '_id': 'ev_01',
+        'title': 'Annual Hifz Convocation',
+        'description': 'Certificates for students who completed their Hifz this year, with a short bayan after Maghrib.',
+        'imageUrls': <String>[],
+        'date': '2026-12-30T17:30:00.000Z',
+        'location': 'Main Hall, Anas Bin Malik Centre',
+        'status': 'Upcoming',
+      },
+      {
+        '_id': 'ev_02',
+        'title': 'Parent–Teacher Meeting (Term 1)',
+        'description': 'Term 1 progress discussion for all classes. Please confirm attendance with the office.',
+        'imageUrls': <String>[],
+        'date': '2027-01-10T09:00:00.000Z',
+        'location': 'Anas Bin Malik Centre',
+        'status': 'Upcoming',
+      },
+      {
+        '_id': 'ev_03',
+        'title': 'Monthly Tajweed Competition',
+        'description': 'Inter-class tajweed and recitation competition. Winners announced the same day, inshaAllah.',
+        'imageUrls': <String>[],
+        'date': '2026-12-12T10:00:00.000Z',
+        'location': 'Room 2, Anas Bin Malik Centre',
+        'status': 'Completed',
+      },
+      {
+        '_id': 'ev_04',
+        'title': 'Community Iftar Gathering',
+        'description': 'Postponed owing to the winter schedule change; a new date will be announced.',
+        'imageUrls': <String>[],
+        'date': '2026-12-05T16:00:00.000Z',
+        'location': 'Al-Falah Branch',
+        'status': 'Cancelled',
+      },
+    ];
+
+// ── Backup ───────────────────────────────────────────────────────────────────
+/// GET /admin/backup/status → BackupStatus.fromJson (features/backup). A backup
+/// is due this month; last backup was done for November.
+Map<String, dynamic> sampleBackupStatus() => {
+      'currentMonth': 'December 2026',
+      'needsMonthlyBackup': true,
+      'lastBackup': {
+        'monthLabel': 'November 2026',
+        'at': '2026-11-30T21:15:00.000Z',
+        'records': 1485,
+        'by': 'superadmin',
+      },
+    };
+
+/// GET /admin/backup/schemas → { schemas: [{key,name,category,count}], totalRecords }.
+Map<String, dynamic> sampleBackupSchemas() {
+  final schemas = <Map<String, dynamic>>[
+    {'key': 'students', 'name': 'Students', 'category': 'Academics', 'count': 418},
+    {'key': 'teachers', 'name': 'Teachers & Staff', 'category': 'Academics', 'count': 36},
+    {'key': 'attendance', 'name': 'Attendance Records', 'category': 'Academics', 'count': 9120},
+    {'key': 'hifz', 'name': 'Hifz Progress', 'category': 'Academics', 'count': 2740},
+    {'key': 'exams', 'name': 'Exams & Results', 'category': 'Academics', 'count': 1360},
+    {'key': 'fees', 'name': 'Fee Ledger', 'category': 'Finance', 'count': 3180},
+    {'key': 'payroll', 'name': 'Payroll', 'category': 'Finance', 'count': 432},
+    {'key': 'events', 'name': 'Events', 'category': 'General', 'count': 48},
+    {'key': 'notifications', 'name': 'Notifications', 'category': 'General', 'count': 612},
+    {'key': 'transport', 'name': 'Transport', 'category': 'Operations', 'count': 96},
+  ];
+  final total = schemas.fold<int>(0, (a, s) => a + (s['count'] as int));
+  return {'schemas': schemas, 'totalRecords': total};
+}

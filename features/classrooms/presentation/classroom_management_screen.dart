@@ -1,7 +1,7 @@
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/utils/class_sort.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 
@@ -11,13 +11,13 @@ import 'package:abm_madrasa/features/students/presentation/student_controller.da
 import 'package:abm_madrasa/features/teachers/presentation/teacher_controller.dart';
 import 'package:abm_madrasa/features/teachers/domain/teacher_model.dart';
 import 'package:dio/dio.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/features/classrooms/presentation/widgets/classroom_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:abm_madrasa/features/classrooms/presentation/widgets/classroom_subjects_dialog.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -27,6 +27,32 @@ import 'package:printing/printing.dart';
 import 'package:abm_madrasa/features/books/presentation/book_controller.dart';
 import 'package:abm_madrasa/features/students/domain/classroom_model.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
+
+/// Token-styled [InputDecoration] for dialog fields (flat fill + hairline border).
+InputDecoration _abmFieldDec({String? label, String? hint, String? helper, int? helperMaxLines}) =>
+    InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: helperMaxLines,
+      labelStyle: AbmType.secondary,
+      helperStyle: AbmType.tiny,
+      filled: true,
+      fillColor: AbmTokens.fill,
+      border: OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: const BorderSide(color: AbmTokens.hairline),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: const BorderSide(color: AbmTokens.hairline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: const BorderSide(color: AbmTokens.brand),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+    );
 
 class ClassroomManagementScreen extends ConsumerStatefulWidget {
   const ClassroomManagementScreen({super.key});
@@ -121,104 +147,57 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final classroomsAsync = ref.watch(classroomControllerProvider);
     final studentsAsync = ref.watch(allStudentsProvider);
-    
+
     final user = ref.watch(authControllerProvider).value;
     final allowedModules = user != null ? ref.read(permissionControllerProvider.notifier).getPermissionsForRole(user.role) : <String>{};
     final canEditAdmin = user?.role.canEditAdministration(allowedModules) ?? false;
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        children: [
-          ABMPageHeader(
-            title: 'Classroom Management',
-            subtitle: 'Manage student sections and track occupancy across the madrasa.',
-            showBackButton: false,
-            height: context.isMobile ? 190 : 172,
-            actions: [
-              if (classroomsAsync.hasValue && studentsAsync.hasValue)
-                Container(
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: IconButton(
-                    icon: const Icon(LucideIcons.download, color: Colors.white, size: 20),
-                    onPressed: () => _exportClassroomsPdf(classroomsAsync.value!, studentsAsync.value!),
-                    tooltip: 'Export PDF',
-                  ),
-                ),
-            ],
-          ),
-          Expanded(
-            child: classroomsAsync.when(
-              data: (classrooms) => studentsAsync.when(
-                data: (students) => _buildGrid(context, ref, classrooms, students, canEditAdmin),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => _errorView(context, ref, e, 'students'),
-              ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => _errorView(context, ref, e, 'classrooms'),
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: 'Classroom Management',
+        subtitle: 'Manage student sections and track occupancy across the madrasa.',
+        actions: [
+          if (classroomsAsync.hasValue && studentsAsync.hasValue)
+            AbmIconButton(
+              icon: LucideIcons.download,
+              tooltip: 'Export PDF',
+              onTap: () => _exportClassroomsPdf(classroomsAsync.value!, studentsAsync.value!),
             ),
-          ),
-      ]),
+        ],
+      ),
+      body: classroomsAsync.when(
+        data: (classrooms) => studentsAsync.when(
+          data: (students) => _buildGrid(context, ref, classrooms, students, canEditAdmin),
+          loading: () => const AbmListSkeleton(),
+          error: (e, _) => _errorView(ref, e),
+        ),
+        loading: () => const AbmListSkeleton(),
+        error: (e, _) => _errorView(ref, e),
+      ),
       floatingActionButton: canEditAdmin
           ? FloatingActionButton.extended(
               onPressed: () => _showAddClassDialog(context, ref),
-              label: const Text('Add Classroom'),
+              label: Text('Add Classroom', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
               icon: const Icon(LucideIcons.plus),
-              backgroundColor: colors.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: AbmTokens.brand,
+              foregroundColor: AbmTokens.onBrand,
             )
           : null,
     );
   }
 
   /// A calm, actionable error state with a Retry — never a raw exception dump.
-  Widget _errorView(BuildContext context, WidgetRef ref, Object error, String what) {
-    final colors = context.colors;
-    final typography = context.typography;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: colors.red.withValues(alpha: 0.08), shape: BoxShape.circle),
-              child: Icon(LucideIcons.alertTriangle, size: 38, color: colors.red),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              "Couldn't load $what",
-              style: typography.h3.copyWith(color: const Color(0xFF163D32)),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _friendlyError(error),
-              style: typography.bodyMedium.copyWith(color: colors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: () {
-                ref.invalidate(classroomControllerProvider);
-                ref.invalidate(allStudentsProvider);
-                ref.invalidate(studentControllerProvider);
-              },
-              icon: const Icon(LucideIcons.refreshCw, size: 16),
-              label: const Text('Retry'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.primary,
-                side: BorderSide(color: colors.primary),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _errorView(WidgetRef ref, Object error) {
+    return AbmError(
+      message: _friendlyError(error),
+      onRetry: () {
+        ref.invalidate(classroomControllerProvider);
+        ref.invalidate(allStudentsProvider);
+        ref.invalidate(studentControllerProvider);
+      },
     );
   }
 
@@ -252,7 +231,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
     final sorted = sortByClassName<ClassroomModel>(classrooms, (c) => c.name);
 
     if (sorted.isEmpty) {
-      return AbmEmptyState(
+      return AbmEmpty(
         icon: LucideIcons.layers,
         title: 'No classrooms yet',
         message: canEdit
@@ -276,7 +255,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, AbmTokens.s4),
               child: _SummaryStrip(
                 classrooms: sorted.length,
                 students: totalStudents,
@@ -285,7 +264,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 110),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s16, AbmTokens.s24, 110),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 360,
@@ -337,7 +316,9 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (dCtx, setLocalState) => AlertDialog(
-          title: const Text('Edit Class'),
+          backgroundColor: AbmTokens.canvas,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
+          title: Text('Edit Class', style: AbmType.section),
           content: SizedBox(
             width: dCtx.isMobile ? double.maxFinite : 420,
             child: Column(
@@ -346,14 +327,15 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                 TextField(
                   controller: ctrl,
                   autofocus: true,
-                  decoration: const InputDecoration(labelText: 'Class Name'),
+                  style: AbmType.body,
+                  decoration: _abmFieldDec(label: 'Class Name'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AbmTokens.s12),
                 _ClassTeacherDropdown(
                   value: selectedTeacherId,
                   onChanged: (v) => setLocalState(() => selectedTeacherId = v),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AbmTokens.s4),
                 _InternalMarksSwitch(
                   value: internalEnabled,
                   onChanged: (v) => setLocalState(() => internalEnabled = v),
@@ -362,8 +344,15 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(dCtx, true), child: const Text('Save')),
+            AbmButton(
+              label: 'Cancel',
+              kind: AbmButtonKind.text,
+              onPressed: () => Navigator.pop(dCtx),
+            ),
+            AbmButton(
+              label: 'Save',
+              onPressed: () => Navigator.pop(dCtx, true),
+            ),
           ],
         ),
       ),
@@ -396,14 +385,20 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
     final ok = await showDialog<bool>(
       context: context,
       builder: (dCtx) => AlertDialog(
-        title: const Text('Delete Class'),
-        content: Text('Delete "${classroom.name}"? This cannot be undone.'),
+        backgroundColor: AbmTokens.canvas,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
+        title: Text('Delete Class', style: AbmType.section),
+        content: Text('Delete "${classroom.name}"? This cannot be undone.', style: AbmType.body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: context.colors.red, foregroundColor: Colors.white),
+          AbmButton(
+            label: 'Cancel',
+            kind: AbmButtonKind.text,
+            onPressed: () => Navigator.pop(dCtx),
+          ),
+          AbmButton(
+            label: 'Delete',
+            danger: true,
             onPressed: () => Navigator.pop(dCtx, true),
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -431,7 +426,9 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (dialogCtx, setLocalState) => AlertDialog(
-          title: const Text('New Classroom Section'),
+          backgroundColor: AbmTokens.canvas,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
+          title: Text('New Classroom Section', style: AbmType.section),
           content: SizedBox(
             width: dialogCtx.isMobile ? double.maxFinite : 440,
             child: Column(
@@ -445,17 +442,19 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                       flex: 3,
                       child: TextField(
                         controller: nameController,
-                        decoration: const InputDecoration(hintText: 'e.g. Grade 1A', labelText: 'Class Name'),
+                        style: AbmType.body,
+                        decoration: _abmFieldDec(label: 'Class Name', hint: 'e.g. Grade 1A'),
                         autofocus: true,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: AbmTokens.s16),
                     // Second column — the shift this section belongs to.
                     Expanded(
                       flex: 2,
                       child: DropdownButtonFormField<String>(
                         initialValue: selectedShift,
-                        decoration: const InputDecoration(labelText: 'Shift'),
+                        style: AbmType.body,
+                        decoration: _abmFieldDec(label: 'Shift'),
                         items: const [
                           DropdownMenuItem(value: 'Shift-1', child: Text('Shift-1')),
                           DropdownMenuItem(value: 'Shift-2', child: Text('Shift-2')),
@@ -465,12 +464,12 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AbmTokens.s12),
                 _ClassTeacherDropdown(
                   value: selectedTeacherId,
                   onChanged: (v) => setLocalState(() => selectedTeacherId = v),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AbmTokens.s4),
                 _InternalMarksSwitch(
                   value: internalEnabled,
                   onChanged: (v) => setLocalState(() => internalEnabled = v),
@@ -479,8 +478,15 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(dialogCtx, true), child: const Text('Create')),
+            AbmButton(
+              label: 'Cancel',
+              kind: AbmButtonKind.text,
+              onPressed: () => Navigator.pop(dialogCtx),
+            ),
+            AbmButton(
+              label: 'Create',
+              onPressed: () => Navigator.pop(dialogCtx, true),
+            ),
           ],
         ),
       ),
@@ -518,28 +524,24 @@ class _SummaryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     Widget cell(IconData icon, String value, String label, Color tint) => Expanded(
           child: Row(
             children: [
               Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(11)),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: tint.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
                 child: Icon(icon, size: 19, color: tint),
               ),
-              const Gap(10),
+              const SizedBox(width: AbmTokens.s8),
               Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(value,
-                        style: context.typography.h4.copyWith(color: colors.textPrimary, fontWeight: FontWeight.bold),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(label,
-                        style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(value, style: AbmType.section, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(label, style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
               ),
@@ -548,25 +550,25 @@ class _SummaryStrip extends StatelessWidget {
         );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Row(
         children: [
-          cell(LucideIcons.layers, '$classrooms', 'Classrooms', colors.primary),
-          _divider(colors.border),
-          cell(LucideIcons.users, '$students', 'Students', colors.secondary),
-          _divider(colors.border),
-          cell(LucideIcons.gauge, '$avgPerClass', 'Avg / class', colors.green),
+          cell(LucideIcons.layers, '$classrooms', 'Classrooms', AbmTokens.brand),
+          _divider(),
+          cell(LucideIcons.users, '$students', 'Students', AbmTokens.gold),
+          _divider(),
+          cell(LucideIcons.gauge, '$avgPerClass', 'Avg / class', AbmTokens.success),
         ],
       ),
     );
   }
 
-  Widget _divider(Color c) => Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: 12), color: c);
+  Widget _divider() => Container(width: 1, height: 34, margin: const EdgeInsets.symmetric(horizontal: AbmTokens.s12), color: AbmTokens.hairline);
 }
 
 // Master switch for a class's internal (class + subject teacher) exam marks.
@@ -579,20 +581,19 @@ class _InternalMarksSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return SwitchListTile(
       value: value,
       onChanged: onChanged,
       contentPadding: EdgeInsets.zero,
       dense: true,
-      title: const Text('Internal marks'),
+      title: Text('Internal marks', style: AbmType.name),
       subtitle: Text(
         value
             ? 'Class & subject-teacher internals count on this class’s exams.'
             : 'External marks only (e.g. UKG) — internals hidden on exams & reports.',
-        style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
+        style: AbmType.secondary,
       ),
-      activeThumbColor: colors.primary,
+      activeThumbColor: AbmTokens.brand,
     );
   }
 }
@@ -614,9 +615,10 @@ class _ClassTeacherDropdown extends ConsumerWidget {
     return DropdownButtonFormField<String>(
       initialValue: safeValue,
       isExpanded: true,
-      decoration: const InputDecoration(
-        labelText: 'Class Teacher',
-        helperText: 'Lets this teacher enter internal marks and approve the class results',
+      style: AbmType.body,
+      decoration: _abmFieldDec(
+        label: 'Class Teacher',
+        helper: 'Lets this teacher enter internal marks and approve the class results',
         helperMaxLines: 2,
       ),
       items: [

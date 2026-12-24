@@ -2,20 +2,20 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/web_download.dart';
 import 'package:abm_madrasa/features/students/data/student_repository.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart' as xls;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -434,17 +434,17 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (subtitle != null) ...[
-                  Text(subtitle, style: TextStyle(color: context.colors.textSecondary)),
-                  const Gap(12),
+                  Text(subtitle, style: AbmType.secondary),
+                  const SizedBox(height: AbmTokens.s12),
                 ],
                 ...lines.map((l) => Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(LucideIcons.alertCircle, size: 14, color: Colors.red),
-                          const Gap(8),
-                          Expanded(child: Text(l)),
+                          const Icon(LucideIcons.alertCircle, size: 14, color: AbmTokens.danger),
+                          const SizedBox(width: AbmTokens.s8),
+                          Expanded(child: Text(l, style: AbmType.body)),
                         ],
                       ),
                     )),
@@ -460,24 +460,24 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   // ── Build ────────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final classrooms = ref.watch(classroomControllerProvider).asData?.value ?? const [];
     final gradeNames = classrooms.map((c) => c.name).toList();
     final filledCount = _rows.where((r) => !r.isEmpty).length;
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
+      appBar: const AbmTopBar(
+        title: 'Bulk Add Students',
+        subtitle: 'Enter students in a sheet, or import a CSV file',
+        showBack: true,
+      ),
       body: Column(
         children: [
-          ABMPageHeader(
-            title: 'Bulk Add Students',
-            subtitle: 'Enter students in a sheet, or import a CSV file',
-          ),
           _toolbar(context, gradeNames),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.vertical,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, AbmTokens.s16),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SizedBox(
@@ -499,47 +499,45 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   }
 
   Widget _toolbar(BuildContext context, List<String> gradeNames) {
-    final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AbmTokens.s8,
+            runSpacing: AbmTokens.s8,
             children: [
-              OutlinedButton.icon(
+              AbmButton(
+                label: 'Add Row',
+                icon: LucideIcons.plus,
+                kind: AbmButtonKind.secondary,
                 onPressed: () => _addRows(1),
-                icon: const Icon(LucideIcons.plus, size: 16),
-                label: const Text('Add Row'),
               ),
-              OutlinedButton.icon(
+              AbmButton(
+                label: '+5 Rows',
+                icon: LucideIcons.rows,
+                kind: AbmButtonKind.secondary,
                 onPressed: () => _addRows(5),
-                icon: const Icon(LucideIcons.rows, size: 16),
-                label: const Text('+5 Rows'),
               ),
-              ElevatedButton.icon(
+              AbmButton(
+                label: 'Import Excel / CSV',
+                icon: LucideIcons.upload,
                 onPressed: _importFile,
-                icon: const Icon(LucideIcons.upload, size: 16),
-                label: const Text('Import Excel / CSV'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                ),
               ),
-              OutlinedButton.icon(
+              AbmButton(
+                label: 'Excel Template',
+                icon: LucideIcons.fileSpreadsheet,
+                kind: AbmButtonKind.secondary,
                 onPressed: _downloadExcelTemplate,
-                icon: const Icon(LucideIcons.fileSpreadsheet, size: 16),
-                label: const Text('Excel Template'),
               ),
             ],
           ),
           if (gradeNames.isNotEmpty) ...[
-            const Gap(6),
+            const SizedBox(height: 6),
             Text(
               'Grades available: ${gradeNames.join(", ")}',
-              style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
+              style: AbmType.secondary,
             ),
           ],
         ],
@@ -548,16 +546,15 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   }
 
   Widget _headerRow(BuildContext context) {
-    final colors = context.colors;
     Widget cell(double w, String label, {bool required = false}) => Container(
           width: w,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
           child: Text.rich(
             TextSpan(
               text: label,
-              style: context.typography.bodySmall.copyWith(fontWeight: FontWeight.w700),
+              style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.muted),
               children: required
-                  ? [const TextSpan(text: ' *', style: TextStyle(color: Colors.red))]
+                  ? [TextSpan(text: ' *', style: AbmType.tiny.copyWith(color: AbmTokens.danger, fontWeight: FontWeight.w700))]
                   : null,
             ),
             maxLines: 1,
@@ -566,9 +563,9 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
         );
 
     return Container(
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.08),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r8)),
       ),
       child: Row(
         children: [
@@ -581,13 +578,12 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   }
 
   Widget _dataRow(BuildContext context, int index, List<String> gradeNames) {
-    final colors = context.colors;
     final row = _rows[index];
 
     return Container(
       decoration: BoxDecoration(
-        color: index.isEven ? colors.white : colors.background,
-        border: Border(bottom: BorderSide(color: colors.border)),
+        color: index.isEven ? AbmTokens.canvas : AbmTokens.fill,
+        border: const Border(bottom: BorderSide(color: AbmTokens.hairline)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -595,15 +591,14 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
           SizedBox(
             width: _rowNumWidth,
             child: Center(
-              child: Text('${index + 1}',
-                  style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
+              child: Text('${index + 1}', style: AbmType.secondary),
             ),
           ),
           for (final c in _columns) _buildCell(context, row, c, gradeNames),
           SizedBox(
             width: _deleteColWidth,
             child: IconButton(
-              icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
+              icon: const Icon(LucideIcons.trash2, size: 16, color: AbmTokens.danger),
               tooltip: 'Remove row',
               onPressed: () => _removeRow(index),
             ),
@@ -614,7 +609,7 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   }
 
   Widget _buildCell(BuildContext context, _StudentRow row, _Col col, List<String> gradeNames) {
-    final pad = const EdgeInsets.symmetric(horizontal: 4, vertical: 5);
+    const pad = EdgeInsets.symmetric(horizontal: 4, vertical: 5);
 
     if (col.key == 'gender') {
       return Container(
@@ -670,14 +665,11 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.centerLeft,
-            side: BorderSide(color: context.colors.border),
+            side: const BorderSide(color: AbmTokens.hairline),
           ),
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: row.dob != null ? context.colors.textPrimary : context.colors.textSecondary,
-            ),
+            style: AbmType.secondary.copyWith(color: row.dob != null ? AbmTokens.ink : AbmTokens.muted),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -690,7 +682,7 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
       padding: pad,
       child: TextField(
         controller: row.text[col.key],
-        style: const TextStyle(fontSize: 13),
+        style: AbmType.secondary.copyWith(color: AbmTokens.ink),
         decoration: _cellDecoration(col.key == 'studentId' ? 'auto' : ''),
         keyboardType: col.key == 'parentContact' ? TextInputType.phone : TextInputType.text,
       ),
@@ -700,39 +692,29 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
   InputDecoration _cellDecoration(String hint) => InputDecoration(
         isDense: true,
         hintText: hint,
-        hintStyle: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+        hintStyle: AbmType.tiny,
+        filled: true,
+        fillColor: AbmTokens.fill,
         contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide(color: context.colors.border),
-        ),
+        border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.hairline)),
+        enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.hairline)),
       );
 
   Widget _saveBar(BuildContext context, int filledCount) {
-    final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-      decoration: BoxDecoration(
-        color: colors.white,
-        border: Border(top: BorderSide(color: colors.border)),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 10, AbmTokens.s16, 14),
+      decoration: const BoxDecoration(
+        color: AbmTokens.canvas,
+        border: AbmTokens.hairTop,
       ),
       child: Row(
         children: [
-          Text('$filledCount student(s) ready',
-              style: context.typography.bodyMedium.copyWith(color: colors.textSecondary)),
+          Text('$filledCount student(s) ready', style: AbmType.secondary),
           const Spacer(),
-          ElevatedButton.icon(
+          AbmButton(
+            label: _saving ? 'Saving…' : 'Save All',
+            icon: LucideIcons.check,
             onPressed: _saving ? null : _saveAll,
-            icon: _saving
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(LucideIcons.check, size: 18),
-            label: Text(_saving ? 'Saving...' : 'Save All'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            ),
           ),
         ],
       ),

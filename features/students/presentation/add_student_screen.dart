@@ -1,7 +1,7 @@
 import 'package:abm_madrasa/core/network/dio_client.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/shared/widgets/confirm_dialog.dart';
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
@@ -13,20 +13,40 @@ import 'package:abm_madrasa/features/students/domain/student_model.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/widgets/student_form_widgets.dart';
-import 'package:abm_madrasa/shared/widgets/abm_button.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/abm_date_picker_field.dart';
 import 'package:abm_madrasa/shared/widgets/abm_dropdown_field.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:intl_phone_field/phone_number.dart';
 import 'package:intl_phone_field/countries.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+
+/// Token-styled InputDecoration for the phone fields on this screen.
+InputDecoration _phoneDecoration(String label) => InputDecoration(
+      labelText: label,
+      labelStyle: AbmType.secondary,
+      filled: true,
+      fillColor: AbmTokens.fill,
+      border: const OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: BorderSide(color: AbmTokens.hairline),
+      ),
+      enabledBorder: const OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: BorderSide(color: AbmTokens.hairline),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: AbmTokens.br8,
+        borderSide: BorderSide(color: AbmTokens.brand, width: 2),
+      ),
+    );
 
 class AddStudentScreen extends ConsumerStatefulWidget {
   final StudentModel? existingStudent;
@@ -99,7 +119,7 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
     _bloodGroupController = TextEditingController(text: s?.bloodGroup ?? '');
     _parentIqamaController = TextEditingController(text: s?.parentIqamaId ?? '');
     _parentPassportController = TextEditingController(text: s?.parentPassportId ?? '');
-    
+
     _fullGuardianContact = s?.guardianContact ?? '';
     _fullFatherWhatsapp = s?.fatherWhatsapp ?? '';
     _fullMotherWhatsapp = s?.motherWhatsapp ?? '';
@@ -219,7 +239,7 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
   void _onNumberOfChildrenChanged(String value) {
     int count = int.tryParse(value) ?? 0;
     if (count < 0) count = 0;
-    
+
     setState(() {
       if (count > _childrenAgeControllers.length) {
         for (int i = _childrenAgeControllers.length; i < count; i++) {
@@ -339,277 +359,268 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: _isEdit ? 'Edit Student' : 'New Enrollment',
+        subtitle: _isEdit ? 'Updating records for ${_nameController.text}' : 'Complete the form to register a new student',
+        showBack: true,
+      ),
       body: SingleChildScrollView(
-        child: Column(
-          children: [
-            ABMPageHeader(
-              title: _isEdit ? 'Edit Student' : 'New Enrollment',
-              subtitle: _isEdit ? 'Updating records for ${_nameController.text}' : 'Complete the form to register a new student',
-            ),
-            Padding(
-              padding: EdgeInsets.all(context.isMobile ? 12 : 24),
-              child: Center(
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  padding: EdgeInsets.all(context.isMobile ? 16 : 32),
-                  decoration: BoxDecoration(
-                    color: colors.cardBackground,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 20, offset: const Offset(0, 10))],
-                  ),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SectionHeader(title: 'Student Photo'),
-                        const Gap(20),
-                        PhotoPickerCard(imageBytes: _pickedImageBytes, photoUrl: _photoUrl, studentName: _nameController.text, onPick: _pickImage),
-                        const Gap(32),
-                        const SectionHeader(title: 'Basic Information'),
-                        const Gap(24),
-                        if (_isEdit)
-                          _ResponsiveRow([
-                            ABMTextField(label: 'Full Name', hint: 'Enter full name', controller: _nameController, onChanged: (_) => setState(() {}), validator: (v) => v?.isEmpty == true ? 'Required' : null),
-                            ABMTextField(label: 'Admission Number', hint: 'Auto-generated', controller: _admissionController, enabled: false),
-                          ])
-                        else
-                          _ResponsiveRow([
-                            ABMTextField(label: 'Full Name', hint: 'Enter full name', controller: _nameController, onChanged: (_) => setState(() {}), validator: (v) => v?.isEmpty == true ? 'Required' : null),
-                            ABMTextField(label: 'Admission Number', hint: 'Auto-generated', controller: _admissionController, enabled: false),
-                          ]),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          ABMDropdownField<Gender>(
-                            label: 'Gender',
-                            value: _gender,
-                            items: Gender.values,
-                            labelMapper: (g) => g.name.toUpperCase(),
-                            onChanged: (v) => setState(() => _gender = v!),
-                          ),
-                          ABMDatePickerField(label: 'Date of Birth', date: _dob, onTap: () async {
-                            final picked = await showDatePicker(context: context, initialDate: _dob, firstDate: DateTime(2000), lastDate: DateTime.now());
-                            if (picked != null) setState(() => _dob = picked);
-                          }),
-                        ]),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          _buildClassroomDropdown(),
-                          ABMTextField(label: 'Blood Group', hint: 'e.g. O+', controller: _bloodGroupController),
-                        ]),
-                        const Gap(32),
-                        const SectionHeader(title: 'Guardian & Contact'),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          ABMTextField(label: 'Guardian Name', hint: "Father/Mother's name", controller: _guardianNameController, validator: (v) => v?.isEmpty == true ? 'Required' : null),
-                          IntlPhoneField(
-                            initialCountryCode: _guardianCountryCode,
-                            initialValue: _guardianNationalNumber,
-                            decoration: InputDecoration(
-                              labelText: 'Guardian Contact',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onChanged: (phone) {
-                              _fullGuardianContact = phone.number.isEmpty ? '' : phone.completeNumber;
-                            },
-                          ),
-                        ]),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          IntlPhoneField(
-                            initialCountryCode: _fatherWhatsappCountryCode,
-                            initialValue: _fatherWhatsappNationalNumber,
-                            decoration: InputDecoration(
-                              labelText: "Father's WhatsApp",
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onChanged: (phone) {
-                              _fullFatherWhatsapp = phone.number.isEmpty ? '' : phone.completeNumber;
-                            },
-                          ),
-                          IntlPhoneField(
-                            initialCountryCode: _motherWhatsappCountryCode,
-                            initialValue: _motherWhatsappNationalNumber,
-                            decoration: InputDecoration(
-                              labelText: "Mother's WhatsApp",
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onChanged: (phone) {
-                              _fullMotherWhatsapp = phone.number.isEmpty ? '' : phone.completeNumber;
-                            },
-                          ),
-                        ]),
-                        const Gap(24),
-                        ABMTextField(label: 'Full Address', hint: 'Residential address', controller: _addressController, maxLines: 3, validator: (v) => v?.isEmpty == true ? 'Required' : null),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          Autocomplete<String>(
-                            initialValue: TextEditingValue(text: _countryController.text),
-                            optionsBuilder: (TextEditingValue textEditingValue) {
-                              if (textEditingValue.text.isEmpty) {
-                                return countries.map((c) => c.name);
-                              }
-                              return countries.map((c) => c.name).where((name) => name.toLowerCase().contains(textEditingValue.text.toLowerCase()));
-                            },
-                            onSelected: (String selection) {
-                              _countryController.text = selection;
-                            },
-                            fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
-                              return ABMTextField(
-                                label: 'Country',
-                                hint: 'India',
-                                controller: textEditingController,
-                                focusNode: focusNode,
-                                onChanged: (val) => _countryController.text = val,
-                              );
-                            },
-                          ),
-                          ABMTextField(label: 'State', hint: 'State name', controller: _stateController),
-                        ]),
-                        const Gap(32),
-                        const SectionHeader(title: 'IDs & Family Details'),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          ABMTextField(
-                            label: 'Parent Iqama ID',
-                            hint: 'Enter iqama number',
-                            controller: _parentIqamaController,
-                            onChanged: _checkConcession,
-                          ),
-                          ABMTextField(
-                            label: 'Student Iqama Number',
-                            hint: 'Enter student iqama number',
-                            controller: _studentIqamaController,
-                          ),
-                        ]),
-                        if (_showConcessionBanner) ...[  
-                          const Gap(12),
-                          Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.green.shade200),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(LucideIcons.badgeCheck, color: Colors.green, size: 20),
-                                const Gap(12),
-                                Expanded(
-                                  child: Text(
-                                    'Family fee concession will be automatically applied — $_siblingCount sibling(s) already enrolled from the same family.',
-                                    style: const TextStyle(color: Color(0xFF2E7D32), fontWeight: FontWeight.w600, fontSize: 13),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        const Gap(24),
-                        const Text('Student Iqama Upload', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                        const Gap(16),
-                        PhotoPickerCard(imageBytes: _studentIqamaImageBytes, photoUrl: _studentIqamaUrl, studentName: 'Iqama', onPick: _pickIqamaImage),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          ABMTextField(label: 'Father Occupation', hint: 'e.g., Engineer', controller: _fatherOccupationController),
-                          ABMTextField(label: 'Mother Occupation', hint: 'e.g., Teacher', controller: _motherOccupationController),
-                        ]),
-                        const Gap(24),
-                        ABMTextField(
-                          label: 'No of Children', 
-                          hint: '0', 
-                          controller: _numberOfChildrenController, 
-                          keyboardType: TextInputType.number,
-                          onChanged: _onNumberOfChildrenChanged,
+        child: Padding(
+          padding: EdgeInsets.all(context.isMobile ? AbmTokens.s12 : AbmTokens.s24),
+          child: Center(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 960),
+              padding: EdgeInsets.all(context.isMobile ? AbmTokens.s16 : AbmTokens.s32),
+              decoration: BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: BorderRadius.circular(AbmTokens.r20),
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SectionHeader(title: 'Student Photo'),
+                    const SizedBox(height: 20),
+                    PhotoPickerCard(imageBytes: _pickedImageBytes, photoUrl: _photoUrl, studentName: _nameController.text, onPick: _pickImage),
+                    const SizedBox(height: AbmTokens.s32),
+                    const SectionHeader(title: 'Basic Information'),
+                    const SizedBox(height: AbmTokens.s24),
+                    if (_isEdit)
+                      _ResponsiveRow([
+                        ABMTextField(label: 'Full Name', hint: 'Enter full name', controller: _nameController, onChanged: (_) => setState(() {}), validator: (v) => v?.isEmpty == true ? 'Required' : null),
+                        ABMTextField(label: 'Admission Number', hint: 'Auto-generated', controller: _admissionController, enabled: false),
+                      ])
+                    else
+                      _ResponsiveRow([
+                        ABMTextField(label: 'Full Name', hint: 'Enter full name', controller: _nameController, onChanged: (_) => setState(() {}), validator: (v) => v?.isEmpty == true ? 'Required' : null),
+                        ABMTextField(label: 'Admission Number', hint: 'Auto-generated', controller: _admissionController, enabled: false),
+                      ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      ABMDropdownField<Gender>(
+                        label: 'Gender',
+                        value: _gender,
+                        items: Gender.values,
+                        labelMapper: (g) => g.name.toUpperCase(),
+                        onChanged: (v) => setState(() => _gender = v!),
+                      ),
+                      ABMDatePickerField(label: 'Date of Birth', date: _dob, onTap: () async {
+                        final picked = await showDatePicker(context: context, initialDate: _dob, firstDate: DateTime(2000), lastDate: DateTime.now());
+                        if (picked != null) setState(() => _dob = picked);
+                      }),
+                    ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      _buildClassroomDropdown(),
+                      ABMTextField(label: 'Blood Group', hint: 'e.g. O+', controller: _bloodGroupController),
+                    ]),
+                    const SizedBox(height: AbmTokens.s32),
+                    const SectionHeader(title: 'Guardian & Contact'),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      ABMTextField(label: 'Guardian Name', hint: "Father/Mother's name", controller: _guardianNameController, validator: (v) => v?.isEmpty == true ? 'Required' : null),
+                      IntlPhoneField(
+                        initialCountryCode: _guardianCountryCode,
+                        initialValue: _guardianNationalNumber,
+                        decoration: _phoneDecoration('Guardian Contact'),
+                        onChanged: (phone) {
+                          _fullGuardianContact = phone.number.isEmpty ? '' : phone.completeNumber;
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      IntlPhoneField(
+                        initialCountryCode: _fatherWhatsappCountryCode,
+                        initialValue: _fatherWhatsappNationalNumber,
+                        decoration: _phoneDecoration("Father's WhatsApp"),
+                        onChanged: (phone) {
+                          _fullFatherWhatsapp = phone.number.isEmpty ? '' : phone.completeNumber;
+                        },
+                      ),
+                      IntlPhoneField(
+                        initialCountryCode: _motherWhatsappCountryCode,
+                        initialValue: _motherWhatsappNationalNumber,
+                        decoration: _phoneDecoration("Mother's WhatsApp"),
+                        onChanged: (phone) {
+                          _fullMotherWhatsapp = phone.number.isEmpty ? '' : phone.completeNumber;
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    ABMTextField(label: 'Full Address', hint: 'Residential address', controller: _addressController, maxLines: 3, validator: (v) => v?.isEmpty == true ? 'Required' : null),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      Autocomplete<String>(
+                        initialValue: TextEditingValue(text: _countryController.text),
+                        optionsBuilder: (TextEditingValue textEditingValue) {
+                          if (textEditingValue.text.isEmpty) {
+                            return countries.map((c) => c.name);
+                          }
+                          return countries.map((c) => c.name).where((name) => name.toLowerCase().contains(textEditingValue.text.toLowerCase()));
+                        },
+                        onSelected: (String selection) {
+                          _countryController.text = selection;
+                        },
+                        fieldViewBuilder: (context, textEditingController, focusNode, onFieldSubmitted) {
+                          return ABMTextField(
+                            label: 'Country',
+                            hint: 'India',
+                            controller: textEditingController,
+                            focusNode: focusNode,
+                            onChanged: (val) => _countryController.text = val,
+                          );
+                        },
+                      ),
+                      ABMTextField(label: 'State', hint: 'State name', controller: _stateController),
+                    ]),
+                    const SizedBox(height: AbmTokens.s32),
+                    const SectionHeader(title: 'IDs & Family Details'),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      ABMTextField(
+                        label: 'Parent Iqama ID',
+                        hint: 'Enter iqama number',
+                        controller: _parentIqamaController,
+                        onChanged: _checkConcession,
+                      ),
+                      ABMTextField(
+                        label: 'Student Iqama Number',
+                        hint: 'Enter student iqama number',
+                        controller: _studentIqamaController,
+                      ),
+                    ]),
+                    if (_showConcessionBanner) ...[
+                      const SizedBox(height: AbmTokens.s12),
+                      Container(
+                        padding: const EdgeInsets.all(AbmTokens.s12),
+                        decoration: BoxDecoration(
+                          color: AbmTokens.successSoft,
+                          borderRadius: AbmTokens.br12,
+                          border: Border.all(color: AbmTokens.success.withValues(alpha: 0.3)),
                         ),
-                        if (_childrenAgeControllers.isNotEmpty) ...[
-                          const Gap(16),
-                          const Text('Ages of Children', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.grey)),
-                          const Gap(8),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: List.generate(_childrenAgeControllers.length, (index) {
-                              return SizedBox(
-                                width: 80,
-                                child: ABMTextField(
-                                  label: 'Child ${index + 1}',
-                                  hint: 'Age',
-                                  controller: _childrenAgeControllers[index],
-                                  keyboardType: TextInputType.number,
-                                ),
-                              );
-                            }),
-                          ),
-                        ],
-                        const Gap(32),
-                        const SectionHeader(title: 'Enrollment & Transportation'),
-                        const Gap(24),
-                        _buildInstituteDropdown(),
-                        const Gap(24),
-                        _ResponsiveRow([
-                          ABMDropdownField<String>(
-                            label: 'Shift',
-                            value: _shift,
-                            items: const ['Shift-1', 'Shift-2'],
-                            onChanged: (v) => setState(() => _shift = v!),
-                          ),
-                          ABMDatePickerField(
-                            label: 'Date of Joining',
-                            date: _admissionDate,
-                            onTap: () async {
-                              final picked = await showDatePicker(context: context, initialDate: _admissionDate, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 365)));
-                              if (picked != null) setState(() => _admissionDate = picked);
-                            },
-                          ),
-                        ]),
-                        const Gap(24),
-                        SwitchListTile(
-                          title: const Text('Needs Transportation', style: TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: const Text('Does this student require madrasa transport?'),
-                          value: _needsTransportation,
-                          activeThumbColor: colors.primary,
-                          onChanged: (v) => setState(() => _needsTransportation = v),
-                          contentPadding: EdgeInsets.zero,
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.badgeCheck, color: AbmTokens.success, size: 20),
+                            const SizedBox(width: AbmTokens.s12),
+                            Expanded(
+                              child: Text(
+                                'Family fee concession will be automatically applied — $_siblingCount sibling(s) already enrolled from the same family.',
+                                style: AbmType.secondary.copyWith(color: AbmTokens.success, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ],
                         ),
-                        if (_needsTransportation) ...[
-                          const Gap(16),
-                          ABMTextField(
-                            label: 'Monthly Transportation Fee',
-                            hint: 'Enter amount',
-                            controller: _transportFeeController,
-                            keyboardType: TextInputType.number,
-                            prefixIcon:  LucideIcons.banknote,
-                          ),
-                        ],
-                        const Gap(16),
-                        ABMTextField(
-                          label: 'Monthly Fee Discount (optional)',
-                          hint: 'Manual override — beats the auto sibling rule',
-                          controller: _feeDiscountController,
-                          keyboardType: TextInputType.number,
-                          prefixIcon: LucideIcons.badgePercent,
-                        ),
-                        if (_isEdit &&
-                            const [AppRoles.itAdmin, AppRoles.superAdmin, AppRoles.headMaster, AppRoles.principal]
-                                .contains(ref.watch(authControllerProvider).value?.role)) ...[
-                          const Gap(28),
-                          const SectionHeader(title: 'Student Login Access'),
-                          const Gap(8),
-                          _StudentLoginSection(studentId: widget.existingStudent!.id),
-                        ],
-                        const Gap(40),
-                        ABMButton(text: _isEdit ? 'Update Student Record' : 'Enroll Student', onPressed: _isSaving ? null : () => _save(), isLoading: _isSaving),
-                      ],
+                      ),
+                    ],
+                    const SizedBox(height: AbmTokens.s24),
+                    Text('Student Iqama Upload', style: AbmType.section),
+                    const SizedBox(height: AbmTokens.s16),
+                    PhotoPickerCard(imageBytes: _studentIqamaImageBytes, photoUrl: _studentIqamaUrl, studentName: 'Iqama', onPick: _pickIqamaImage),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      ABMTextField(label: 'Father Occupation', hint: 'e.g., Engineer', controller: _fatherOccupationController),
+                      ABMTextField(label: 'Mother Occupation', hint: 'e.g., Teacher', controller: _motherOccupationController),
+                    ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    ABMTextField(
+                      label: 'No of Children',
+                      hint: '0',
+                      controller: _numberOfChildrenController,
+                      keyboardType: TextInputType.number,
+                      onChanged: _onNumberOfChildrenChanged,
                     ),
-                  ),
+                    if (_childrenAgeControllers.isNotEmpty) ...[
+                      const SizedBox(height: AbmTokens.s16),
+                      Text('Ages of Children', style: AbmType.secondary),
+                      const SizedBox(height: AbmTokens.s8),
+                      Wrap(
+                        spacing: AbmTokens.s12,
+                        runSpacing: AbmTokens.s12,
+                        children: List.generate(_childrenAgeControllers.length, (index) {
+                          return SizedBox(
+                            width: 80,
+                            child: ABMTextField(
+                              label: 'Child ${index + 1}',
+                              hint: 'Age',
+                              controller: _childrenAgeControllers[index],
+                              keyboardType: TextInputType.number,
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                    const SizedBox(height: AbmTokens.s32),
+                    const SectionHeader(title: 'Enrollment & Transportation'),
+                    const SizedBox(height: AbmTokens.s24),
+                    _buildInstituteDropdown(),
+                    const SizedBox(height: AbmTokens.s24),
+                    _ResponsiveRow([
+                      ABMDropdownField<String>(
+                        label: 'Shift',
+                        value: _shift,
+                        items: const ['Shift-1', 'Shift-2'],
+                        onChanged: (v) => setState(() => _shift = v!),
+                      ),
+                      ABMDatePickerField(
+                        label: 'Date of Joining',
+                        date: _admissionDate,
+                        onTap: () async {
+                          final picked = await showDatePicker(context: context, initialDate: _admissionDate, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 365)));
+                          if (picked != null) setState(() => _admissionDate = picked);
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: AbmTokens.s24),
+                    SwitchListTile(
+                      title: Text('Needs Transportation', style: AbmType.name),
+                      subtitle: Text('Does this student require madrasa transport?', style: AbmType.secondary),
+                      value: _needsTransportation,
+                      activeThumbColor: AbmTokens.brand,
+                      onChanged: (v) => setState(() => _needsTransportation = v),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    if (_needsTransportation) ...[
+                      const SizedBox(height: AbmTokens.s16),
+                      ABMTextField(
+                        label: 'Monthly Transportation Fee',
+                        hint: 'Enter amount',
+                        controller: _transportFeeController,
+                        keyboardType: TextInputType.number,
+                        prefixIcon:  LucideIcons.banknote,
+                      ),
+                    ],
+                    const SizedBox(height: AbmTokens.s16),
+                    ABMTextField(
+                      label: 'Monthly Fee Discount (optional)',
+                      hint: 'Manual override — beats the auto sibling rule',
+                      controller: _feeDiscountController,
+                      keyboardType: TextInputType.number,
+                      prefixIcon: LucideIcons.badgePercent,
+                    ),
+                    if (_isEdit &&
+                        const [AppRoles.itAdmin, AppRoles.superAdmin, AppRoles.headMaster, AppRoles.principal]
+                            .contains(ref.watch(authControllerProvider).value?.role)) ...[
+                      const SizedBox(height: 28),
+                      const SectionHeader(title: 'Student Login Access'),
+                      const SizedBox(height: AbmTokens.s8),
+                      _StudentLoginSection(studentId: widget.existingStudent!.id),
+                    ],
+                    const SizedBox(height: 40),
+                    AbmButton(
+                      label: _isSaving ? 'Saving…' : (_isEdit ? 'Update Student Record' : 'Enroll Student'),
+                      expand: true,
+                      onPressed: _isSaving ? null : _save,
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -631,29 +642,29 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
           final user = ref.read(authControllerProvider).value;
           final allowedModules = user != null ? ref.read(permissionControllerProvider.notifier).getPermissionsForRole(user.role) : <String>{};
           final canAddClass = user?.role.canEditAdministration(allowedModules) ?? false;
-          
+
           return ABMDropdownField<String>(
             label: 'Classroom',
             value: effectiveValue,
             items: dropdownItems,
-            onChanged: (v) { 
+            onChanged: (v) {
               if (v != 'No classes available') {
                 setState(() => _selectedClass = v!);
               }
             },
             trailing: canAddClass ? Material(
-              color: context.colors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: AbmTokens.brandSoft,
+              borderRadius: AbmTokens.br12,
               child: IconButton(
                 icon: const Icon(Icons.add, size: 24),
                 onPressed: () => _showAddClassDialog(context),
-                color: context.colors.primary,
+                color: AbmTokens.brand,
               ),
             ) : null,
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Text('Error loading classes'),
+        loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+        error: (_, _) => Text('Error loading classes', style: AbmType.secondary),
       );
     });
   }
@@ -700,14 +711,13 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
               onChanged: (v) => setState(() => _selectedInstituteId = v!),
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
           error: (_, _) => const SizedBox.shrink(),
         );
       });
     }
 
     return Consumer(builder: (context, ref, _) {
-      final colors = context.colors;
       final institutesAsync = ref.watch(instituteListProvider);
       final instituteName = institutesAsync.maybeWhen(
         data: (list) {
@@ -719,38 +729,32 @@ class _AddStudentScreenState extends ConsumerState<AddStudentScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Institute',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: colors.textSecondary),
-          ),
-          const Gap(8),
+          Text('Institute', style: AbmType.secondary),
+          const SizedBox(height: AbmTokens.s8),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AbmTokens.s12),
             decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+              color: AbmTokens.brandSoft,
+              borderRadius: AbmTokens.br12,
+              border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
-                Icon(LucideIcons.lock, size: 16, color: colors.primary),
+                const Icon(LucideIcons.lock, size: 16, color: AbmTokens.brand),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    instituteName,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: colors.primary),
-                  ),
+                  child: Text(instituteName, style: AbmType.name.copyWith(color: AbmTokens.brand)),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
                   child: Text(
                     'Auto-assigned',
-                    style: TextStyle(fontSize: 10, color: colors.primary, fontWeight: FontWeight.bold),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -767,8 +771,8 @@ class _ResponsiveRow extends StatelessWidget {
   const _ResponsiveRow(this.children);
   @override
   Widget build(BuildContext context) {
-    if (context.isMobile) return Column(children: [children[0], const Gap(24), children[1]]);
-    return Row(children: [Expanded(child: children[0]), const Gap(24), Expanded(child: children[1])]);
+    if (context.isMobile) return Column(children: [children[0], const SizedBox(height: AbmTokens.s24), children[1]]);
+    return Row(children: [Expanded(child: children[0]), const SizedBox(width: AbmTokens.s24), Expanded(child: children[1])]);
   }
 }
 
@@ -821,7 +825,7 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
       _username.text = s.username ?? _username.text;
       if (mounted) {
         setState(() { _status = s; _busy = false; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(okMsg), backgroundColor: const Color(0xFF16A34A)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(okMsg), backgroundColor: AbmTokens.success));
       }
     } catch (e) {
       if (mounted) {
@@ -832,21 +836,20 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final repo = ref.read(studentLoginRepositoryProvider);
     final has = _status?.hasLogin ?? false;
     final enabled = _status?.loginEnabled ?? false;
 
     if (_loading) {
-      return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()));
+      return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: AbmTokens.brand)));
     }
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -854,12 +857,12 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
           Row(
             children: [
               Icon(has && enabled ? LucideIcons.userCheck : LucideIcons.userCog,
-                  size: 18, color: has && enabled ? const Color(0xFF16A34A) : colors.textSecondary),
-              const Gap(9),
+                  size: 18, color: has && enabled ? AbmTokens.success : AbmTokens.muted),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   !has ? 'No login yet' : (enabled ? 'Login active' : 'Login disabled'),
-                  style: context.typography.bodyMediumSemiBold,
+                  style: AbmType.name,
                 ),
               ),
               if (has)
@@ -872,14 +875,14 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
                 ),
             ],
           ),
-          const Gap(4),
+          const SizedBox(height: AbmTokens.s4),
           Text(
             'The student signs in with this username and password to see their dashboard, attendance and fees.',
-            style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
+            style: AbmType.secondary,
           ),
-          const Gap(14),
+          const SizedBox(height: 14),
           ABMTextField(label: 'Username', hint: 'e.g. roll number', controller: _username, prefixIcon: LucideIcons.atSign),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           ABMTextField(
             label: has ? 'New Password (leave blank to keep)' : 'Password',
             hint: has ? 'Reset password' : 'Set a password',
@@ -888,16 +891,16 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
             prefixIcon: LucideIcons.lock,
           ),
           if (_error != null) ...[
-            const Gap(10),
-            Text(_error!, style: context.typography.bodySmall.copyWith(color: const Color(0xFFDC2626))),
+            const SizedBox(height: 10),
+            Text(_error!, style: AbmType.secondary.copyWith(color: AbmTokens.danger)),
           ],
-          const Gap(14),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: ABMButton(
-                  text: has ? 'Save Login' : 'Create Login',
-                  isLoading: _busy,
+                child: AbmButton(
+                  label: _busy ? 'Saving…' : (has ? 'Save Login' : 'Create Login'),
+                  expand: true,
                   onPressed: _busy
                       ? null
                       : () {
@@ -912,7 +915,7 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
                 ),
               ),
               if (has) ...[
-                const Gap(10),
+                const SizedBox(width: 10),
                 IconButton(
                   tooltip: 'Remove login',
                   onPressed: _busy
@@ -938,7 +941,7 @@ class _StudentLoginSectionState extends ConsumerState<_StudentLoginSection> {
                             messenger.showSnackBar(SnackBar(content: Text(friendlyErrorMessage(e))));
                           }
                         },
-                  icon: Icon(LucideIcons.trash2, color: context.colors.red),
+                  icon: const Icon(LucideIcons.trash2, color: AbmTokens.danger),
                 ),
               ],
             ],

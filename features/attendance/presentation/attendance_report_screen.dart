@@ -3,12 +3,12 @@ import 'package:abm_madrasa/core/network/dio_client.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/whatsapp/whatsapp_service.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/custom_month_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'dart:io';
@@ -1514,8 +1514,6 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
   }
 
   void _showDownloadOptions(BuildContext context, {String? presetShift}) {
-    final colors = context.colors;
-    final typography = context.typography;
     final isStudent = _reportType == 'student';
     final isDayWise = _viewMode == 'day';
     final periodText = isDayWise ? _dayLabel : _monthLabel;
@@ -1534,58 +1532,58 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
                   child: Container(
-                    width: 40,
+                    width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: colors.border,
+                      color: AbmTokens.hairline,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const Gap(16),
+                const SizedBox(height: AbmTokens.s16),
                 Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brandSoft,
+                        borderRadius: AbmTokens.br12,
                       ),
-                      child: Icon(LucideIcons.downloadCloud, color: colors.primary, size: 22),
+                      child: const Icon(LucideIcons.downloadCloud, color: AbmTokens.brand, size: 22),
                     ),
-                    const Gap(12),
+                    const SizedBox(width: AbmTokens.s12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Download report', style: typography.h4),
+                          Text('Download report', style: AbmType.section),
                           Text(
                             '${isStudent ? 'Student' : 'Teacher'} attendance • ${isDayWise ? 'Day' : 'Month'}: $periodText',
-                            style: typography.caption.copyWith(color: colors.textSecondary),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const Gap(18),
+                const SizedBox(height: AbmTokens.s16),
                 // 1) Which shift to include
-                Text('Which shift to include', style: typography.caption.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600)),
-                const Gap(8),
+                Text('Which shift to include', style: AbmType.tiny.copyWith(color: AbmTokens.muted, fontWeight: FontWeight.w600)),
+                const SizedBox(height: AbmTokens.s8),
                 Row(
                   children: [
                     for (final opt in const [('All', 'All shifts'), ('Shift-1', 'Shift 1'), ('Shift-2', 'Shift 2')]) ...[
@@ -1593,22 +1591,21 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
                         child: GestureDetector(
                           onTap: () => setSheet(() => downloadShift = opt.$1),
                           child: Container(
-                            margin: EdgeInsets.only(right: opt.$1 == 'Shift-2' ? 0 : 8),
+                            margin: EdgeInsets.only(right: opt.$1 == 'Shift-2' ? 0 : AbmTokens.s8),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: downloadShift == opt.$1 ? colors.primary : colors.white,
-                              borderRadius: BorderRadius.circular(10),
+                              color: downloadShift == opt.$1 ? AbmTokens.brand : AbmTokens.canvas,
+                              borderRadius: AbmTokens.br8,
                               border: Border.all(
-                                color: downloadShift == opt.$1 ? colors.primary : colors.border,
+                                color: downloadShift == opt.$1 ? AbmTokens.brand : AbmTokens.hairline,
                                 width: downloadShift == opt.$1 ? 1.5 : 1,
                               ),
                             ),
                             child: Text(
                               opt.$2,
-                              style: TextStyle(
-                                color: downloadShift == opt.$1 ? Colors.white : colors.textPrimary,
-                                fontSize: 13,
+                              style: AbmType.name.copyWith(
+                                color: downloadShift == opt.$1 ? AbmTokens.onBrand : AbmTokens.ink,
                                 fontWeight: downloadShift == opt.$1 ? FontWeight.w700 : FontWeight.w500,
                               ),
                             ),
@@ -1618,21 +1615,21 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
                     ],
                   ],
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 Text(
                   downloadShift == 'All'
                       ? 'The file will include every shift.'
                       : 'The file will include ${downloadShift == 'Shift-1' ? 'Shift 1' : 'Shift 2'} only.',
-                  style: typography.caption.copyWith(color: colors.textSecondary),
+                  style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                 ),
-                const Gap(18),
+                const SizedBox(height: AbmTokens.s16),
                 // 2) Choose a format
-                Text('Choose a format', style: typography.caption.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600)),
-                const Gap(8),
+                Text('Choose a format', style: AbmType.tiny.copyWith(color: AbmTokens.muted, fontWeight: FontWeight.w600)),
+                const SizedBox(height: AbmTokens.s8),
                 _downloadFormatTile(
                   context,
                   icon: LucideIcons.fileText,
-                  iconColor: Colors.red,
+                  iconColor: AbmTokens.danger,
                   title: 'PDF document',
                   subtitle: 'Formatted report to share or print',
                   onTap: () {
@@ -1640,11 +1637,11 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
                     _exportAttendancePdf(downloadShift);
                   },
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
                 _downloadFormatTile(
                   context,
                   icon: LucideIcons.table,
-                  iconColor: Colors.green,
+                  iconColor: AbmTokens.success,
                   title: 'Excel spreadsheet (.xlsx)',
                   subtitle: 'Full breakdown for your own calculations',
                   onTap: () {
@@ -1668,19 +1665,17 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AbmTokens.br12,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.border),
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.hairline),
           ),
           child: Row(
             children: [
@@ -1688,22 +1683,22 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: Icon(icon, color: iconColor, size: 22),
               ),
-              const Gap(14),
+              const SizedBox(width: AbmTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: typography.bodyMediumSemiBold),
-                    const Gap(2),
-                    Text(subtitle, style: typography.caption.copyWith(color: colors.textSecondary)),
+                    Text(title, style: AbmType.name),
+                    const SizedBox(height: AbmTokens.s4),
+                    Text(subtitle, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                   ],
                 ),
               ),
-              const Icon(LucideIcons.chevronRight, size: 18, color: Colors.grey),
+              const Icon(LucideIcons.chevronRight, size: 18, color: AbmTokens.muted),
             ],
           ),
         ),
@@ -1713,188 +1708,122 @@ class _AttendanceReportScreenState extends ConsumerState<AttendanceReportScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final institute = ref.watch(selectedInstituteProvider);
     final isStudent = _reportType == 'student';
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          AbmGradientHeader(
-            title: isStudent ? 'Student Report' : 'Teacher Report',
-            leading: !context.isDesktop
-                ? Builder(
-                    builder: (c) => IconButton(
-                      icon: const Icon(LucideIcons.menu, color: Colors.white),
-                      onPressed: () => Scaffold.maybeOf(c)?.openDrawer(),
-                    ),
-                  )
-                : const SizedBox(width: 40),
-            trailing: Row(
+          SafeArea(
+            bottom: false,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AbmHeaderIconButton(icon: LucideIcons.refreshCw, onTap: _refresh, tooltip: 'Refresh'),
-                const Gap(8),
-                InkWell(
-                  onTap: () => _showDownloadOptions(context),
-                  borderRadius: BorderRadius.circular(999),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                AbmTopBar(
+                  title: isStudent ? 'Student Report' : 'Teacher Report',
+                  actions: [
+                    AbmIconButton(icon: LucideIcons.refreshCw, onTap: _refresh, tooltip: 'Refresh'),
+                    AbmIconButton(
+                      icon: LucideIcons.download,
+                      onTap: () => _showDownloadOptions(context),
+                      tooltip: 'Export',
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(LucideIcons.download, size: 14, color: Colors.white),
-                        const Gap(6),
-                        Text(
-                          'Download',
-                          style: typography.bodySmallSemiBold.copyWith(color: Colors.white),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Segmented Mode Toggle: Day-Wise vs Monthly Summary
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.fill,
+                          borderRadius: AbmTokens.brFull,
                         ),
-                        const Gap(4),
-                        const Icon(LucideIcons.chevronDown, size: 13, color: Colors.white70),
-                      ],
-                    ),
-                  ),
-                ),
-                if (context.isDesktop) const SizedBox(width: 76),
-              ],
-            ),
-            bottom: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Segmented Mode Toggle: Day-Wise vs Monthly Summary
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _HeaderSegmentTab(
-                        label: 'Day-Wise',
-                        isSelected: _viewMode == 'day',
-                        onTap: () => setState(() => _viewMode = 'day'),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _HeaderSegmentTab(
+                              label: 'Day-Wise',
+                              isSelected: _viewMode == 'day',
+                              onTap: () => setState(() => _viewMode = 'day'),
+                            ),
+                            _HeaderSegmentTab(
+                              label: 'Monthly Summary',
+                              isSelected: _viewMode == 'month',
+                              onTap: () => setState(() => _viewMode = 'month'),
+                            ),
+                          ],
+                        ),
                       ),
-                      _HeaderSegmentTab(
-                        label: 'Monthly Summary',
-                        isSelected: _viewMode == 'month',
-                        onTap: () => setState(() => _viewMode = 'month'),
-                      ),
-                    ],
-                  ),
-                ),
-                const Gap(8),
-                if (_viewMode == 'day')
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(LucideIcons.chevronLeft, color: Colors.white, size: 20),
-                        onPressed: () => _stepDay(-1),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        tooltip: 'Previous Day',
-                      ),
-                      InkWell(
-                        onTap: _pickDate,
-                        borderRadius: BorderRadius.circular(999),
+                      const SizedBox(height: AbmTokens.s8),
+                      if (_viewMode == 'day')
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AbmIconButton(
+                              icon: LucideIcons.chevronLeft,
+                              onTap: () => _stepDay(-1),
+                              tooltip: 'Previous Day',
+                            ),
+                            _DatePill(label: _dayLabel, onTap: _pickDate),
+                            AbmIconButton(
+                              icon: LucideIcons.chevronRight,
+                              onTap: () => _stepDay(1),
+                              tooltip: 'Next Day',
+                            ),
+                          ],
+                        )
+                      else
+                        _DatePill(label: _monthLabel, onTap: _pickMonth),
+                      const SizedBox(height: AbmTokens.s8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(999),
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.fill,
+                            borderRadius: AbmTokens.brFull,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(LucideIcons.calendar, size: 15, color: Colors.white),
-                              const SizedBox(width: 8),
-                              Text(_dayLabel, style: typography.bodyMediumSemiBold.copyWith(color: Colors.white)),
-                              const SizedBox(width: 4),
-                              const Icon(LucideIcons.chevronDown, size: 15, color: Colors.white),
+                              _HeaderSegmentTab(
+                                label: 'All Shifts',
+                                isSelected: _selectedShift == 'All',
+                                onTap: () => setState(() {
+                                  _selectedShift = 'All';
+                                  _refreshKey++;
+                                }),
+                              ),
+                              _HeaderSegmentTab(
+                                label: 'Shift 1',
+                                isSelected: _selectedShift == 'Shift-1',
+                                onTap: () => setState(() {
+                                  _selectedShift = 'Shift-1';
+                                  _refreshKey++;
+                                }),
+                              ),
+                              _HeaderSegmentTab(
+                                label: 'Shift 2',
+                                isSelected: _selectedShift == 'Shift-2',
+                                onTap: () => setState(() {
+                                  _selectedShift = 'Shift-2';
+                                  _refreshKey++;
+                                }),
+                              ),
                             ],
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(LucideIcons.chevronRight, color: Colors.white, size: 20),
-                        onPressed: () => _stepDay(1),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        tooltip: 'Next Day',
-                      ),
                     ],
-                  )
-                else
-                  InkWell(
-                    onTap: _pickMonth,
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.calendar, size: 15, color: Colors.white),
-                          const SizedBox(width: 8),
-                          Text(_monthLabel, style: typography.bodyMediumSemiBold.copyWith(color: Colors.white)),
-                          const SizedBox(width: 4),
-                          const Icon(LucideIcons.chevronDown, size: 15, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                const Gap(8),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _HeaderSegmentTab(
-                          label: 'All Shifts',
-                          isSelected: _selectedShift == 'All',
-                          onTap: () => setState(() {
-                            _selectedShift = 'All';
-                            _refreshKey++;
-                          }),
-                        ),
-                        _HeaderSegmentTab(
-                          label: 'Shift 1',
-                          isSelected: _selectedShift == 'Shift-1',
-                          onTap: () => setState(() {
-                            _selectedShift = 'Shift-1';
-                            _refreshKey++;
-                          }),
-                        ),
-                        _HeaderSegmentTab(
-                          label: 'Shift 2',
-                          isSelected: _selectedShift == 'Shift-2',
-                          onTap: () => setState(() {
-                            _selectedShift = 'Shift-2';
-                            _refreshKey++;
-                          }),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
+                const AbmHairline(),
               ],
             ),
           ),
@@ -1962,23 +1891,22 @@ class _ExportQuickButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AbmTokens.brFull,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: AbmTokens.brFull,
             border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, size: 12, color: color),
-              const Gap(5),
+              const SizedBox(width: AbmTokens.s4),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 11,
+                style: AbmType.tiny.copyWith(
                   fontWeight: FontWeight.w700,
                   color: color,
                 ),
@@ -2040,8 +1968,6 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final params = _ReportParams(
       month: widget.month,
@@ -2116,7 +2042,7 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
         }).toList();
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s32),
           children: [
             // Redesigned Hero KPI Card
             _StudentHeroCard(
@@ -2130,32 +2056,25 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
               absent: totalAbsent,
               rate: overallRate,
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // Search Bar
             Container(
-              decoration: BoxDecoration(
-                color: colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+              decoration: const BoxDecoration(
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br8,
               ),
               child: TextField(
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                style: AbmType.body,
                 decoration: InputDecoration(
                   hintText: 'Search by classroom or student name...',
-                  hintStyle: typography.bodyMedium.copyWith(color: colors.textSecondary.withValues(alpha: 0.7)),
-                  prefixIcon: Icon(LucideIcons.search, size: 18, color: colors.textSecondary),
+                  hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                  prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(LucideIcons.x, size: 16),
+                          icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
                           onPressed: () {
                             _searchCtrl.clear();
                             setState(() => _searchQuery = '');
@@ -2163,11 +2082,11 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                         )
                       : null,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: 14),
                 ),
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Filter Chips Bar
             SingleChildScrollView(
@@ -2177,50 +2096,50 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                   _FilterChip(
                     label: 'All (${summary.length})',
                     isSelected: _selectedFilter == 'All',
-                    color: colors.primary,
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedFilter = 'All'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'High (>=85%)',
                     isSelected: _selectedFilter == 'High (>=85%)',
-                    color: Colors.green,
+                    color: AbmTokens.success,
                     onTap: () => setState(() => _selectedFilter = 'High (>=85%)'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Avg (70-84%)',
                     isSelected: _selectedFilter == 'Avg (70-84%)',
-                    color: Colors.orange,
+                    color: AbmTokens.warning,
                     onTap: () => setState(() => _selectedFilter = 'Avg (70-84%)'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Low (<70%)',
                     isSelected: _selectedFilter == 'Low (<70%)',
-                    color: Colors.red,
+                    color: AbmTokens.danger,
                     onTap: () => setState(() => _selectedFilter = 'Low (<70%)'),
                   ),
                   if (widget.isDayWise) ...[
-                    const Gap(8),
+                    const SizedBox(width: AbmTokens.s8),
                     _FilterChip(
                       label: 'Marked',
                       isSelected: _selectedFilter == 'Marked',
-                      color: Colors.teal,
+                      color: AbmTokens.brand,
                       onTap: () => setState(() => _selectedFilter = 'Marked'),
                     ),
-                    const Gap(8),
+                    const SizedBox(width: AbmTokens.s8),
                     _FilterChip(
                       label: 'Pending',
                       isSelected: _selectedFilter == 'Pending',
-                      color: Colors.blueGrey,
+                      color: AbmTokens.muted,
                       onTap: () => setState(() => _selectedFilter = 'Pending'),
                     ),
                   ],
                 ],
               ),
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // Header for Classroom list with Download Actions
             Row(
@@ -2230,11 +2149,11 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                   children: [
                     Text(
                       'Classrooms (${filteredClassrooms.length})',
-                      style: typography.bodyMediumSemiBold,
+                      style: AbmType.name,
                     ),
                     Text(
                       'Tap to inspect students',
-                      style: typography.caption.copyWith(color: colors.textSecondary),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                     ),
                   ],
                 ),
@@ -2243,7 +2162,7 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                   _ExportQuickButton(
                     label: 'Download',
                     icon: LucideIcons.download,
-                    color: context.colors.primary,
+                    color: AbmTokens.brand,
                     tooltip: 'Download report (choose shift & format)',
                     onTap: widget.onDownload!,
                   )
@@ -2252,24 +2171,24 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                     _ExportQuickButton(
                       label: 'PDF',
                       icon: LucideIcons.fileText,
-                      color: Colors.red.shade700,
+                      color: AbmTokens.danger,
                       tooltip: 'Download PDF Report',
                       onTap: widget.onExportPdf!,
                     ),
-                    const Gap(6),
+                    const SizedBox(width: AbmTokens.s8),
                   ],
                   if (widget.onExportExcel != null)
                     _ExportQuickButton(
                       label: 'Excel',
                       icon: LucideIcons.table,
-                      color: Colors.green.shade800,
+                      color: AbmTokens.success,
                       tooltip: 'Download Excel Sheet',
                       onTap: widget.onExportExcel!,
                     ),
                 ],
               ],
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
 
             if (filteredClassrooms.isEmpty)
               Padding(
@@ -2277,7 +2196,7 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
                 child: Center(
                   child: Text(
                     'No classrooms match your filter.',
-                    style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                    style: AbmType.body.copyWith(color: AbmTokens.muted),
                   ),
                 ),
               )
@@ -2291,8 +2210,11 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
           ],
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(rows: 6),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(_attendanceReportProvider(params)),
+      ),
     );
   }
 
@@ -2304,9 +2226,9 @@ class _StudentReportTabState extends ConsumerState<_StudentReportTab> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.background,
+      backgroundColor: AbmTokens.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
       ),
       builder: (_) => _ClassroomStudentsSheet(
         classroomData: classRow,
@@ -2341,29 +2263,17 @@ class _StudentHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final double pRatio = total > 0 ? (present / total).clamp(0.0, 1.0) : 0;
     final double lRatio = total > 0 ? (late / total).clamp(0.0, 1.0) : 0;
     final double aRatio = total > 0 ? (absent / total).clamp(0.0, 1.0) : 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [colors.primary, const Color(0xFF0F4A3A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2373,77 +2283,59 @@ class _StudentHeroCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br12,
                 ),
-                child: const Icon(LucideIcons.graduationCap, color: Colors.white, size: 24),
+                child: const Icon(LucideIcons.graduationCap, color: AbmTokens.brand, size: 24),
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: typography.bodySmall.copyWith(color: Colors.white70)),
-                    Text(periodLabel, style: typography.bodyLargeSemiBold.copyWith(color: Colors.white)),
+                    Text(title, style: AbmType.secondary),
+                    Text(periodLabel, style: AbmType.section),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      rate >= 80 ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
-                      size: 14,
-                      color: Colors.white,
-                    ),
-                    const Gap(6),
-                    Text(
-                      '$rate% Attendance',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
+              AbmStatusPill(
+                label: '$rate% Attendance',
+                color: rate >= 80 ? AbmTokens.success : AbmTokens.warning,
+                icon: rate >= 80 ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
               ),
             ],
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
 
           // Proportional Multi-Segmented Progress Bar
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: AbmTokens.brFull,
             child: Container(
               height: 7,
-              color: Colors.white.withValues(alpha: 0.15),
+              color: AbmTokens.fill,
               child: Row(
                 children: [
                   if (pRatio > 0)
-                    Flexible(flex: (pRatio * 1000).toInt(), child: Container(color: Colors.greenAccent)),
+                    Flexible(flex: (pRatio * 1000).toInt(), child: Container(color: AbmTokens.success)),
                   if (lRatio > 0)
-                    Flexible(flex: (lRatio * 1000).toInt(), child: Container(color: Colors.amberAccent)),
+                    Flexible(flex: (lRatio * 1000).toInt(), child: Container(color: AbmTokens.warning)),
                   if (aRatio > 0)
-                    Flexible(flex: (aRatio * 1000).toInt(), child: Container(color: const Color(0xFFFF8A80))),
+                    Flexible(flex: (aRatio * 1000).toInt(), child: Container(color: AbmTokens.danger)),
                 ],
               ),
             ),
           ),
-          const Gap(18),
+          const SizedBox(height: AbmTokens.s16),
 
           // 4 Metric Tiles
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _metricTile('Total', total.toString(), LucideIcons.users, Colors.white),
-              _metricTile('Present', present.toString(), LucideIcons.userCheck, Colors.greenAccent),
-              _metricTile('Late', late.toString(), LucideIcons.clock, Colors.amberAccent),
-              _metricTile('Absent', absent.toString(), LucideIcons.userX, const Color(0xFFFF8A80)),
+              _metricTile('Total', total.toString(), LucideIcons.users, AbmTokens.ink),
+              _metricTile('Present', present.toString(), LucideIcons.userCheck, AbmTokens.success),
+              _metricTile('Late', late.toString(), LucideIcons.clock, AbmTokens.warning),
+              _metricTile('Absent', absent.toString(), LucideIcons.userX, AbmTokens.danger),
             ],
           ),
         ],
@@ -2457,19 +2349,16 @@ class _StudentHeroCard extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 14, color: color.withValues(alpha: 0.9)),
-            const Gap(5),
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: AbmTokens.s4),
             Text(
               value,
-              style: TextStyle(color: color, fontSize: 20, fontWeight: FontWeight.bold),
+              style: AbmType.title.copyWith(color: color),
             ),
           ],
         ),
-        const Gap(4),
-        Text(
-          label,
-          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11, fontWeight: FontWeight.w600),
-        ),
+        const SizedBox(height: AbmTokens.s4),
+        Text(label, style: AbmType.tiny),
       ],
     );
   }
@@ -2490,8 +2379,6 @@ class _StudentClassroomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final classroom = row['classroom'] as String? ?? 'Unknown';
     final shift = row['shift'] as String? ?? 'Shift-1';
@@ -2503,31 +2390,24 @@ class _StudentClassroomCard extends StatelessWidget {
     final isMarked = row['isMarked'] as bool? ?? (total > 0);
 
     final Color rateColor = rate >= 85
-        ? Colors.green
-        : (rate >= 70 ? Colors.orange : Colors.red);
+        ? AbmTokens.success
+        : (rate >= 70 ? AbmTokens.warning : AbmTokens.danger);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: AbmTokens.br12,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AbmTokens.br12,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2537,77 +2417,53 @@ class _StudentClassroomCard extends StatelessWidget {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brandSoft,
+                        borderRadius: AbmTokens.br12,
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         classroom.isNotEmpty ? classroom.substring(0, classroom.length >= 3 ? 3 : classroom.length) : 'CLS',
-                        style: TextStyle(
-                          color: colors.primary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                        style: AbmType.tiny.copyWith(
+                          color: AbmTokens.brand,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                    const Gap(12),
+                    const SizedBox(width: AbmTokens.s12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Text(classroom, style: typography.bodyLargeSemiBold),
-                              const Gap(8),
+                              Text(classroom, style: AbmType.section),
+                              const SizedBox(width: AbmTokens.s8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.border.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(6),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.fill,
+                                  borderRadius: AbmTokens.br8,
                                 ),
                                 child: Text(
                                   shift,
-                                  style: typography.caption.copyWith(color: colors.textSecondary, fontSize: 10),
+                                  style: AbmType.tiny,
                                 ),
                               ),
                               if (isDayWise) ...[
-                                const Gap(6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: isMarked
-                                        ? Colors.green.withValues(alpha: 0.12)
-                                        : Colors.orange.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        isMarked ? LucideIcons.check : LucideIcons.clock,
-                                        size: 10,
-                                        color: isMarked ? Colors.green : Colors.orange,
-                                      ),
-                                      const Gap(3),
-                                      Text(
-                                        isMarked ? 'Marked' : 'Pending',
-                                        style: TextStyle(
-                                          color: isMarked ? Colors.green : Colors.orange,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                const SizedBox(width: AbmTokens.s8),
+                                AbmStatusPill(
+                                  label: isMarked ? 'Marked' : 'Pending',
+                                  color: isMarked ? AbmTokens.success : AbmTokens.warning,
+                                  icon: isMarked ? LucideIcons.check : LucideIcons.clock,
                                 ),
                               ],
                             ],
                           ),
-                          const Gap(2),
+                          const SizedBox(height: AbmTokens.s4),
                           Text(
                             '$total Enrolled / Tracked',
-                            style: typography.caption.copyWith(color: colors.textSecondary),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                           ),
                         ],
                       ),
@@ -2616,50 +2472,50 @@ class _StudentClassroomCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: rateColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: AbmTokens.brFull,
                         border: Border.all(color: rateColor.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         '$rate%',
-                        style: TextStyle(color: rateColor, fontWeight: FontWeight.bold, fontSize: 13),
+                        style: AbmType.tiny.copyWith(color: rateColor, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
                 ),
-                const Gap(14),
+                const SizedBox(height: AbmTokens.s16),
 
                 // Linear progress bar
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: AbmTokens.brFull,
                   child: LinearProgressIndicator(
                     value: total > 0 ? (present / total).clamp(0.0, 1.0) : 0,
-                    backgroundColor: colors.border.withValues(alpha: 0.6),
+                    backgroundColor: AbmTokens.fill,
                     color: rateColor,
                     minHeight: 7,
                   ),
                 ),
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
 
                 // Metrics pills row + "View Students" button
                 Row(
                   children: [
-                    _countBadge('Present', present, Colors.green),
-                    const Gap(6),
+                    _countBadge('Present', present, AbmTokens.success),
+                    const SizedBox(width: AbmTokens.s8),
                     if (late > 0) ...[
-                      _countBadge('Late', late, Colors.orange),
-                      const Gap(6),
+                      _countBadge('Late', late, AbmTokens.warning),
+                      const SizedBox(width: AbmTokens.s8),
                     ],
-                    _countBadge('Absent', absent, Colors.red),
+                    _countBadge('Absent', absent, AbmTokens.danger),
                     const Spacer(),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'View Students',
-                          style: TextStyle(color: colors.primary, fontSize: 12, fontWeight: FontWeight.w600),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                         ),
-                        const Gap(4),
-                        Icon(LucideIcons.chevronRight, size: 14, color: colors.primary),
+                        const SizedBox(width: AbmTokens.s4),
+                        const Icon(LucideIcons.chevronRight, size: 14, color: AbmTokens.brand),
                       ],
                     ),
                   ],
@@ -2674,14 +2530,14 @@ class _StudentClassroomCard extends StatelessWidget {
 
   Widget _countBadge(String label, int count, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AbmTokens.br8,
       ),
       child: Text(
         '$label: $count',
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold),
+        style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -2725,9 +2581,9 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.background,
+      backgroundColor: AbmTokens.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
       ),
       builder: (_) => _StudentAttendanceHistorySheet(
         student: student,
@@ -2739,8 +2595,6 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final className = widget.classroomData['classroom'] as String? ?? 'Classroom';
     final rate = (widget.classroomData['rate'] as int?) ?? 0;
@@ -2811,86 +2665,66 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
       builder: (context, scrollController) {
         return Column(
           children: [
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
             Center(
               child: Container(
-                width: 40,
+                width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2)),
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             // Header
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.brandSoft,
+                      borderRadius: AbmTokens.br12,
                     ),
-                    child: Icon(LucideIcons.school, color: colors.primary, size: 22),
+                    child: const Icon(LucideIcons.school, color: AbmTokens.brand, size: 22),
                   ),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('$className Attendance', style: typography.h4),
+                        Text('$className Attendance', style: AbmType.section),
                         Text(
                           widget.isDayWise
                               ? widget.periodLabel
                               : (_sheetSubMode == 'daily' && _selectedBreakdownDate != null
                                   ? 'Date: $_selectedBreakdownDate • ${widget.periodLabel}'
                                   : widget.periodLabel),
-                          style: typography.caption.copyWith(color: colors.textSecondary),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$rate% Rate',
-                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ),
-                  const Gap(6),
-                  Tooltip(
-                    message: 'Download Classroom Attendance',
-                    child: InkWell(
-                      onTap: _exportClassPdf,
-                      borderRadius: BorderRadius.circular(999),
-                      child: Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(LucideIcons.download, size: 16, color: colors.primary),
-                      ),
-                    ),
+                  AbmStatusPill(label: '$rate% Rate', color: AbmTokens.success),
+                  const SizedBox(width: AbmTokens.s8),
+                  AbmIconButton(
+                    icon: LucideIcons.download,
+                    tooltip: 'Download Classroom Attendance',
+                    onTap: _exportClassPdf,
                   ),
                 ],
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Mode Toggle for Monthly mode: Monthly Totals vs Date Breakdown
             if (!widget.isDayWise) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
                 child: Container(
                   padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: colors.border.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(12),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.fill,
+                    borderRadius: AbmTokens.br12,
                   ),
                   child: Row(
                     children: [
@@ -2904,18 +2738,14 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: _sheetSubMode == 'totals' ? Colors.white : Colors.transparent,
-                              borderRadius: BorderRadius.circular(9),
-                              boxShadow: _sheetSubMode == 'totals'
-                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4)]
-                                  : null,
+                              color: _sheetSubMode == 'totals' ? AbmTokens.brand : Colors.transparent,
+                              borderRadius: AbmTokens.br8,
                             ),
                             child: Text(
                               'Monthly Totals',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AbmType.tiny.copyWith(
                                 fontWeight: _sheetSubMode == 'totals' ? FontWeight.w700 : FontWeight.w500,
-                                color: _sheetSubMode == 'totals' ? colors.primary : colors.textSecondary,
+                                color: _sheetSubMode == 'totals' ? AbmTokens.onBrand : AbmTokens.muted,
                               ),
                             ),
                           ),
@@ -2931,18 +2761,14 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: _sheetSubMode == 'daily' ? Colors.white : Colors.transparent,
-                              borderRadius: BorderRadius.circular(9),
-                              boxShadow: _sheetSubMode == 'daily'
-                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 4)]
-                                  : null,
+                              color: _sheetSubMode == 'daily' ? AbmTokens.brand : Colors.transparent,
+                              borderRadius: AbmTokens.br8,
                             ),
                             child: Text(
                               'Date Breakdown',
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: AbmType.tiny.copyWith(
                                 fontWeight: _sheetSubMode == 'daily' ? FontWeight.w700 : FontWeight.w500,
-                                color: _sheetSubMode == 'daily' ? colors.primary : colors.textSecondary,
+                                color: _sheetSubMode == 'daily' ? AbmTokens.onBrand : AbmTokens.muted,
                               ),
                             ),
                           ),
@@ -2952,7 +2778,7 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                   ),
                 ),
               ),
-              const Gap(10),
+              const SizedBox(height: AbmTokens.s8),
             ],
 
             // Date picker chips when in Date Breakdown mode
@@ -2967,19 +2793,18 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                       DateTime? dt = DateTime.tryParse(dStr);
                       final label = dt != null ? DateFormat('d MMM (E)').format(dt) : dStr;
                       return Padding(
-                        padding: const EdgeInsets.only(right: 8),
+                        padding: const EdgeInsets.only(right: AbmTokens.s8),
                         child: ChoiceChip(
                           label: Text(label),
                           selected: isSel,
                           onSelected: (_) => setState(() => _selectedBreakdownDate = dStr),
-                          selectedColor: colors.primary,
-                          backgroundColor: colors.border.withValues(alpha: 0.25),
-                          labelStyle: TextStyle(
-                            color: isSel ? Colors.white : colors.textPrimary,
-                            fontSize: 11,
+                          selectedColor: AbmTokens.brand,
+                          backgroundColor: AbmTokens.fill,
+                          labelStyle: AbmType.tiny.copyWith(
+                            color: isSel ? AbmTokens.onBrand : AbmTokens.ink,
                             fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
                           ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.brFull),
                         ),
                       );
                     }).toList(),
@@ -2990,54 +2815,54 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Text(
                     'No daily records recorded for this classroom in ${widget.month}.',
-                    style: typography.caption.copyWith(color: colors.textSecondary),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                   ),
                 ),
-              const Gap(10),
+              const SizedBox(height: AbmTokens.s8),
             ],
 
             // Mini stats summary row
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: colors.border.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(12),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br12,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _sheetMetric('Total Enrolled', students.length.toString(), colors.textPrimary),
-                    _sheetMetric('Present', present.toString(), Colors.green),
-                    if (late > 0) _sheetMetric('Late', late.toString(), Colors.orange),
-                    _sheetMetric('Absent', absent.toString(), Colors.red),
+                    _sheetMetric('Total Enrolled', students.length.toString(), AbmTokens.ink),
+                    _sheetMetric('Present', present.toString(), AbmTokens.success),
+                    if (late > 0) _sheetMetric('Late', late.toString(), AbmTokens.warning),
+                    _sheetMetric('Absent', absent.toString(), AbmTokens.danger),
                   ],
                 ),
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Search bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               child: Container(
                 height: 42,
-                decoration: BoxDecoration(
-                  color: colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.border),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: TextField(
                   controller: _studentSearchCtrl,
                   onChanged: (v) => setState(() => _search = v.trim().toLowerCase()),
+                  style: AbmType.body,
                   decoration: InputDecoration(
                     hintText: 'Search student by name or admission no...',
-                    hintStyle: typography.caption.copyWith(color: colors.textSecondary),
-                    prefixIcon: Icon(LucideIcons.search, size: 16, color: colors.textSecondary),
+                    hintStyle: AbmType.tiny.copyWith(color: AbmTokens.muted),
+                    prefixIcon: const Icon(LucideIcons.search, size: 16, color: AbmTokens.muted),
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(LucideIcons.x, size: 14),
+                            icon: const Icon(LucideIcons.x, size: 14, color: AbmTokens.muted),
                             onPressed: () {
                               _studentSearchCtrl.clear();
                               setState(() => _search = '');
@@ -3050,22 +2875,22 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                 ),
               ),
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
 
             // Filter Chips
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               child: Row(
                 children: [
-                  _chip('All (${students.length})', 'All', colors.primary),
-                  const Gap(6),
-                  _chip('Present', 'Present', Colors.green),
-                  const Gap(6),
-                  _chip('Absent', 'Absent', Colors.red),
+                  _chip('All (${students.length})', 'All', AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
+                  _chip('Present', 'Present', AbmTokens.success),
+                  const SizedBox(width: AbmTokens.s8),
+                  _chip('Absent', 'Absent', AbmTokens.danger),
                 ],
               ),
             ),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s8),
 
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -3073,12 +2898,12 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                 children: [
                   Text(
                     'Tip: Tap any student to view detailed attendance history.',
-                    style: typography.caption.copyWith(color: colors.textSecondary, fontStyle: FontStyle.italic),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.muted, fontStyle: FontStyle.italic),
                   ),
                 ],
               ),
             ),
-            const Gap(6),
+            const SizedBox(height: AbmTokens.s8),
 
             // List of students
             Expanded(
@@ -3086,14 +2911,14 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                   ? Center(
                       child: Text(
                         'No students found.',
-                        style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                        style: AbmType.body.copyWith(color: AbmTokens.muted),
                       ),
                     )
                   : ListView.separated(
                       controller: scrollController,
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, AbmTokens.s24),
                       itemCount: filtered.length,
-                      separatorBuilder: (context, index) => Divider(height: 1, color: colors.border.withValues(alpha: 0.6)),
+                      separatorBuilder: (context, index) => const AbmHairline(),
                       itemBuilder: (_, i) {
                         final s = filtered[i];
                         final name = s['fullName'] as String? ?? 'Unknown';
@@ -3105,8 +2930,8 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                           final status = s['status'] as String? ?? 'Absent';
                           final remarks = s['remarks'] as String?;
                           final Color statusColor = status == 'Present'
-                              ? Colors.green
-                              : (status == 'Late' ? Colors.orange : (status == 'Pending' ? Colors.grey : Colors.red));
+                              ? AbmTokens.success
+                              : (status == 'Late' ? AbmTokens.warning : (status == 'Pending' ? AbmTokens.muted : AbmTokens.danger));
 
                           return InkWell(
                             onTap: () => _openStudentHistory(s),
@@ -3120,63 +2945,53 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                                     backgroundColor: statusColor.withValues(alpha: 0.12),
                                     child: Text(
                                       name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: AbmType.name.copyWith(color: statusColor, fontWeight: FontWeight.w700),
                                     ),
                                   ),
-                                  const Gap(12),
+                                  const SizedBox(width: AbmTokens.s12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            Flexible(child: Text(name, style: typography.bodyMediumSemiBold)),
+                                            Flexible(child: Text(name, style: AbmType.name)),
                                             if (shift != null && shift.isNotEmpty) ...[
-                                              const Gap(6),
+                                              const SizedBox(width: AbmTokens.s8),
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: colors.primary.withValues(alpha: 0.08),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: AbmTokens.brandSoft,
+                                                  borderRadius: AbmTokens.br8,
                                                 ),
                                                 child: Text(
                                                   shift == 'Shift-1' ? 'Shift 1' : (shift == 'Shift-2' ? 'Shift 2' : shift),
-                                                  style: TextStyle(color: colors.primary, fontSize: 9, fontWeight: FontWeight.w600),
+                                                  style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                                 ),
                                               ),
                                             ],
                                           ],
                                         ),
-                                        const Gap(2),
+                                        const SizedBox(height: AbmTokens.s4),
                                         Row(
                                           children: [
-                                            Text(adm, style: typography.caption.copyWith(color: colors.textSecondary)),
+                                            Text(adm, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                                             if (phone != null && phone.isNotEmpty) ...[
-                                              const Gap(8),
-                                              Text('• $phone', style: typography.caption.copyWith(color: colors.textSecondary)),
+                                              const SizedBox(width: AbmTokens.s8),
+                                              Text('• $phone', style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                                             ],
                                           ],
                                         ),
                                         if (remarks != null && remarks.isNotEmpty) ...[
-                                          const Gap(2),
-                                          Text('Note: $remarks', style: typography.caption.copyWith(color: Colors.orange)),
+                                          const SizedBox(height: AbmTokens.s4),
+                                          Text('Note: $remarks', style: AbmType.tiny.copyWith(color: AbmTokens.warning)),
                                         ],
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      status,
-                                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
-                                    ),
-                                  ),
-                                  const Gap(8),
-                                  Icon(LucideIcons.chevronRight, size: 16, color: colors.textSecondary.withValues(alpha: 0.6)),
+                                  AbmStatusPill(label: status, color: statusColor),
+                                  const SizedBox(width: AbmTokens.s8),
+                                  const Icon(LucideIcons.chevronRight, size: 16, color: AbmTokens.muted),
                                 ],
                               ),
                             ),
@@ -3190,8 +3005,8 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                           final status = dayRecord != null ? (dayRecord['status']?.toString() ?? 'Absent') : 'Pending';
                           final remarks = dayRecord != null ? (dayRecord['remarks']?.toString()) : null;
                           final Color statusColor = status == 'Present'
-                              ? Colors.green
-                              : (status == 'Late' ? Colors.orange : (status == 'Pending' ? Colors.grey : Colors.red));
+                              ? AbmTokens.success
+                              : (status == 'Late' ? AbmTokens.warning : (status == 'Pending' ? AbmTokens.muted : AbmTokens.danger));
 
                           return InkWell(
                             onTap: () => _openStudentHistory(s),
@@ -3205,55 +3020,45 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                                     backgroundColor: statusColor.withValues(alpha: 0.12),
                                     child: Text(
                                       name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: AbmType.name.copyWith(color: statusColor, fontWeight: FontWeight.w700),
                                     ),
                                   ),
-                                  const Gap(12),
+                                  const SizedBox(width: AbmTokens.s12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            Flexible(child: Text(name, style: typography.bodyMediumSemiBold)),
+                                            Flexible(child: Text(name, style: AbmType.name)),
                                             if (shift != null && shift.isNotEmpty) ...[
-                                              const Gap(6),
+                                              const SizedBox(width: AbmTokens.s8),
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: colors.primary.withValues(alpha: 0.08),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: AbmTokens.brandSoft,
+                                                  borderRadius: AbmTokens.br8,
                                                 ),
                                                 child: Text(
                                                   shift == 'Shift-1' ? 'Shift 1' : (shift == 'Shift-2' ? 'Shift 2' : shift),
-                                                  style: TextStyle(color: colors.primary, fontSize: 9, fontWeight: FontWeight.w600),
+                                                  style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                                 ),
                                               ),
                                             ],
                                           ],
                                         ),
-                                        const Gap(2),
-                                        Text(adm, style: typography.caption.copyWith(color: colors.textSecondary)),
+                                        const SizedBox(height: AbmTokens.s4),
+                                        Text(adm, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                                         if (remarks != null && remarks.isNotEmpty) ...[
-                                          const Gap(2),
-                                          Text('Note: $remarks', style: typography.caption.copyWith(color: Colors.orange)),
+                                          const SizedBox(height: AbmTokens.s4),
+                                          Text('Note: $remarks', style: AbmType.tiny.copyWith(color: AbmTokens.warning)),
                                         ],
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: statusColor.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      status,
-                                      style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 11),
-                                    ),
-                                  ),
-                                  const Gap(8),
-                                  Icon(LucideIcons.chevronRight, size: 16, color: colors.textSecondary.withValues(alpha: 0.6)),
+                                  AbmStatusPill(label: status, color: statusColor),
+                                  const SizedBox(width: AbmTokens.s8),
+                                  const Icon(LucideIcons.chevronRight, size: 16, color: AbmTokens.muted),
                                 ],
                               ),
                             ),
@@ -3274,38 +3079,38 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                                 children: [
                                   CircleAvatar(
                                     radius: 18,
-                                    backgroundColor: colors.primary.withValues(alpha: 0.1),
+                                    backgroundColor: AbmTokens.brand.withValues(alpha: 0.1),
                                     child: Text(
                                       name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                                      style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                                      style: AbmType.name.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
                                     ),
                                   ),
-                                  const Gap(12),
+                                  const SizedBox(width: AbmTokens.s12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
-                                            Flexible(child: Text(name, style: typography.bodyMediumSemiBold)),
+                                            Flexible(child: Text(name, style: AbmType.name)),
                                             if (shift != null && shift.isNotEmpty) ...[
-                                              const Gap(6),
+                                              const SizedBox(width: AbmTokens.s8),
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                                 decoration: BoxDecoration(
-                                                  color: colors.primary.withValues(alpha: 0.08),
-                                                  borderRadius: BorderRadius.circular(4),
+                                                  color: AbmTokens.brandSoft,
+                                                  borderRadius: AbmTokens.br8,
                                                 ),
                                                 child: Text(
                                                   shift == 'Shift-1' ? 'Shift 1' : (shift == 'Shift-2' ? 'Shift 2' : shift),
-                                                  style: TextStyle(color: colors.primary, fontSize: 9, fontWeight: FontWeight.w600),
+                                                  style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                                 ),
                                               ),
                                             ],
                                           ],
                                         ),
-                                        const Gap(2),
-                                        Text(adm, style: typography.caption.copyWith(color: colors.textSecondary)),
+                                        const SizedBox(height: AbmTokens.s4),
+                                        Text(adm, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                                       ],
                                     ),
                                   ),
@@ -3314,20 +3119,18 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
                                     children: [
                                       Text(
                                         '$sRate%',
-                                        style: TextStyle(
-                                          color: sRate >= 80 ? Colors.green : Colors.red,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
+                                        style: AbmType.name.copyWith(
+                                          color: sRate >= 80 ? AbmTokens.success : AbmTokens.danger,
                                         ),
                                       ),
                                       Text(
                                         'P: $sPresent • A: $sAbsent / $sTotal d',
-                                        style: typography.caption.copyWith(color: colors.textSecondary),
+                                        style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                                       ),
                                     ],
                                   ),
-                                  const Gap(8),
-                                  Icon(LucideIcons.chevronRight, size: 16, color: colors.textSecondary.withValues(alpha: 0.6)),
+                                  const SizedBox(width: AbmTokens.s8),
+                                  const Icon(LucideIcons.chevronRight, size: 16, color: AbmTokens.muted),
                                 ],
                               ),
                             ),
@@ -3426,8 +3229,8 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
   Widget _sheetMetric(String label, String value, Color color) {
     return Column(
       children: [
-        Text(value, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold)),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(value, style: AbmType.name.copyWith(color: color)),
+        Text(label, style: AbmType.tiny),
       ],
     );
   }
@@ -3437,18 +3240,17 @@ class _ClassroomStudentsSheetState extends State<_ClassroomStudentsSheet> {
     return GestureDetector(
       onTap: () => setState(() => _statusFilter = keyVal),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AbmTokens.s4),
         decoration: BoxDecoration(
           color: isSelected ? color : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: isSelected ? color : Colors.grey.withValues(alpha: 0.4)),
+          borderRadius: AbmTokens.brFull,
+          border: Border.all(color: isSelected ? color : AbmTokens.hairline),
         ),
         child: Text(
           text,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.black87,
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          style: AbmType.tiny.copyWith(
+            color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
           ),
         ),
       ),
@@ -3578,8 +3380,6 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final studentId = widget.student['_id']?.toString() ??
         widget.student['id']?.toString() ??
@@ -3605,73 +3405,66 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
       builder: (context, scrollController) {
         return Column(
           children: [
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
             Center(
               child: Container(
-                width: 40,
+                width: 36,
                 height: 4,
-                decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2)),
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Student profile header
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
               child: Row(
                 children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: colors.primary.withValues(alpha: 0.12),
-                    child: Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                      style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold, fontSize: 18),
-                    ),
-                  ),
-                  const Gap(12),
+                  AbmAvatar(name: name, radius: 24),
+                  const SizedBox(width: AbmTokens.s12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Flexible(child: Text(name, style: typography.h4)),
+                            Flexible(child: Text(name, style: AbmType.section)),
                             if (shift != null && shift.isNotEmpty) ...[
-                              const Gap(8),
+                              const SizedBox(width: AbmTokens.s8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(6),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.brandSoft,
+                                  borderRadius: AbmTokens.br8,
                                 ),
                                 child: Text(
                                   shift == 'Shift-1' ? 'Shift 1' : (shift == 'Shift-2' ? 'Shift 2' : shift),
-                                  style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                                  style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                 ),
                               ),
                             ],
                           ],
                         ),
-                        const Gap(2),
+                        const SizedBox(height: AbmTokens.s4),
                         Row(
                           children: [
-                            Text(adm, style: typography.caption.copyWith(color: colors.textSecondary)),
+                            Text(adm, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                             if (grade.isNotEmpty) ...[
-                              const Gap(6),
+                              const SizedBox(width: AbmTokens.s8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: colors.border.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(4),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.fill,
+                                  borderRadius: AbmTokens.br8,
                                 ),
-                                child: Text(grade, style: typography.caption.copyWith(fontWeight: FontWeight.w600)),
+                                child: Text(grade, style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600)),
                               ),
                             ],
                             if (phone != null && phone.isNotEmpty) ...[
-                              const Gap(8),
-                              Icon(LucideIcons.phone, size: 12, color: colors.textSecondary),
-                              const Gap(4),
-                              Text(phone, style: typography.caption.copyWith(color: colors.textSecondary)),
+                              const SizedBox(width: AbmTokens.s8),
+                              const Icon(LucideIcons.phone, size: 12, color: AbmTokens.muted),
+                              const SizedBox(width: AbmTokens.s4),
+                              Text(phone, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                             ],
                           ],
                         ),
@@ -3681,7 +3474,7 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                 ],
               ),
             ),
-            const Gap(14),
+            const SizedBox(height: AbmTokens.s16),
 
             // Month navigation & PDF export
             Padding(
@@ -3689,15 +3482,15 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
               child: Row(
                 children: [
                   Container(
-                    decoration: BoxDecoration(
-                      color: colors.border.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(999),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.fill,
+                      borderRadius: AbmTokens.brFull,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(LucideIcons.chevronLeft, size: 18),
+                          icon: const Icon(LucideIcons.chevronLeft, size: 18, color: AbmTokens.ink),
                           onPressed: () => _stepMonth(-1),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -3708,18 +3501,18 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             child: Row(
                               children: [
-                                const Icon(LucideIcons.calendar, size: 14),
-                                const Gap(6),
+                                const Icon(LucideIcons.calendar, size: 14, color: AbmTokens.brand),
+                                const SizedBox(width: AbmTokens.s8),
                                 Text(
                                   _activeMonth,
-                                  style: typography.bodyMediumSemiBold,
+                                  style: AbmType.name,
                                 ),
                               ],
                             ),
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(LucideIcons.chevronRight, size: 18),
+                          icon: const Icon(LucideIcons.chevronRight, size: 18, color: AbmTokens.ink),
                           onPressed: () => _stepMonth(1),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -3734,16 +3527,11 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                       final summary = (data['summary'] as Map<String, dynamic>?) ?? {};
                       final daysRaw = (data['days'] as List?) ?? [];
                       final days = daysRaw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-                      return ElevatedButton.icon(
+                      return AbmButton(
+                        label: 'PDF',
+                        icon: LucideIcons.download,
+                        kind: AbmButtonKind.secondary,
                         onPressed: () => _exportPdf(meta, summary, days),
-                        icon: const Icon(LucideIcons.download, size: 14),
-                        label: const Text('PDF'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: colors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
                       );
                     },
                     orElse: () => const SizedBox.shrink(),
@@ -3751,16 +3539,18 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                 ],
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             Expanded(
               child: asyncReport.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(friendlyErrorMessage(e), textAlign: TextAlign.center),
-                  ),
+                loading: () => const AbmListSkeleton(rows: 6),
+                error: (e, _) => AbmError(
+                  message: friendlyErrorMessage(e),
+                  onRetry: () => ref.invalidate(_studentReportProvider(_StudentDaysParams(
+                    studentId: studentId,
+                    month: _activeMonth,
+                    instituteId: widget.instituteId,
+                  ))),
                 ),
                 data: (data) {
                   final summary = (data['summary'] as Map<String, dynamic>?) ?? {};
@@ -3785,43 +3575,42 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Row(
                           children: [
-                            Expanded(child: _metricBox('Days', total.toString(), colors.textPrimary, colors)),
-                            const Gap(8),
-                            Expanded(child: _metricBox('Present', present.toString(), Colors.green, colors)),
-                            const Gap(8),
+                            Expanded(child: _metricBox('Days', total.toString(), AbmTokens.ink)),
+                            const SizedBox(width: AbmTokens.s8),
+                            Expanded(child: _metricBox('Present', present.toString(), AbmTokens.success)),
+                            const SizedBox(width: AbmTokens.s8),
                             if (late > 0) ...[
-                              Expanded(child: _metricBox('Late', late.toString(), Colors.orange, colors)),
-                              const Gap(8),
+                              Expanded(child: _metricBox('Late', late.toString(), AbmTokens.warning)),
+                              const SizedBox(width: AbmTokens.s8),
                             ],
-                            Expanded(child: _metricBox('Absent', absent.toString(), Colors.red, colors)),
-                            const Gap(8),
+                            Expanded(child: _metricBox('Absent', absent.toString(), AbmTokens.danger)),
+                            const SizedBox(width: AbmTokens.s8),
                             Expanded(
                               child: _metricBox(
                                 'Rate',
                                 '$rate%',
-                                rate >= 80 ? Colors.green : Colors.red,
-                                colors,
+                                rate >= 80 ? AbmTokens.success : AbmTokens.danger,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Gap(12),
+                      const SizedBox(height: AbmTokens.s12),
 
                       // Filter chips
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Row(
                           children: [
-                            _filterChip('All (${days.length})', 'All', colors.primary),
-                            const Gap(6),
-                            _filterChip('Present ($present)', 'Present', Colors.green),
-                            const Gap(6),
-                            _filterChip('Absent ($absent)', 'Absent', Colors.red),
+                            _filterChip('All (${days.length})', 'All', AbmTokens.brand),
+                            const SizedBox(width: AbmTokens.s4),
+                            _filterChip('Present ($present)', 'Present', AbmTokens.success),
+                            const SizedBox(width: AbmTokens.s4),
+                            _filterChip('Absent ($absent)', 'Absent', AbmTokens.danger),
                           ],
                         ),
                       ),
-                      const Gap(10),
+                      const SizedBox(height: AbmTokens.s8),
 
                       // Chronological list of dates
                       Expanded(
@@ -3833,15 +3622,15 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                                     days.isEmpty
                                         ? 'No attendance records found for $_activeMonth.'
                                         : 'No records matching "$_historyFilter".',
-                                    style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                                    style: AbmType.body.copyWith(color: AbmTokens.muted),
                                   ),
                                 ),
                               )
                             : ListView.separated(
                                 controller: scrollController,
-                                padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                                padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, AbmTokens.s24),
                                 itemCount: filteredDays.length,
-                                separatorBuilder: (_, _) => Divider(height: 1, color: colors.border.withValues(alpha: 0.6)),
+                                separatorBuilder: (_, _) => const AbmHairline(),
                                 itemBuilder: (_, i) {
                                   final d = filteredDays[i];
                                   final dt = DateTime.tryParse(d['date']?.toString() ?? '');
@@ -3853,16 +3642,16 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                                   final IconData ic;
                                   switch (status) {
                                     case 'Present':
-                                      c = Colors.green;
+                                      c = AbmTokens.success;
                                       ic = LucideIcons.checkCircle2;
                                       break;
                                     case 'Late':
-                                      c = Colors.orange;
+                                      c = AbmTokens.warning;
                                       ic = LucideIcons.clock;
                                       break;
                                     case 'Absent':
                                     default:
-                                      c = Colors.red;
+                                      c = AbmTokens.danger;
                                       ic = LucideIcons.xCircle;
                                       break;
                                   }
@@ -3879,30 +3668,20 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
                                           ),
                                           child: Icon(ic, color: c, size: 16),
                                         ),
-                                        const Gap(12),
+                                        const SizedBox(width: AbmTokens.s12),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text(dateFormatted, style: typography.bodyMediumSemiBold),
+                                              Text(dateFormatted, style: AbmType.name),
                                               if (remarks != null && remarks.isNotEmpty) ...[
-                                                const Gap(2),
-                                                Text('Reason: $remarks', style: typography.caption.copyWith(color: Colors.orange.shade800)),
+                                                const SizedBox(height: AbmTokens.s4),
+                                                Text('Reason: $remarks', style: AbmType.tiny.copyWith(color: AbmTokens.warning)),
                                               ],
                                             ],
                                           ),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: c.withValues(alpha: 0.12),
-                                            borderRadius: BorderRadius.circular(999),
-                                          ),
-                                          child: Text(
-                                            status,
-                                            style: TextStyle(color: c, fontWeight: FontWeight.bold, fontSize: 11),
-                                          ),
-                                        ),
+                                        AbmStatusPill(label: status, color: c),
                                       ],
                                     ),
                                   );
@@ -3920,19 +3699,19 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
     );
   }
 
-  Widget _metricBox(String label, String value, Color color, dynamic colors) {
+  Widget _metricBox(String label, String value, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s8),
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.border.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(10),
+      decoration: const BoxDecoration(
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br8,
       ),
       child: Column(
         children: [
-          Text(value, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.bold)),
-          const Gap(2),
-          Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          Text(value, style: AbmType.name.copyWith(color: color)),
+          const SizedBox(height: 2),
+          Text(label, style: AbmType.tiny),
         ],
       ),
     );
@@ -3943,18 +3722,17 @@ class _StudentAttendanceHistorySheetState extends ConsumerState<_StudentAttendan
     return GestureDetector(
       onTap: () => setState(() => _historyFilter = keyVal),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AbmTokens.s4),
         decoration: BoxDecoration(
           color: isSelected ? color : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: isSelected ? color : Colors.grey.withValues(alpha: 0.4)),
+          borderRadius: AbmTokens.brFull,
+          border: Border.all(color: isSelected ? color : AbmTokens.hairline),
         ),
         child: Text(
           text,
-          style: TextStyle(
-            color: isSelected ? Colors.white : Colors.black87,
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          style: AbmType.tiny.copyWith(
+            color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
           ),
         ),
       ),
@@ -3995,29 +3773,17 @@ class _TeacherHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final total = present + late + absent;
     final double pRatio = total > 0 ? (present / total).clamp(0.0, 1.0) : 0;
     final double lRatio = total > 0 ? (late / total).clamp(0.0, 1.0) : 0;
     final double aRatio = total > 0 ? (absent / total).clamp(0.0, 1.0) : 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [colors.primary, const Color(0xFF0F4A3A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: colors.primary.withValues(alpha: 0.28),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4026,73 +3792,55 @@ class _TeacherHeroCard extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(14),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br12,
                 ),
-                child: const Icon(LucideIcons.briefcase, color: Colors.white, size: 24),
+                child: const Icon(LucideIcons.briefcase, color: AbmTokens.brand, size: 24),
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: typography.bodySmall.copyWith(color: Colors.white70)),
-                    Text(periodLabel, style: typography.bodyLargeSemiBold.copyWith(color: Colors.white)),
+                    Text(title, style: AbmType.secondary),
+                    Text(periodLabel, style: AbmType.section),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      rate >= 80 ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
-                      size: 14,
-                      color: Colors.white,
-                    ),
-                    const Gap(6),
-                    Text(
-                      '$rate% $rateLabel',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
+              AbmStatusPill(
+                label: '$rate% $rateLabel',
+                color: rate >= 80 ? AbmTokens.success : AbmTokens.warning,
+                icon: rate >= 80 ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,
               ),
             ],
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: AbmTokens.brFull,
             child: Container(
               height: 7,
-              color: Colors.white.withValues(alpha: 0.15),
+              color: AbmTokens.fill,
               child: Row(
                 children: [
                   if (pRatio > 0)
-                    Flexible(flex: (pRatio * 1000).toInt(), child: Container(color: Colors.greenAccent)),
+                    Flexible(flex: (pRatio * 1000).toInt(), child: Container(color: AbmTokens.success)),
                   if (lRatio > 0)
-                    Flexible(flex: (lRatio * 1000).toInt(), child: Container(color: Colors.amberAccent)),
+                    Flexible(flex: (lRatio * 1000).toInt(), child: Container(color: AbmTokens.warning)),
                   if (aRatio > 0)
-                    Flexible(flex: (aRatio * 1000).toInt(), child: Container(color: const Color(0xFFFF8A80))),
+                    Flexible(flex: (aRatio * 1000).toInt(), child: Container(color: AbmTokens.danger)),
                 ],
               ),
             ),
           ),
-          const Gap(18),
+          const SizedBox(height: AbmTokens.s16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _metricTile(staffLabel, totalStaff.toString(), LucideIcons.users, Colors.white),
-              _metricTile(presentLabel, present.toString(), LucideIcons.userCheck, Colors.greenAccent),
-              _metricTile(lateLabel, late.toString(), LucideIcons.clock, Colors.amberAccent),
-              _metricTile(absentLabel, absent.toString(), LucideIcons.userX, const Color(0xFFFF8A80)),
+              _metricTile(staffLabel, totalStaff.toString(), LucideIcons.users, AbmTokens.ink),
+              _metricTile(presentLabel, present.toString(), LucideIcons.userCheck, AbmTokens.success),
+              _metricTile(lateLabel, late.toString(), LucideIcons.clock, AbmTokens.warning),
+              _metricTile(absentLabel, absent.toString(), LucideIcons.userX, AbmTokens.danger),
             ],
           ),
         ],
@@ -4107,26 +3855,15 @@ class _TeacherHeroCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 14, color: color),
-            const Gap(5),
+            const SizedBox(width: AbmTokens.s4),
             Text(
               value,
-              style: TextStyle(
-                color: color,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: AbmType.section.copyWith(color: color),
             ),
           ],
         ),
-        const Gap(4),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.8),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        const SizedBox(height: AbmTokens.s4),
+        Text(label, style: AbmType.tiny),
       ],
     );
   }
@@ -4219,8 +3956,6 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final params = _ReportParams(
       month: widget.month,
@@ -4313,32 +4048,25 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
               absentLabel: 'Not recorded',
               rateLabel: 'checked in',
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // Search Bar
             Container(
-              decoration: BoxDecoration(
-                color: colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+              decoration: const BoxDecoration(
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br8,
               ),
               child: TextField(
                 controller: _searchCtrl,
                 onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                style: AbmType.body,
                 decoration: InputDecoration(
                   hintText: 'Search teacher by name, employee ID, or class...',
-                  hintStyle: typography.bodyMedium.copyWith(color: colors.textSecondary.withValues(alpha: 0.7)),
-                  prefixIcon: Icon(LucideIcons.search, size: 18, color: colors.textSecondary),
+                  hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                  prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(LucideIcons.x, size: 16),
+                          icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
                           onPressed: () {
                             _searchCtrl.clear();
                             setState(() => _searchQuery = '');
@@ -4346,11 +4074,11 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                         )
                       : null,
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: 14),
                 ),
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Shift & Rate Filter Chips Bar
             SingleChildScrollView(
@@ -4360,71 +4088,71 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                   _FilterChip(
                     label: 'All Shifts ($totalTeachers)',
                     isSelected: _selectedShift == 'All',
-                    color: colors.primary,
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedShift = 'All'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Shift 1 ($shift1Count)',
                     isSelected: _selectedShift == 'Shift 1',
-                    color: const Color(0xFF1D4ED8),
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedShift = 'Shift 1'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Shift 2 ($shift2Count)',
                     isSelected: _selectedShift == 'Shift 2',
-                    color: const Color(0xFF7C3AED),
+                    color: AbmTokens.gold,
                     onTap: () => setState(() => _selectedShift = 'Shift 2'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Dual Shift ($dualCount)',
                     isSelected: _selectedShift == 'Dual Shift',
-                    color: const Color(0xFF4F46E5),
+                    color: AbmTokens.muted,
                     onTap: () => setState(() => _selectedShift = 'Dual Shift'),
                   ),
-                  const Gap(12),
-                  Container(width: 1, height: 24, color: colors.border),
-                  const Gap(12),
+                  const SizedBox(width: AbmTokens.s12),
+                  Container(width: 1, height: 24, color: AbmTokens.hairline),
+                  const SizedBox(width: AbmTokens.s12),
                   _FilterChip(
                     label: 'High (>=85%)',
                     isSelected: _selectedRateFilter == 'High (>=85%)',
-                    color: Colors.green,
+                    color: AbmTokens.success,
                     onTap: () => setState(() => _selectedRateFilter = _selectedRateFilter == 'High (>=85%)' ? 'All' : 'High (>=85%)'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Avg (70-84%)',
                     isSelected: _selectedRateFilter == 'Avg (70-84%)',
-                    color: Colors.orange,
+                    color: AbmTokens.warning,
                     onTap: () => setState(() => _selectedRateFilter = _selectedRateFilter == 'Avg (70-84%)' ? 'All' : 'Avg (70-84%)'),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   _FilterChip(
                     label: 'Low (<70%)',
                     isSelected: _selectedRateFilter == 'Low (<70%)',
-                    color: Colors.red,
+                    color: AbmTokens.danger,
                     onTap: () => setState(() => _selectedRateFilter = _selectedRateFilter == 'Low (<70%)' ? 'All' : 'Low (<70%)'),
                   ),
                 ],
               ),
             ),
-            const Gap(16),
+            const SizedBox(height: AbmTokens.s16),
 
             // Clarity note: Scheduled = the month's planned working days (uniform base)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.25)),
+                color: AbmTokens.brandSoft,
+                borderRadius: AbmTokens.br12,
+                border: AbmTokens.hairAll,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(LucideIcons.info, size: 16, color: Color(0xFF0284C7)),
-                  const Gap(8),
+                  const Icon(LucideIcons.info, size: 16, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     child: Text(
                       _selectedShift == 'Shift 1' || _selectedShift == 'Shift 2'
@@ -4433,13 +4161,13 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                               '“Not recorded” = a working day with no check-in, not a confirmed absence.'
                           : '“Scheduled Days” = the madrasa’s planned working days this month — the same base for every teacher — and Present/Absent are counted against it. '
                               'Pick a single shift for a clean per-shift total (recommended); “All Shifts” combines both shifts’ working days.',
-                      style: typography.caption.copyWith(color: colors.textSecondary, height: 1.4),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.muted, height: 1.4),
                     ),
                   ),
                 ],
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Header for Teacher Roster list with Download Actions
             Row(
@@ -4449,11 +4177,11 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                   children: [
                     Text(
                       'Teacher Rosters (${filtered.length})',
-                      style: typography.bodyMediumSemiBold,
+                      style: AbmType.name,
                     ),
                     Text(
                       'Tap any teacher to view day-by-day attendance history',
-                      style: typography.caption.copyWith(color: colors.textSecondary),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                     ),
                   ],
                 ),
@@ -4462,7 +4190,7 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                   _ExportQuickButton(
                     label: 'Download',
                     icon: LucideIcons.download,
-                    color: context.colors.primary,
+                    color: AbmTokens.brand,
                     tooltip: 'Download report (choose shift & format)',
                     onTap: () => widget.onDownload!(_selectedShift),
                   )
@@ -4471,24 +4199,24 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                     _ExportQuickButton(
                       label: 'PDF',
                       icon: LucideIcons.fileText,
-                      color: Colors.red.shade700,
+                      color: AbmTokens.danger,
                       tooltip: 'Download PDF Report',
                       onTap: () => widget.onExportPdf!(_selectedShift),
                     ),
-                    const Gap(6),
+                    const SizedBox(width: AbmTokens.s8),
                   ],
                   if (widget.onExportExcel != null)
                     _ExportQuickButton(
                       label: 'Excel',
                       icon: LucideIcons.table,
-                      color: Colors.green.shade800,
+                      color: AbmTokens.success,
                       tooltip: 'Download Excel Sheet',
                       onTap: () => widget.onExportExcel!(_selectedShift),
                     ),
                 ],
               ],
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
 
             if (filtered.isEmpty)
               Padding(
@@ -4496,7 +4224,7 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
                 child: Center(
                   child: Text(
                     'No teachers match your search or shift filter.',
-                    style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                    style: AbmType.body.copyWith(color: AbmTokens.muted),
                   ),
                 ),
               )
@@ -4510,8 +4238,11 @@ class _TeacherReportTabState extends ConsumerState<_TeacherReportTab> {
           ],
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(rows: 6),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(_attendanceReportProvider(params)),
+      ),
     );
   }
 }
@@ -4533,28 +4264,53 @@ class _HeaderSegmentTab extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        duration: AbmTokens.fast,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AbmTokens.s8),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : null,
+          color: isSelected ? AbmTokens.brand : Colors.transparent,
+          borderRadius: AbmTokens.brFull,
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 12,
+          style: AbmType.tiny.copyWith(
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? context.colors.primary : Colors.white.withValues(alpha: 0.9),
+            color: isSelected ? AbmTokens.onBrand : AbmTokens.muted,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A token calendar/date pill used in the report header for the day / month
+/// selector.
+class _DatePill extends StatelessWidget {
+  const _DatePill({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AbmPressable(
+      onTap: onTap,
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AbmTokens.s8),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: AbmTokens.br8,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(LucideIcons.calendar, size: 15, color: AbmTokens.brand),
+            const SizedBox(width: AbmTokens.s8),
+            Text(label, style: AbmType.name),
+            const SizedBox(width: AbmTokens.s4),
+            const Icon(LucideIcons.chevronDown, size: 15, color: AbmTokens.muted),
+          ],
         ),
       ),
     );
@@ -4645,8 +4401,6 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final monthKey = widget.date.length >= 7 ? widget.date.substring(0, 7) : '';
 
     final params = _ReportParams(
@@ -4744,34 +4498,27 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                 notScheduled: notScheduled,
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
 
             // Search Bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
-                decoration: BoxDecoration(
-                  color: colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.02),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                decoration: const BoxDecoration(
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br8,
                 ),
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  style: AbmType.body,
                   decoration: InputDecoration(
                     hintText: 'Search staff by name, ID, or assigned class...',
-                    hintStyle: typography.bodyMedium.copyWith(color: colors.textSecondary.withValues(alpha: 0.7)),
-                    prefixIcon: Icon(LucideIcons.search, size: 16, color: colors.textSecondary),
+                    hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                    prefixIcon: const Icon(LucideIcons.search, size: 16, color: AbmTokens.muted),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(LucideIcons.x, size: 14),
+                            icon: const Icon(LucideIcons.x, size: 14, color: AbmTokens.muted),
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() => _searchQuery = '');
@@ -4785,7 +4532,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                 ),
               ),
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
 
             // Shift filter chips row
             SizedBox(
@@ -4797,34 +4544,34 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                   _FilterChip(
                     label: 'All Shifts ($total)',
                     isSelected: _selectedShiftFilter == 'All',
-                    color: colors.primary,
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedShiftFilter = 'All'),
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Shift 1 ($s1Count)',
                     isSelected: _selectedShiftFilter == 'Shift 1',
-                    color: const Color(0xFF1D4ED8),
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedShiftFilter = 'Shift 1'),
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Shift 2 ($s2Count)',
                     isSelected: _selectedShiftFilter == 'Shift 2',
-                    color: const Color(0xFF7C3AED),
+                    color: AbmTokens.gold,
                     onTap: () => setState(() => _selectedShiftFilter = 'Shift 2'),
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Dual Shift ($dualCount)',
                     isSelected: _selectedShiftFilter == 'Dual Shift',
-                    color: const Color(0xFF4F46E5),
+                    color: AbmTokens.muted,
                     onTap: () => setState(() => _selectedShiftFilter = 'Dual Shift'),
                   ),
                 ],
               ),
             ),
-            const Gap(8),
+            const SizedBox(height: AbmTokens.s8),
 
             // Status filter chips (by honest attendance state).
             SizedBox(
@@ -4836,10 +4583,10 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                   _FilterChip(
                     label: 'All (${teachersInShift.length})',
                     isSelected: _selectedFilter == 'All',
-                    color: colors.primary,
+                    color: AbmTokens.brand,
                     onTap: () => setState(() => _selectedFilter = 'All'),
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Present ($present)',
                     isSelected: _selectedFilter == 'present',
@@ -4847,7 +4594,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                     onTap: () => setState(() => _selectedFilter = 'present'),
                   ),
                   if (late > 0) ...[
-                    const Gap(6),
+                    const SizedBox(height: AbmTokens.s8),
                     _FilterChip(
                       label: 'Late ($late)',
                       isSelected: _selectedFilter == 'late',
@@ -4855,14 +4602,14 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                       onTap: () => setState(() => _selectedFilter = 'late'),
                     ),
                   ],
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Not checked in ($notCheckedIn)',
                     isSelected: _selectedFilter == 'not_checked_in',
                     color: _cNotChecked,
                     onTap: () => setState(() => _selectedFilter = 'not_checked_in'),
                   ),
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'On Leave ($onLeave)',
                     isSelected: _selectedFilter == 'leave',
@@ -4870,7 +4617,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                     onTap: () => setState(() => _selectedFilter = 'leave'),
                   ),
                   if (absent > 0) ...[
-                    const Gap(6),
+                    const SizedBox(height: AbmTokens.s8),
                     _FilterChip(
                       label: 'Absent ($absent)',
                       isSelected: _selectedFilter == 'absent',
@@ -4878,7 +4625,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                       onTap: () => setState(() => _selectedFilter = 'absent'),
                     ),
                   ],
-                  const Gap(6),
+                  const SizedBox(height: AbmTokens.s8),
                   _FilterChip(
                     label: 'Not scheduled ($notScheduled)',
                     isSelected: _selectedFilter == 'not_scheduled',
@@ -4888,7 +4635,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                 ],
               ),
             ),
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -4899,10 +4646,10 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                       children: [
                         Text(
                           _selectedFilter == 'All' ? 'All Staff (${filtered.length})' : '${_stateVisual(_selectedFilter).label} (${filtered.length})',
-                          style: typography.bodyMediumSemiBold,
+                          style: AbmType.name,
                         ),
                         Text('Grouped by shift • Tap for logs & details',
-                            style: typography.caption.copyWith(color: colors.textSecondary)),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                       ],
                     ),
                   ),
@@ -4910,7 +4657,7 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                     _ExportQuickButton(
                       label: 'Download',
                       icon: LucideIcons.download,
-                      color: context.colors.primary,
+                      color: AbmTokens.brand,
                       tooltip: 'Download report (choose shift & format)',
                       onTap: () => widget.onDownload!(_selectedShiftFilter),
                     )
@@ -4919,17 +4666,17 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                       _ExportQuickButton(
                         label: 'PDF',
                         icon: LucideIcons.fileText,
-                        color: Colors.red.shade700,
+                        color: AbmTokens.danger,
                         tooltip: 'Download PDF Report',
                         onTap: () => widget.onExportPdf!(_selectedShiftFilter),
                       ),
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                     ],
                     if (widget.onExportExcel != null)
                       _ExportQuickButton(
                         label: 'Excel',
                         icon: LucideIcons.table,
-                        color: Colors.green.shade800,
+                        color: AbmTokens.success,
                         tooltip: 'Download Excel Sheet',
                         onTap: () => widget.onExportExcel!(_selectedShiftFilter),
                       ),
@@ -4937,14 +4684,14 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
                 ],
               ),
             ),
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s8),
             if (filtered.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
                 child: Center(
                   child: Text(
                     'No staff members match the selected filters.',
-                    style: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                    style: AbmType.body.copyWith(color: AbmTokens.muted),
                   ),
                 ),
               )
@@ -4962,8 +4709,11 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
           ),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+      loading: () => const AbmListSkeleton(rows: 6),
+      error: (e, _) => AbmError(
+        message: friendlyErrorMessage(e),
+        onRetry: () => ref.invalidate(_attendanceReportProvider(params)),
+      ),
     );
   }
 
@@ -4971,9 +4721,9 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: context.colors.background,
+      backgroundColor: AbmTokens.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
       ),
       builder: (_) => _TeacherDetailPopup(
         teacher: teacher,
@@ -5005,12 +4755,12 @@ class _TeacherDayReportTabState extends ConsumerState<_TeacherDayReportTab> {
 // A teacher's day resolves to one of these honest states. "Not checked in" is an
 // operational gap (scheduled, no record yet) and is deliberately NOT the same as
 // a confirmed "Absent"; "Not scheduled" means they had no class today.
-const Color _cPresent = Color(0xFF16A34A);
-const Color _cLate = Color(0xFFF97316);
-const Color _cNotChecked = Color(0xFFD97706);
-const Color _cLeave = Color(0xFF9333EA);
-const Color _cAbsent = Color(0xFFDC2626);
-const Color _cNotSched = Color(0xFF94A3B8);
+const Color _cPresent = AbmTokens.success;
+const Color _cLate = AbmTokens.warning;
+const Color _cNotChecked = AbmTokens.gold;
+const Color _cLeave = AbmTokens.brand;
+const Color _cAbsent = AbmTokens.danger;
+const Color _cNotSched = AbmTokens.muted;
 
 typedef _StateVisual = ({String label, Color color, IconData icon});
 
@@ -5062,7 +4812,7 @@ class _AttendanceDonut extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _DonutPainter(segments, size * 0.15, context.colors.border),
+        painter: _DonutPainter(segments, size * 0.15, AbmTokens.hairline),
         child: Center(child: child),
       ),
     );
@@ -5135,8 +4885,6 @@ class _DayOverviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final checkedIn = present + late;
     final scheduled = present + late + onLeave + absent + notCheckedIn;
@@ -5154,9 +4902,9 @@ class _DayOverviewCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5167,24 +4915,24 @@ class _DayOverviewCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Teacher daily attendance', style: typography.bodyMediumSemiBold),
+                    Text('Teacher daily attendance', style: AbmType.name),
                     Text('$dateLabel • $shiftContext',
-                        style: typography.caption.copyWith(color: colors.textSecondary)),
+                        style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(999),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.brFull,
                 ),
                 child: Text('$totalStaff staff',
-                    style: TextStyle(color: colors.primary, fontSize: 11, fontWeight: FontWeight.w600)),
+                    style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
-          const Gap(14),
+          const SizedBox(height: AbmTokens.s16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -5201,13 +4949,12 @@ class _DayOverviewCard extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('$rate%',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: colors.textPrimary)),
-                    Text('checked in', style: TextStyle(fontSize: 10, color: colors.textSecondary)),
+                    Text('$rate%', style: AbmType.title.copyWith(color: AbmTokens.ink)),
+                    Text('checked in', style: AbmType.tiny),
                   ],
                 ),
               ),
-              const Gap(16),
+              const SizedBox(width: AbmTokens.s16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -5216,12 +4963,12 @@ class _DayOverviewCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text('$scheduled scheduled today · ',
-                            style: typography.caption.copyWith(color: colors.textSecondary)),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                         Text('$checkedIn checked in',
-                            style: typography.caption.copyWith(color: colors.textPrimary, fontWeight: FontWeight.w700)),
+                            style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
                       ],
                     ),
-                    const Gap(10),
+                    const SizedBox(height: AbmTokens.s8),
                     Wrap(spacing: 14, runSpacing: 8, children: legend),
                   ],
                 ),
@@ -5229,24 +4976,24 @@ class _DayOverviewCard extends StatelessWidget {
             ],
           ),
           if (notCheckedIn > 0) ...[
-            const Gap(12),
+            const SizedBox(height: AbmTokens.s12),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: _cNotChecked.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AbmTokens.br8,
                 border: Border.all(color: _cNotChecked.withValues(alpha: 0.25)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Icon(LucideIcons.info, size: 14, color: _cNotChecked),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     child: Text(
                       '$notCheckedIn scheduled ${notCheckedIn == 1 ? 'teacher has' : 'teachers have'} no check-in yet — not the same as confirmed absent.',
-                      style: typography.caption.copyWith(color: colors.textSecondary, height: 1.35),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.muted, height: 1.35),
                     ),
                   ),
                 ],
@@ -5260,7 +5007,6 @@ class _DayOverviewCard extends StatelessWidget {
 
   Widget _legendItem(String label, int value, Color color, {bool muted = false}) {
     return Builder(builder: (context) {
-      final colors = context.colors;
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -5269,16 +5015,13 @@ class _DayOverviewCard extends StatelessWidget {
             height: 10,
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
           ),
-          const Gap(6),
+          const SizedBox(width: AbmTokens.s8),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 12,
-              color: muted ? colors.textSecondary : colors.textPrimary,
-            ),
+            style: AbmType.tiny.copyWith(color: muted ? AbmTokens.muted : AbmTokens.ink),
           ),
-          const Gap(5),
-          Text('$value', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(width: AbmTokens.s4),
+          Text('$value', style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700)),
         ],
       );
     });
@@ -5300,34 +5043,23 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: AbmTokens.fast,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? color : colors.white,
-          borderRadius: BorderRadius.circular(999),
+          color: isSelected ? color : AbmTokens.canvas,
+          borderRadius: AbmTokens.brFull,
           border: Border.all(
-            color: isSelected ? color : colors.border,
+            color: isSelected ? color : AbmTokens.hairline,
             width: isSelected ? 1.5 : 1,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.3),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : null,
         ),
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : colors.textPrimary,
-            fontSize: 12,
+          style: AbmType.tiny.copyWith(
+            color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -5351,8 +5083,6 @@ class _DayTeacherCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final name = teacher['fullName'] as String? ?? 'Unknown';
     final employeeId = teacher['employeeId'] as String? ?? '';
@@ -5380,16 +5110,16 @@ class _DayTeacherCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AbmTokens.br12,
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colors.border),
+              borderRadius: AbmTokens.br12,
+              border: AbmTokens.hairAll,
             ),
             child: Row(
               children: [
@@ -5398,10 +5128,10 @@ class _DayTeacherCard extends StatelessWidget {
                   backgroundColor: statusColor.withValues(alpha: 0.12),
                   child: Text(
                     name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 16),
+                    style: AbmType.section.copyWith(color: statusColor),
                   ),
                 ),
-                const Gap(12),
+                const SizedBox(width: AbmTokens.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -5411,61 +5141,61 @@ class _DayTeacherCard extends StatelessWidget {
                           Flexible(
                             child: Text(
                               name,
-                              style: typography.bodyMediumSemiBold,
+                              style: AbmType.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           if (isScheduled) ...[
-                            const Gap(6),
+                            const SizedBox(width: AbmTokens.s8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: colors.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(4),
+                                color: AbmTokens.brandSoft,
+                                borderRadius: AbmTokens.br8,
                               ),
                               child: Text(
                                 'Scheduled',
-                                style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],
                           if (teacher['isDualShift'] == true || ((teacher['shifts'] as List?)?.length ?? 0) > 1) ...[
-                            const Gap(6),
+                            const SizedBox(width: AbmTokens.s8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(4),
+                              decoration: const BoxDecoration(
+                                color: AbmTokens.goldSoft,
+                                borderRadius: AbmTokens.br8,
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Dual Shift',
-                                style: TextStyle(color: Color(0xFF6366F1), fontSize: 10, fontWeight: FontWeight.w600),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ] else if (teacher['shift'] != null && teacher['shift'].toString().isNotEmpty) ...[
-                            const Gap(6),
+                            const SizedBox(width: AbmTokens.s8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: colors.primary.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(4),
+                              decoration: const BoxDecoration(
+                                color: AbmTokens.brandSoft,
+                                borderRadius: AbmTokens.br8,
                               ),
                               child: Text(
                                 teacher['shift'] == 'Shift-1' ? 'Shift 1' : (teacher['shift'] == 'Shift-2' ? 'Shift 2' : teacher['shift'].toString()),
-                                style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],
                         ],
                       ),
-                      const Gap(2),
+                      const SizedBox(height: AbmTokens.s4),
                       Text(
                         employeeId,
-                        style: typography.caption.copyWith(color: colors.textSecondary),
+                        style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                       ),
                       if (classes.isNotEmpty || subjects.isNotEmpty) ...[
-                        const Gap(4),
+                        const SizedBox(height: AbmTokens.s4),
                         Wrap(
                           spacing: 6,
                           runSpacing: 4,
@@ -5473,18 +5203,18 @@ class _DayTeacherCard extends StatelessWidget {
                             if (classes.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(4),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.brandSoft,
+                                  borderRadius: AbmTokens.br8,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(LucideIcons.school, size: 10, color: colors.primary),
-                                    const Gap(3),
+                                    const Icon(LucideIcons.school, size: 10, color: AbmTokens.brand),
+                                    const SizedBox(width: AbmTokens.s4),
                                     Text(
                                       classes.join(', '),
-                                      style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                                      style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
@@ -5492,18 +5222,18 @@ class _DayTeacherCard extends StatelessWidget {
                             if (subjects.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(4),
+                                decoration: const BoxDecoration(
+                                  color: AbmTokens.goldSoft,
+                                  borderRadius: AbmTokens.br8,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(LucideIcons.bookOpen, size: 10, color: Color(0xFF0284C7)),
-                                    const Gap(3),
+                                    const Icon(LucideIcons.bookOpen, size: 10, color: AbmTokens.gold),
+                                    const SizedBox(width: AbmTokens.s4),
                                     Text(
                                       subjects.join(', '),
-                                      style: const TextStyle(color: Color(0xFF0284C7), fontSize: 10, fontWeight: FontWeight.w600),
+                                      style: AbmType.tiny.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
@@ -5511,59 +5241,38 @@ class _DayTeacherCard extends StatelessWidget {
                           ],
                         ),
                       ],
-                      const Gap(4),
+                      const SizedBox(height: AbmTokens.s4),
                       if (state == 'leave' && leave != null)
                         Text(
                           'Leave: ${leave['leaveType'] ?? 'Leave'}',
-                          style: const TextStyle(color: _cLeave, fontSize: 11, fontWeight: FontWeight.w500),
+                          style: AbmType.tiny.copyWith(color: _cLeave, fontWeight: FontWeight.w500),
                         )
                       else if (checkInFormatted != null)
                         Row(
                           children: [
-                            Icon(LucideIcons.clock, size: 12, color: colors.textSecondary),
-                            const Gap(4),
+                            const Icon(LucideIcons.clock, size: 12, color: AbmTokens.muted),
+                            const SizedBox(width: AbmTokens.s4),
                             Text(
                               'In at $checkInFormatted${teacher['verificationMethod'] != null && teacher['verificationMethod'].toString().isNotEmpty ? ' · ${teacher['verificationMethod']}' : ''}',
-                              style: typography.caption.copyWith(color: colors.textSecondary),
+                              style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                             ),
                           ],
                         )
                       else
                         Text(
                           state == 'not_scheduled' ? 'No class scheduled today' : 'No check-in record',
-                          style: typography.caption.copyWith(color: colors.textSecondary.withValues(alpha: 0.7)),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.muted),
                         ),
                     ],
                   ),
                 ),
-                const Gap(8),
+                const SizedBox(width: AbmTokens.s8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(statusIcon, size: 12, color: statusColor),
-                          const Gap(4),
-                          Text(
-                            statusLabel,
-                            style: TextStyle(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    AbmStatusPill(label: statusLabel, color: statusColor, icon: statusIcon),
                     if (state == 'not_checked_in' && onRemind != null && hasPhone) ...[
-                      const Gap(6),
+                      const SizedBox(height: AbmTokens.s8),
                       GestureDetector(
                         onTap: onRemind,
                         behavior: HitTestBehavior.opaque,
@@ -5571,23 +5280,23 @@ class _DayTeacherCard extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
                             color: _cNotChecked.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: AbmTokens.brFull,
                             border: Border.all(color: _cNotChecked.withValues(alpha: 0.4)),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(LucideIcons.messageCircle, size: 11, color: _cNotChecked),
-                              Gap(4),
+                              const Icon(LucideIcons.messageCircle, size: 11, color: _cNotChecked),
+                              const SizedBox(width: AbmTokens.s4),
                               Text('Remind',
-                                  style: TextStyle(color: _cNotChecked, fontSize: 11, fontWeight: FontWeight.w700)),
+                                  style: AbmType.tiny.copyWith(color: _cNotChecked, fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ),
                       ),
                     ] else ...[
-                      const Gap(6),
-                      Icon(LucideIcons.chevronRight, size: 16, color: colors.textSecondary.withValues(alpha: 0.5)),
+                      const SizedBox(height: AbmTokens.s8),
+                      const Icon(LucideIcons.chevronRight, size: 16, color: AbmTokens.muted),
                     ],
                   ],
                 ),
@@ -5611,8 +5320,6 @@ class _TeacherDetailPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     final name = teacher['fullName'] as String? ?? 'Teacher';
     final employeeId = teacher['employeeId'] as String? ?? '';
@@ -5652,22 +5359,22 @@ class _TeacherDetailPopup extends StatelessWidget {
             children: [
               Center(
                 child: Container(
-                  width: 40,
+                  width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: colors.border,
+                    color: AbmTokens.hairline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               // Header Card
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.border),
+                  color: AbmTokens.canvas,
+                  borderRadius: AbmTokens.br12,
+                  border: AbmTokens.hairAll,
                 ),
                 child: Row(
                   children: [
@@ -5676,59 +5383,37 @@ class _TeacherDetailPopup extends StatelessWidget {
                       backgroundColor: statusColor.withValues(alpha: 0.12),
                       child: Text(
                         name.isNotEmpty ? name[0].toUpperCase() : 'T',
-                        style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 22),
+                        style: AbmType.title.copyWith(color: statusColor),
                       ),
                     ),
-                    const Gap(16),
+                    const SizedBox(width: AbmTokens.s16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(name, style: typography.h4),
-                          const Gap(2),
-                          Text('ID: $employeeId', style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                          Text(name, style: AbmType.section),
+                          const SizedBox(height: AbmTokens.s4),
+                          Text('ID: $employeeId', style: AbmType.secondary.copyWith(color: AbmTokens.muted)),
                           if (phone != null && phone.isNotEmpty) ...[
-                            const Gap(2),
-                            Text('Tel: $phone', style: typography.caption.copyWith(color: colors.textSecondary)),
+                            const SizedBox(height: AbmTokens.s4),
+                            Text('Tel: $phone', style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                           ],
                         ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(statusIcon, size: 14, color: statusColor),
-                          const Gap(6),
-                          Text(
-                            status.toUpperCase(),
-                            style: TextStyle(
-                              color: statusColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    AbmStatusPill(label: status.toUpperCase(), color: statusColor, icon: statusIcon),
                   ],
                 ),
               ),
-              const Gap(16),
-              Text('Attendance Log & Details', style: typography.bodyMediumSemiBold),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s16),
+              Text('Attendance Log & Details', style: AbmType.name),
+              const SizedBox(height: AbmTokens.s8),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.border),
+                  color: AbmTokens.canvas,
+                  borderRadius: AbmTokens.br12,
+                  border: AbmTokens.hairAll,
                 ),
                 child: Column(
                   children: [
@@ -5781,15 +5466,15 @@ class _TeacherDetailPopup extends StatelessWidget {
                 ),
               ),
               if (leave != null) ...[
-                const Gap(16),
-                Text('Leave Information', style: typography.bodyMediumSemiBold),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s16),
+                Text('Leave Information', style: AbmType.name),
+                const SizedBox(height: AbmTokens.s8),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.purple.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.purple.withValues(alpha: 0.2)),
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br12,
+                    border: AbmTokens.hairAll,
                   ),
                   child: Column(
                     children: [
@@ -5804,19 +5489,12 @@ class _TeacherDetailPopup extends StatelessWidget {
                   ),
                 ),
               ],
-              const Gap(24),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: colors.textPrimary,
-                    side: BorderSide(color: colors.border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w600)),
-                ),
+              const SizedBox(height: AbmTokens.s24),
+              AbmButton(
+                label: 'Close',
+                kind: AbmButtonKind.secondary,
+                expand: true,
+                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),
@@ -5826,22 +5504,20 @@ class _TeacherDetailPopup extends StatelessWidget {
   }
 
   Widget _logRow(BuildContext context, String label, String value, IconData icon, {bool highlight = false}) {
-    final colors = context.colors;
-    final typography = context.typography;
 
     return Row(
       children: [
-        Icon(icon, size: 16, color: colors.textSecondary),
-        const Gap(10),
-        Text(label, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+        Icon(icon, size: 16, color: AbmTokens.muted),
+        const SizedBox(width: AbmTokens.s8),
+        Text(label, style: AbmType.secondary.copyWith(color: AbmTokens.muted)),
         const Spacer(),
         Flexible(
           child: Text(
             value,
             textAlign: TextAlign.end,
             style: highlight
-                ? typography.bodyMediumSemiBold.copyWith(color: colors.primary)
-                : typography.bodyMediumSemiBold,
+                ? AbmType.name.copyWith(color: AbmTokens.brand)
+                : AbmType.name,
           ),
         ),
       ],
@@ -5860,8 +5536,6 @@ class _TeacherReportRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final name = row['fullName'] as String? ?? 'Unknown';
     final employeeId = row['employeeId'] as String? ?? '';
     final teacherId = row['teacherId'] as String? ?? '';
@@ -5881,9 +5555,9 @@ class _TeacherReportRow extends StatelessWidget {
           : () => showModalBottomSheet(
                 context: context,
                 isScrollControlled: true,
-                backgroundColor: colors.background,
+                backgroundColor: AbmTokens.canvas,
                 shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r20)),
                 ),
                 builder: (_) => _TeacherDaysSheet(
                   teacherId: teacherId,
@@ -5893,62 +5567,59 @@ class _TeacherReportRow extends StatelessWidget {
                   shift: shift,
                 ),
               ),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AbmTokens.br12,
       child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: colors.primary.withValues(alpha: 0.12),
-            child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?', style: TextStyle(color: colors.primary, fontWeight: FontWeight.bold)),
-          ),
-          const Gap(12),
+          AbmAvatar(name: name),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Flexible(child: Text(name, style: typography.bodyMediumSemiBold)),
+                    Flexible(child: Text(name, style: AbmType.name)),
                     if (row['isDualShift'] == true || ((row['shifts'] as List?)?.length ?? 0) > 1) ...[
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(4),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.goldSoft,
+                          borderRadius: AbmTokens.br8,
                         ),
-                        child: const Text(
+                        child: Text(
                           'Dual Shift',
-                          style: TextStyle(color: Color(0xFF6366F1), fontSize: 10, fontWeight: FontWeight.w600),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ] else if ((row['shifts'] as List?)?.isNotEmpty == true) ...[
-                      const Gap(6),
+                      const SizedBox(width: AbmTokens.s8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(4),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.brandSoft,
+                          borderRadius: AbmTokens.br8,
                         ),
                         child: Text(
                           (row['shifts'] as List).first == 'Shift-1' ? 'Shift 1' : 'Shift 2',
-                          style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
                   ],
                 ),
-                const Gap(2),
-                Text(employeeId, style: typography.caption.copyWith(color: colors.textSecondary)),
+                const SizedBox(height: AbmTokens.s4),
+                Text(employeeId, style: AbmType.tiny.copyWith(color: AbmTokens.muted)),
                 if (classes.isNotEmpty || subjects.isNotEmpty) ...[
-                  const Gap(4),
+                  const SizedBox(height: AbmTokens.s4),
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
@@ -5956,18 +5627,18 @@ class _TeacherReportRow extends StatelessWidget {
                       if (classes.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(4),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.br8,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(LucideIcons.school, size: 10, color: colors.primary),
-                              const Gap(3),
+                              const Icon(LucideIcons.school, size: 10, color: AbmTokens.brand),
+                              const SizedBox(width: AbmTokens.s4),
                               Text(
                                 classes.join(', '),
-                                style: TextStyle(color: colors.primary, fontSize: 10, fontWeight: FontWeight.w600),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -5975,18 +5646,18 @@ class _TeacherReportRow extends StatelessWidget {
                       if (subjects.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(4),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.goldSoft,
+                            borderRadius: AbmTokens.br8,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(LucideIcons.bookOpen, size: 10, color: Color(0xFF0284C7)),
-                              const Gap(3),
+                              const Icon(LucideIcons.bookOpen, size: 10, color: AbmTokens.gold),
+                              const SizedBox(width: AbmTokens.s4),
                               Text(
                                 subjects.join(', '),
-                                style: const TextStyle(color: Color(0xFF0284C7), fontSize: 10, fontWeight: FontWeight.w600),
+                                style: AbmType.tiny.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -5994,17 +5665,17 @@ class _TeacherReportRow extends StatelessWidget {
                     ],
                   ),
                 ],
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    if (scheduledDays > 0) _StatChip(label: 'Scheduled', value: scheduledDays, color: const Color(0xFF0284C7)),
-                    _StatChip(label: 'Present', value: present, color: Colors.green),
-                    if (late > 0) _StatChip(label: 'Late', value: late, color: Colors.orange),
-                    if (leave > 0) _StatChip(label: 'Leave', value: leave, color: Colors.purple),
-                    _StatChip(label: 'Absent', value: absent, color: Colors.red),
-                    _StatChip(label: 'Total', value: total, color: const Color(0xFF4B5563)),
+                    if (scheduledDays > 0) _StatChip(label: 'Scheduled', value: scheduledDays, color: AbmTokens.brand),
+                    _StatChip(label: 'Present', value: present, color: AbmTokens.success),
+                    if (late > 0) _StatChip(label: 'Late', value: late, color: AbmTokens.warning),
+                    if (leave > 0) _StatChip(label: 'Leave', value: leave, color: AbmTokens.gold),
+                    _StatChip(label: 'Absent', value: absent, color: AbmTokens.danger),
+                    _StatChip(label: 'Total', value: total, color: AbmTokens.muted),
                   ],
                 ),
                 if (row['shiftBreakdown'] != null && row['shiftBreakdown'] is Map) ...[
@@ -6036,7 +5707,7 @@ class _TeacherReportRow extends StatelessWidget {
                           final sKey = entry.key;
                           final sData = entry.value as Map<String, dynamic>;
                           final sLabel = sKey == 'Shift-1' ? 'Shift 1' : (sKey == 'Shift-2' ? 'Shift 2' : sKey);
-                          final sColor = sKey == 'Shift-1' ? const Color(0xFF1D4ED8) : const Color(0xFF6D28D9);
+                          final sColor = sKey == 'Shift-1' ? AbmTokens.brand : AbmTokens.gold;
                           final sPresent = (sData['present'] as num?)?.toInt() ?? 0;
                           final sTotal = (sData['total'] as num?)?.toInt() ?? 0;
                           // Backend omits a per-shift rate — derive it from present/total.
@@ -6045,12 +5716,12 @@ class _TeacherReportRow extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: sColor.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: AbmTokens.br8,
                               border: Border.all(color: sColor.withValues(alpha: 0.2)),
                             ),
                             child: Text(
                               '$sLabel: Present $sPresent/$sTotal ($sRate%)',
-                              style: TextStyle(color: sColor, fontSize: 10, fontWeight: FontWeight.w600),
+                              style: AbmType.tiny.copyWith(color: sColor, fontWeight: FontWeight.w600),
                             ),
                           );
                         }).toList(),
@@ -6065,11 +5736,11 @@ class _TeacherReportRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: _rateColor(rate).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: AbmTokens.brFull,
             ),
             child: Text(
               '$rate% Rate',
-              style: TextStyle(color: _rateColor(rate), fontWeight: FontWeight.bold, fontSize: 12),
+              style: AbmType.tiny.copyWith(color: _rateColor(rate), fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -6079,9 +5750,9 @@ class _TeacherReportRow extends StatelessWidget {
   }
 
   Color _rateColor(int rate) {
-    if (rate >= 85) return Colors.green;
-    if (rate >= 70) return Colors.orange;
-    return Colors.red;
+    if (rate >= 85) return AbmTokens.success;
+    if (rate >= 70) return AbmTokens.warning;
+    return AbmTokens.danger;
   }
 }
 
@@ -6102,8 +5773,6 @@ class _TeacherDaysSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final async = ref.watch(_teacherDaysProvider(
       _TeacherDaysParams(teacherId: teacherId, month: month, instituteId: instituteId, shift: shift),
     ));
@@ -6113,31 +5782,35 @@ class _TeacherDaysSheet extends ConsumerWidget {
       maxChildSize: 0.9,
       builder: (context, scrollController) => Column(
         children: [
-          const Gap(10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: colors.border, borderRadius: BorderRadius.circular(2))),
-          const Gap(12),
-          Text(teacherName, style: typography.h4),
+          const SizedBox(height: AbmTokens.s8),
+          Container(width: 36, height: 4, decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(height: AbmTokens.s12),
+          Text(teacherName, style: AbmType.section),
           Text(
             (shift != null && shift!.isNotEmpty && shift != 'All')
                 ? 'Attendance — $month • $shift only'
                 : 'Attendance — $month',
-            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+            style: AbmType.secondary.copyWith(color: AbmTokens.muted),
           ),
-          const Gap(12),
+          const SizedBox(height: AbmTokens.s12),
           Expanded(
             child: async.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+              loading: () => const AbmListSkeleton(rows: 6),
+              error: (e, _) => AbmError(
+                message: friendlyErrorMessage(e),
+                onRetry: () => ref.invalidate(_teacherDaysProvider(
+                  _TeacherDaysParams(teacherId: teacherId, month: month, instituteId: instituteId, shift: shift),
+                )),
+              ),
               data: (days) {
                 if (days.isEmpty) {
-                  return Center(child: Text('No attendance recorded for $month.',
-                      style: typography.bodyMedium.copyWith(color: colors.textSecondary)));
+                  return _EmptyReport(message: 'No attendance recorded for $month.');
                 }
                 return ListView.separated(
                   controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, AbmTokens.s24),
                   itemCount: days.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, color: colors.border),
+                  separatorBuilder: (_, _) => const AbmHairline(),
                   itemBuilder: (_, i) {
                     final d = days[i];
                     final date = DateTime.tryParse(d['date']?.toString() ?? '');
@@ -6151,12 +5824,12 @@ class _TeacherDaysSheet extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(label, style: typography.bodyMedium),
+                              Text(label, style: AbmType.body),
                               if (shift != null && shift.isNotEmpty) ...[
-                                const Gap(2),
+                                const SizedBox(height: AbmTokens.s4),
                                 Text(
                                   shift == 'Shift-1' ? 'Shift 1' : (shift == 'Shift-2' ? 'Shift 2' : shift),
-                                  style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.w600),
+                                  style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                                 ),
                               ],
                             ],
@@ -6178,17 +5851,13 @@ class _TeacherDaysSheet extends ConsumerWidget {
   Widget _dayStatusChip(String status) {
     Color c;
     switch (status) {
-      case 'Present': c = Colors.green; break;
-      case 'Late': c = Colors.orange; break;
-      case 'Absent': c = Colors.red; break;
-      default: c = Colors.grey;
+      case 'Present': c = AbmTokens.success; break;
+      case 'Late': c = AbmTokens.warning; break;
+      case 'Absent': c = AbmTokens.danger; break;
+      default: c = AbmTokens.muted;
     }
     final t = status.isEmpty ? '—' : status;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-      child: Text(t, style: TextStyle(color: c, fontWeight: FontWeight.w600, fontSize: 12)),
-    );
+    return AbmStatusPill(label: t, color: c);
   }
 }
 
@@ -6204,11 +5873,11 @@ class _StatChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AbmTokens.br8,
       ),
       child: Text(
         '$label: $value',
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
+        style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -6220,16 +5889,6 @@ class _EmptyReport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(LucideIcons.clipboardX, size: 56, color: colors.textSecondary.withValues(alpha: 0.3)),
-          const Gap(16),
-          Text(message, style: context.typography.bodyLarge.copyWith(color: colors.textSecondary)),
-        ],
-      ),
-    );
+    return AbmEmpty(icon: LucideIcons.clipboardX, title: message);
   }
 }
