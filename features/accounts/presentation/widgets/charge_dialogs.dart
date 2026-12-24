@@ -1,6 +1,7 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/accounts/data/finance_repository.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
@@ -18,6 +19,23 @@ String _shortMonth(String label) {
 
 List<String> _sortedMonths(Set<String> months) => months.toList()
   ..sort((a, b) => DateFormat('MMMM yyyy').parse(a).compareTo(DateFormat('MMMM yyyy').parse(b)));
+
+/// Token-styled input decoration for the charge dialogs.
+InputDecoration _abmInput({String? label, String? prefixText}) => InputDecoration(
+      labelText: label,
+      prefixText: prefixText,
+      isDense: true,
+      filled: true,
+      fillColor: AbmTokens.fill,
+      labelStyle: AbmType.secondary,
+      floatingLabelStyle: AbmType.secondary.copyWith(color: AbmTokens.brand),
+      hintStyle: AbmType.secondary,
+      prefixStyle: AbmType.body,
+      border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+      enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: AbmTokens.hairSide),
+      focusedBorder:
+          const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 2)),
+    );
 
 /// Manual/ad-hoc charge (Books fee, uniform, exam, or any additional collection)
 /// applied to one or more months on top of the fee template, for ONE student.
@@ -175,8 +193,6 @@ class _ClassChargeDialogState extends ConsumerState<ClassChargeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return _ChargeForm(
       title: 'Charge a Class',
       saving: _saving,
@@ -191,24 +207,24 @@ class _ClassChargeDialogState extends ConsumerState<ClassChargeDialog> {
       onSubmit: _submit,
       submitLabel: 'Charge Class',
       header: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: AbmTokens.s16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Class', style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-            const Gap(8),
+            Text('Class', style: AbmType.secondary),
+            const Gap(AbmTokens.s8),
             DropdownButtonFormField<String>(
               initialValue: _grade,
               isExpanded: true,
-              decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+              style: AbmType.body,
+              decoration: _abmInput(),
               items: widget.classOptions
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c, style: AbmType.body)))
                   .toList(),
               onChanged: _saving ? null : (v) => setState(() => _grade = v),
             ),
-            const Gap(6),
-            Text('The fee is added to every active student in this class.',
-                style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+            const Gap(AbmTokens.s8),
+            Text('The fee is added to every active student in this class.', style: AbmType.secondary),
           ],
         ),
       ),
@@ -250,10 +266,10 @@ class _ChargeForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return AlertDialog(
-      title: Text(title),
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+      title: Text(title, style: AbmType.title),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -262,63 +278,55 @@ class _ChargeForm extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ?header,
-              Text('Fee type', style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-              const Gap(8),
+              Text('Fee type', style: AbmType.secondary),
+              const Gap(AbmTokens.s8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AbmTokens.s8,
+                runSpacing: AbmTokens.s8,
                 children: _feePresets.map((p) {
-                  return ChoiceChip(
-                    label: Text(p),
+                  return AbmChip(
+                    label: p,
                     selected: preset == p,
-                    onSelected: saving ? null : (_) => onPreset(p),
+                    onTap: saving ? null : () => onPreset(p),
                   );
                 }).toList(),
               ),
               if (preset == 'Other') ...[
-                const Gap(12),
+                const Gap(AbmTokens.s12),
                 TextField(
                   controller: customCtrl,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    labelText: 'Charge name',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
+                  style: AbmType.body,
+                  decoration: _abmInput(label: 'Charge name'),
                   onChanged: (_) => onCustomChanged(),
                 ),
               ],
-              const Gap(16),
+              const Gap(AbmTokens.s16),
               TextField(
                 controller: amountCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (SAR)',
-                  prefixText: 'SAR ',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
+                style: AbmType.body,
+                decoration: _abmInput(label: 'Amount (SAR)', prefixText: 'SAR '),
               ),
-              const Gap(16),
+              const Gap(AbmTokens.s16),
               Row(
                 children: [
-                  Text('Apply to month(s)',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  Text('Apply to month(s)', style: AbmType.secondary),
                   const Spacer(),
                   if (selectedMonths.isNotEmpty)
                     Text('${selectedMonths.length} selected',
-                        style: typography.bodySmall.copyWith(color: colors.primary)),
+                        style: AbmType.tiny.copyWith(color: AbmTokens.brand)),
                 ],
               ),
-              const Gap(8),
+              const Gap(AbmTokens.s8),
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: AbmTokens.s8,
+                runSpacing: AbmTokens.s8,
                 children: monthOptions.map((m) {
-                  return FilterChip(
-                    label: Text(_shortMonth(m)),
+                  return AbmChip(
+                    label: _shortMonth(m),
                     selected: selectedMonths.contains(m),
-                    onSelected: saving ? null : (_) => onToggleMonth(m),
+                    onTap: saving ? null : () => onToggleMonth(m),
                   );
                 }).toList(),
               ),
@@ -327,15 +335,14 @@ class _ChargeForm extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
+        AbmButton(
+          label: 'Cancel',
+          kind: AbmButtonKind.text,
           onPressed: saving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AbmButton(
+          label: saving ? 'Saving…' : submitLabel,
           onPressed: saving ? null : onSubmit,
-          child: saving
-              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(submitLabel),
         ),
       ],
     );

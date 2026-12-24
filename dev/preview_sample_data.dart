@@ -1729,3 +1729,181 @@ Map<String, dynamic> samplePublicPortal(String id) {
     ],
   };
 }
+
+// ─── Phase 6: Finance (accounts/* + finance/*) ───────────────────────────────
+// Dev-only sample data so the fee-collection, family-fees, outstanding-dues,
+// income, expenditure, payroll and fee-structure screens render in preview.
+// Amounts are plain SAR numbers; the UI adds the "SAR" label via core/utils/money.dart.
+// All dates are ISO strings (the offline adapter re-encodes the body as JSON).
+
+List<Map<String, dynamic>> _financeAccountStudents() => [
+      {'studentId': 'stuF1', 'fullName': 'Abdullah Rahman', 'admissionNumber': 'ABM-1001', 'classroom': 'Hifz 1', 'guardianName': 'Abdul Rahman Siddiqui', 'parentContact': '+966 50 123 4567', 'currentMonth': 'December 2026', 'totalDue': 300, 'totalPaid': 300, 'balance': 0, 'status': 'Paid', 'photoUrl': null},
+      {'studentId': 'stuF2', 'fullName': 'Bilal Ahmed', 'admissionNumber': 'ABM-1002', 'classroom': 'Hifz 1', 'guardianName': 'Mushtaq Ahmed', 'parentContact': '+966 55 222 1188', 'currentMonth': 'December 2026', 'totalDue': 300, 'totalPaid': 150, 'balance': 150, 'status': 'Partially Paid', 'photoUrl': null},
+      {'studentId': 'stuF3', 'fullName': 'Dawud Yusuf', 'admissionNumber': 'ABM-1003', 'classroom': 'Nazirah 2', 'guardianName': 'Yusuf Ali', 'parentContact': '+966 53 909 7766', 'currentMonth': 'December 2026', 'totalDue': 250, 'totalPaid': 0, 'balance': 250, 'status': 'Pending', 'photoUrl': null},
+      {'studentId': 'stuF4', 'fullName': 'Fatima Rahman', 'admissionNumber': 'ABM-1004', 'classroom': 'Nazirah 1', 'guardianName': 'Abdul Rahman Siddiqui', 'parentContact': '+966 50 123 4567', 'currentMonth': 'December 2026', 'totalDue': 250, 'totalPaid': 100, 'balance': 150, 'status': 'Partially Paid', 'photoUrl': null},
+      {'studentId': 'stuF5', 'fullName': 'Hamza Tariq', 'admissionNumber': 'ABM-1005', 'classroom': 'Hifz 2', 'guardianName': 'Tariq Mahmood', 'parentContact': '+966 56 440 3321', 'currentMonth': 'December 2026', 'totalDue': 300, 'totalPaid': 300, 'balance': 0, 'status': 'Paid', 'photoUrl': null},
+      {'studentId': 'stuF6', 'fullName': 'Ibrahim Saleh', 'admissionNumber': 'ABM-1006', 'classroom': 'Nazirah 2', 'guardianName': 'Saleh Omar', 'parentContact': '+966 59 771 9900', 'currentMonth': 'December 2026', 'totalDue': 250, 'totalPaid': 0, 'balance': 250, 'status': 'Pending', 'photoUrl': null},
+    ];
+
+/// GET /accounts/students — paged envelope (infinite scroll) vs bare array.
+Map<String, dynamic> sampleAccountStudentsPaged() {
+  final s = _financeAccountStudents();
+  return {'data': s, 'total': s.length, 'page': 1, 'totalPages': 1, 'hasMore': false};
+}
+
+List<Map<String, dynamic>> sampleAccountStudents() => _financeAccountStudents();
+
+List<Map<String, dynamic>> _financeFamilies() => [
+      {
+        'key': 'famA', 'guardianName': 'Abdul Rahman Siddiqui', 'parentContact': '+966 50 123 4567', 'parentIqamaId': '2412345678', 'childCount': 2, 'totalBalance': 150,
+        'children': [
+          {'studentId': 'stuF1', 'fullName': 'Abdullah Rahman', 'admissionNumber': 'ABM-1001', 'classroom': 'Hifz 1', 'balance': 0, 'status': 'Paid', 'photoUrl': null},
+          {'studentId': 'stuF4', 'fullName': 'Fatima Rahman', 'admissionNumber': 'ABM-1004', 'classroom': 'Nazirah 1', 'balance': 150, 'status': 'Partially Paid', 'photoUrl': null},
+        ],
+      },
+      {
+        'key': 'famB', 'guardianName': 'Mushtaq Ahmed', 'parentContact': '+966 55 222 1188', 'parentIqamaId': '2498765432', 'childCount': 2, 'totalBalance': 150,
+        'children': [
+          {'studentId': 'stuF2', 'fullName': 'Bilal Ahmed', 'admissionNumber': 'ABM-1002', 'classroom': 'Hifz 1', 'balance': 150, 'status': 'Partially Paid', 'photoUrl': null},
+          {'studentId': 'stuF7', 'fullName': 'Zainab Ahmed', 'admissionNumber': 'ABM-1007', 'classroom': 'Nazirah 1', 'balance': 0, 'status': 'Paid', 'photoUrl': null},
+        ],
+      },
+      {
+        'key': 'famC', 'guardianName': 'Yusuf Ali', 'parentContact': '+966 53 909 7766', 'parentIqamaId': '2455512399', 'childCount': 3, 'totalBalance': 500,
+        'children': [
+          {'studentId': 'stuF3', 'fullName': 'Dawud Yusuf', 'admissionNumber': 'ABM-1003', 'classroom': 'Nazirah 2', 'balance': 250, 'status': 'Pending', 'photoUrl': null},
+          {'studentId': 'stuF8', 'fullName': 'Maryam Yusuf', 'admissionNumber': 'ABM-1008', 'classroom': 'Hifz 1', 'balance': 150, 'status': 'Partially Paid', 'photoUrl': null},
+          {'studentId': 'stuF9', 'fullName': 'Yahya Yusuf', 'admissionNumber': 'ABM-1009', 'classroom': 'Nazirah 1', 'balance': 100, 'status': 'Partially Paid', 'photoUrl': null},
+        ],
+      },
+    ];
+
+/// GET /accounts/families — paged envelope vs { families: [...] } wrapper.
+Map<String, dynamic> sampleFamiliesPaged() {
+  final f = _financeFamilies();
+  return {'data': f, 'total': f.length, 'page': 1, 'totalPages': 1, 'hasMore': false};
+}
+
+Map<String, dynamic> sampleFamiliesWrapped() => {'families': _financeFamilies()};
+
+/// GET /accounts/family/detail?key=... — one family's full breakdown.
+Map<String, dynamic> sampleFamilyDetail() => {
+      'key': 'famC', 'guardianName': 'Yusuf Ali', 'parentContact': '+966 53 909 7766', 'parentIqamaId': '2455512399', 'childCount': 3,
+      'siblingDiscount': {'enabled': true, 'fromChild': 3, 'amount': 50},
+      'totals': {'totalOutstanding': 500, 'totalCurrentDue': 500, 'totalArrears': 0, 'totalAdvance': 0},
+      'children': [
+        {'studentId': 'stuF3', 'fullName': 'Dawud Yusuf', 'admissionNumber': 'ABM-1003', 'classroom': 'Nazirah 2', 'currentMonth': 'December 2026', 'lineItems': [{'title': 'Monthly Tuition', 'amount': 200, 'months': [], 'optional': false}, {'title': 'Transport', 'amount': 50, 'months': [], 'optional': false}], 'currentBalance': 250, 'arrears': 0, 'advanceBalance': 0, 'totalOutstanding': 250, 'status': 'Pending', 'photoUrl': null, 'feeDiscount': 0, 'effectiveDiscount': 0},
+        {'studentId': 'stuF8', 'fullName': 'Maryam Yusuf', 'admissionNumber': 'ABM-1008', 'classroom': 'Hifz 1', 'currentMonth': 'December 2026', 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250, 'months': [], 'optional': false}], 'currentBalance': 150, 'arrears': 0, 'advanceBalance': 0, 'totalOutstanding': 150, 'status': 'Partially Paid', 'photoUrl': null, 'feeDiscount': 0, 'effectiveDiscount': 0},
+        {'studentId': 'stuF9', 'fullName': 'Yahya Yusuf', 'admissionNumber': 'ABM-1009', 'classroom': 'Nazirah 1', 'currentMonth': 'December 2026', 'lineItems': [{'title': 'Monthly Tuition', 'amount': 200, 'months': [], 'optional': false}], 'currentBalance': 100, 'arrears': 0, 'advanceBalance': 0, 'totalOutstanding': 100, 'status': 'Partially Paid', 'photoUrl': null, 'feeDiscount': 50, 'effectiveDiscount': 50},
+      ],
+    };
+
+/// GET /accounts/family/login?key=... — parent-login status (default: none set).
+Map<String, dynamic> sampleFamilyLogin() => {'hasLogin': false, 'username': null, 'enabled': false, 'phoneLoginEnabled': false};
+
+/// GET `/accounts/student/<id>` — one student's current bill + receipt history.
+Map<String, dynamic> sampleStudentAccountDetails(String id) => {
+      'student': {'id': id, 'fullName': 'Bilal Ahmed', 'admissionNumber': 'ABM-1002', 'classroom': 'Hifz 1', 'guardianName': 'Mushtaq Ahmed', 'guardianContact': '+966 55 222 1188', 'photoUrl': null, 'feeDiscount': 0, 'effectiveDiscount': 0, 'hasConcession': false},
+      'currentDue': {
+        'monthLabel': 'December 2026', 'totalDue': 300, 'totalPaid': 150, 'balance': 150, 'status': 'Partially Paid', 'receiptNumber': null,
+        'lineItems': [{'title': 'Monthly Tuition', 'amount': 250, 'months': [], 'optional': false}, {'title': 'Transport', 'amount': 50, 'months': [], 'optional': false}],
+        'feeHistory': [{'action': 'add', 'title': 'Transport', 'amount': 50, 'by': 'Treasurer', 'at': '2026-12-01T09:00:00.000Z'}],
+      },
+      'history': [
+        {'id': 'rcpt1', 'monthLabel': 'November 2026', 'totalDue': 300, 'totalPaid': 300, 'status': 'Paid', 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250}, {'title': 'Transport', 'amount': 50}], 'receiptNumber': 'RCPT-2026-1121', 'paidOn': '2026-11-05T10:30:00.000Z', 'monthsCount': 1},
+        {'id': 'rcpt2', 'monthLabel': 'October 2026', 'totalDue': 300, 'totalPaid': 300, 'status': 'Paid', 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250}, {'title': 'Transport', 'amount': 50}], 'receiptNumber': 'RCPT-2026-1005', 'paidOn': '2026-10-04T11:15:00.000Z', 'monthsCount': 1},
+      ],
+    };
+
+/// GET `/accounts/student/<id>/ledger` — month-by-month ledger.
+Map<String, dynamic> sampleAccountLedger(String id) => {
+      'arrears': 0, 'currentDue': 150, 'advanceBalance': 0, 'totalOutstanding': 150,
+      'months': [
+        {'monthLabel': 'December 2026', 'totalDue': 300, 'totalPaid': 150, 'balance': 150, 'status': 'Partially Paid', 'waived': false, 'isCurrent': true, 'isPast': false, 'receiptNumber': null, 'paidOn': null, 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250}, {'title': 'Transport', 'amount': 50}]},
+        {'monthLabel': 'November 2026', 'totalDue': 300, 'totalPaid': 300, 'balance': 0, 'status': 'Paid', 'waived': false, 'isCurrent': false, 'isPast': true, 'receiptNumber': 'RCPT-2026-1121', 'paidOn': '2026-11-05T10:30:00.000Z', 'lineItems': []},
+        {'monthLabel': 'October 2026', 'totalDue': 300, 'totalPaid': 300, 'balance': 0, 'status': 'Paid', 'waived': false, 'isCurrent': false, 'isPast': true, 'receiptNumber': 'RCPT-2026-1005', 'paidOn': '2026-10-04T11:15:00.000Z', 'lineItems': []},
+        {'monthLabel': 'September 2026', 'totalDue': 0, 'totalPaid': 0, 'balance': 0, 'status': 'Waived', 'waived': true, 'isCurrent': false, 'isPast': true, 'receiptNumber': null, 'paidOn': null, 'lineItems': []},
+      ],
+    };
+
+/// GET /accounts/outstanding-dues — summary + the students who still owe.
+Map<String, dynamic> sampleOutstandingDues() {
+  final all = _financeAccountStudents();
+  final due = all.where((s) => (s['balance'] as num) > 0).map((s) => {
+        'studentId': s['studentId'], 'fullName': s['fullName'], 'classroom': s['classroom'], 'guardianName': s['guardianName'], 'guardianContact': s['parentContact'], 'photoUrl': null, 'monthLabel': 'December 2026', 'totalDue': s['totalDue'], 'totalPaid': s['totalPaid'], 'balance': s['balance'], 'status': s['status'],
+      }).toList();
+  final totalOutstanding = due.fold<num>(0, (a, s) => a + (s['balance'] as num));
+  return {
+    'summary': {'totalOutstanding': totalOutstanding, 'totalCollected': 1150, 'studentsWithDues': due.length, 'totalStudents': all.length},
+    'students': due,
+  };
+}
+
+/// GET /accounts/daily-income — income entries for the month.
+Map<String, dynamic> sampleDailyIncome() => {
+      'total': 4300,
+      'entries': [
+        {'_id': 'inc1', 'category': 'Fee Collection', 'amount': 3000, 'description': 'Monthly tuition — Hifz & Nazirah', 'date': '2026-12-24T09:30:00.000Z', 'accountSegment': 'Madrasa'},
+        {'_id': 'inc2', 'category': 'Donation', 'amount': 1000, 'description': 'General donation', 'date': '2026-12-23T14:00:00.000Z', 'accountSegment': 'Organization'},
+        {'_id': 'inc3', 'category': 'Books', 'amount': 300, 'description': 'Textbook sales', 'date': '2026-12-22T11:20:00.000Z', 'accountSegment': 'Madrasa'},
+      ],
+    };
+
+List<Map<String, dynamic>> _financeExpenses() => [
+      {'_id': 'exp1', 'category': 'Monthly Salary', 'amount': 42500, 'date': '2026-12-01T08:00:00.000Z', 'description': 'Salary for December 2026', 'processedBy': 'Treasurer', 'instituteId': 'inst_demo', 'accountSegment': 'Madrasa'},
+      {'_id': 'exp2', 'category': 'Utilities', 'amount': 1800, 'date': '2026-12-05T10:00:00.000Z', 'description': 'Electricity & water', 'processedBy': 'Treasurer', 'instituteId': 'inst_demo', 'accountSegment': 'Organization'},
+      {'_id': 'exp3', 'category': 'Maintenance', 'amount': 950, 'date': '2026-12-10T13:30:00.000Z', 'description': 'Classroom repairs', 'processedBy': 'Treasurer', 'instituteId': 'inst_demo', 'accountSegment': 'Madrasa'},
+      {'_id': 'exp4', 'category': 'Transport', 'amount': 2200, 'date': '2026-12-12T09:00:00.000Z', 'description': 'Bus fuel & servicing', 'processedBy': 'Treasurer', 'instituteId': 'inst_demo', 'accountSegment': 'Madrasa'},
+    ];
+
+/// GET /finance — expenses, paged envelope vs bare array.
+Map<String, dynamic> sampleExpensesPaged() {
+  final e = _financeExpenses();
+  return {'data': e, 'total': e.length, 'page': 1, 'totalPages': 1, 'hasMore': false};
+}
+
+List<Map<String, dynamic>> sampleExpenses() => _financeExpenses();
+
+/// GET /finance/categories — income + expense categories.
+List<Map<String, dynamic>> sampleFinanceCategories() => [
+      {'_id': 'cat1', 'name': 'Monthly Salary', 'description': 'Staff payroll', 'isSystem': true, 'type': 'Expense', 'amount': 0},
+      {'_id': 'cat2', 'name': 'Utilities', 'description': 'Electricity, water, internet', 'isSystem': false, 'type': 'Expense', 'amount': 0},
+      {'_id': 'cat3', 'name': 'Maintenance', 'description': 'Repairs & upkeep', 'isSystem': false, 'type': 'Expense', 'amount': 0},
+      {'_id': 'cat4', 'name': 'Transport', 'description': 'Fuel & vehicle servicing', 'isSystem': false, 'type': 'Expense', 'amount': 0},
+      {'_id': 'cat5', 'name': 'Fee Collection', 'description': 'Student fees', 'isSystem': true, 'type': 'Income', 'amount': 0},
+      {'_id': 'cat6', 'name': 'Donation', 'description': 'Donations & sponsorship', 'isSystem': false, 'type': 'Income', 'amount': 0},
+    ];
+
+/// GET /finance/salary-preview — attendance-driven payroll for the month.
+Map<String, dynamic> samplePayrollPreview() => {
+      'month': '2026-12',
+      'teachers': [
+        {'teacherId': 'tch1', 'teacherName': 'Ustadh Omar Faruq', 'employeeId': 'EMP-001', 'shifts': ['Shift-1'], 'isDualShift': false, 'shiftsBreakdown': [], 'gross': 5000, 'expected': 24, 'attended': 24, 'missed': 0, 'onLeave': 0, 'deduction': 0, 'net': 5000, 'alreadyPaid': true, 'fullyAttended': true, 'basis': 'classes', 'presentDays': null},
+        {'teacherId': 'tch2', 'teacherName': 'Ustadh Yusuf Adam', 'employeeId': 'EMP-002', 'shifts': ['Shift-1', 'Shift-2'], 'isDualShift': true, 'shiftsBreakdown': [{'shift': 'Shift-1', 'gross': 3000, 'expected': 24, 'attended': 22, 'missed': 2, 'onLeave': 0, 'deduction': 250, 'net': 2750}, {'shift': 'Shift-2', 'gross': 2500, 'expected': 24, 'attended': 24, 'missed': 0, 'onLeave': 0, 'deduction': 0, 'net': 2500}], 'gross': 5500, 'expected': 48, 'attended': 46, 'missed': 2, 'onLeave': 0, 'deduction': 250, 'net': 5250, 'alreadyPaid': false, 'fullyAttended': false, 'basis': 'classes', 'presentDays': null},
+        {'teacherId': 'tch3', 'teacherName': 'Sr. Aisha Rahman', 'employeeId': 'EMP-010', 'shifts': ['Shift-1'], 'isDualShift': false, 'shiftsBreakdown': [], 'gross': 4000, 'expected': 22, 'attended': 20, 'missed': 0, 'onLeave': 2, 'deduction': 0, 'net': 4000, 'alreadyPaid': false, 'fullyAttended': false, 'basis': 'checkin', 'presentDays': 20},
+      ],
+      'totals': {'gross': 14500, 'deduction': 250, 'net': 14250},
+    };
+
+/// GET /finance/report — P&L for the month (income vs expense).
+Map<String, dynamic> sampleFinanceReport() => {
+      'totalIncomes': 52000, 'totalExpenses': 47450, 'netBalance': 4550,
+      'expenseSummary': {'Monthly Salary': 42500, 'Utilities': 1800, 'Maintenance': 950, 'Transport': 2200},
+      'expenses': _financeExpenses(),
+    };
+
+/// GET /fee-structures — per-grade fee templates.
+List<Map<String, dynamic>> sampleFeeStructures() => [
+      {'_id': 'fs1', 'instituteId': 'inst_demo', 'grade': 'Hifz 1', 'totalAmount': 300, 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250, 'months': [], 'optional': false}, {'title': 'Transport', 'amount': 50, 'months': [], 'optional': true}]},
+      {'_id': 'fs2', 'instituteId': 'inst_demo', 'grade': 'Hifz 2', 'totalAmount': 300, 'lineItems': [{'title': 'Monthly Tuition', 'amount': 250, 'months': [], 'optional': false}, {'title': 'Transport', 'amount': 50, 'months': [], 'optional': true}]},
+      {'_id': 'fs3', 'instituteId': 'inst_demo', 'grade': 'Nazirah 1', 'totalAmount': 250, 'lineItems': [{'title': 'Monthly Tuition', 'amount': 200, 'months': [], 'optional': false}, {'title': 'Transport', 'amount': 50, 'months': [], 'optional': true}]},
+      {'_id': 'fs4', 'instituteId': 'inst_demo', 'grade': 'Nazirah 2', 'totalAmount': 250, 'lineItems': [{'title': 'Monthly Tuition', 'amount': 200, 'months': [], 'optional': false}, {'title': 'Books', 'amount': 50, 'months': [7], 'optional': false}]},
+    ];
+
+/// GET `/institutes/<id>/fee-config` — fee calendar + sibling-discount rule.
+Map<String, dynamic> sampleInstituteFeeConfig() => {
+      'feesStartMonth': '2026-04-01T00:00:00.000Z',
+      'waivedMonths': ['September 2026'],
+      'vacationPeriods': [{'name': 'Summer Break', 'from': '2026-06-15T00:00:00.000Z', 'to': '2026-07-15T00:00:00.000Z'}],
+      'siblingDiscount': {'enabled': true, 'fromChild': 3, 'amount': 50},
+    };

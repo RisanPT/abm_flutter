@@ -4,8 +4,10 @@ import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/network/dio_client.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/shared/widgets/abm_text_field.dart';
@@ -126,8 +128,6 @@ class _IncomeEntryScreenState extends ConsumerState<IncomeEntryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final institute = ref.watch(selectedInstituteProvider);
     final user = ref.watch(authControllerProvider).asData?.value;
     final allowedModules = user != null ? ref.read(permissionControllerProvider.notifier).getPermissionsForRole(user.role) : <String>{};
@@ -136,168 +136,153 @@ class _IncomeEntryScreenState extends ConsumerState<IncomeEntryScreen> {
     final filter = _IncomeFilter(monthStr, institute.id, _selectedSegment);
     final asyncData = ref.watch(_incomeEntriesProvider(filter));
 
-    return Scaffold(
-      backgroundColor: colors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        titleSpacing: 56,
-        flexibleSpace: Container(decoration: BoxDecoration(gradient: abmGreenGradient(context))),
-        title: Text('Daily Income Entry', style: typography.h3.copyWith(color: Colors.white)),
-        actions: [
-          IconButton(
-            onPressed: _pickMonth,
-            icon: const Icon(LucideIcons.calendar),
-            tooltip: 'Select Month',
-          ),
-          asyncData.whenData((data) {
-            final total = (data['total'] as num?)?.toDouble() ?? 0;
-            final rawEntries = (data['entries'] as List?) ?? [];
-            final entries = rawEntries.map((e) => _IncomeEntry.fromJson(e as Map<String, dynamic>)).toList();
-            return IconButton(
-              onPressed: () => _exportIncomePdf(total, entries),
-              icon: const Icon(LucideIcons.download),
-              tooltip: 'Export PDF',
-            );
-          }).value ?? const SizedBox.shrink(),
-          if (canEdit)
-            IconButton(
-              onPressed: () => _showAddDialog(context),
-              icon: const Icon(LucideIcons.plus),
-              tooltip: 'Add Income',
-            ),
-          const Gap(92),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Segment tabs
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _segments.map((seg) {
-                  final isSelected = _selectedSegment == seg;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedSegment = seg),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSelected ? colors.primary : colors.white,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: isSelected ? colors.primary : colors.border),
-                      ),
-                      child: Text(
-                        seg,
-                        style: typography.bodySmallSemiBold.copyWith(
-                          color: isSelected ? Colors.white : colors.textSecondary,
-                        ),
-                      ),
+    final body = Padding(
+      padding: const EdgeInsets.all(AbmTokens.s24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Segment tabs
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final seg in _segments)
+                  Padding(
+                    padding: const EdgeInsets.only(right: AbmTokens.s8),
+                    child: AbmChip(
+                      label: seg,
+                      selected: _selectedSegment == seg,
+                      onTap: () => setState(() => _selectedSegment = seg),
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const Gap(20),
-
-            // Month summary
-            asyncData.when(
-              loading: () => const SizedBox.shrink(),
-              error: (e, _) => const SizedBox.shrink(),
-              data: (data) {
-                final total = (data['total'] as num?)?.toDouble() ?? 0;
-                final entries = (data['entries'] as List?) ?? [];
-                return Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [colors.primary, colors.primary.withValues(alpha: 0.8)],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Total Income', style: typography.bodyMedium.copyWith(color: Colors.white70)),
-                            const Gap(4),
-                            Text(sar(total),
-                                style: typography.h2.copyWith(color: Colors.white)),
-                            Text(DateFormat('MMMM yyyy').format(_selectedMonth),
-                                style: typography.bodySmall.copyWith(color: Colors.white60)),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+              ],
+            ),
+          ),
+          const Gap(AbmTokens.s24),
+
+          // Month summary — flat brand surface (no gradient/shadow)
+          asyncData.when(
+            loading: () => const SizedBox.shrink(),
+            error: (e, _) => const SizedBox.shrink(),
+            data: (data) {
+              final total = (data['total'] as num?)?.toDouble() ?? 0;
+              final entries = (data['entries'] as List?) ?? [];
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AbmTokens.s24),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.brand,
+                  borderRadius: AbmTokens.br12,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${entries.length}', style: typography.h2.copyWith(color: Colors.white)),
-                          Text('Entries', style: typography.bodySmall.copyWith(color: Colors.white70)),
+                          Text('Total Income',
+                              style: AbmType.secondary.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.7))),
+                          const Gap(AbmTokens.s4),
+                          Text(sar(total), style: AbmType.stat.copyWith(color: AbmTokens.onBrand)),
+                          Text(DateFormat('MMMM yyyy').format(_selectedMonth),
+                              style: AbmType.tiny.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.7))),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('${entries.length}', style: AbmType.stat.copyWith(color: AbmTokens.onBrand)),
+                        Text('Entries',
+                            style: AbmType.tiny.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.7))),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const Gap(AbmTokens.s24),
+
+          Text('${DateFormat('MMMM yyyy').format(_selectedMonth)} Income Entries', style: AbmType.section),
+          const Gap(AbmTokens.s12),
+
+          // Entries list
+          Expanded(
+            child: asyncData.when(
+              loading: () => const AbmListSkeleton(),
+              error: (e, _) => AbmError(
+                message: friendlyErrorMessage(e),
+                onRetry: () => ref.invalidate(_incomeEntriesProvider),
+              ),
+              data: (data) {
+                final rawEntries = (data['entries'] as List?) ?? [];
+                final entries = rawEntries.map((e) => _IncomeEntry.fromJson(e as Map<String, dynamic>)).toList();
+                if (entries.isEmpty) {
+                  return AbmEmpty(
+                    icon: LucideIcons.trendingUp,
+                    title: 'No income entries for this period',
+                    actionLabel: canEdit ? 'Add First Entry' : null,
+                    onAction: canEdit ? () => _showAddDialog(context) : null,
+                  );
+                }
+                return ListView.builder(
+                  itemCount: entries.length,
+                  itemBuilder: (context, index) => _IncomeCard(entry: entries[index]),
                 );
               },
             ),
-            const Gap(20),
+          ),
+        ],
+      ),
+    );
 
-            Text('${DateFormat('MMMM yyyy').format(_selectedMonth)} Income Entries', style: typography.h4),
-            const Gap(12),
-
-            // Entries list
-            Expanded(
-              child: asyncData.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
-                data: (data) {
+    return Scaffold(
+      backgroundColor: AbmTokens.canvas,
+      body: Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: AbmTopBar(
+              title: 'Daily Income Entry',
+              actions: [
+                AbmIconButton(
+                  icon: LucideIcons.calendar,
+                  tooltip: 'Select Month',
+                  onTap: _pickMonth,
+                ),
+                asyncData.whenData((data) {
+                  final total = (data['total'] as num?)?.toDouble() ?? 0;
                   final rawEntries = (data['entries'] as List?) ?? [];
                   final entries = rawEntries.map((e) => _IncomeEntry.fromJson(e as Map<String, dynamic>)).toList();
-                  if (entries.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.trendingUp, size: 48, color: colors.textSecondary.withValues(alpha: 0.3)),
-                          const Gap(12),
-                          Text('No income entries for this period', style: typography.bodyLarge.copyWith(color: colors.textSecondary)),
-                          if (canEdit) ...[
-                            const Gap(16),
-                            ElevatedButton.icon(
-                              onPressed: () => _showAddDialog(context),
-                              icon: const Icon(LucideIcons.plus, size: 18),
-                              label: const Text('Add First Entry'),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }
-                  return ListView.builder(
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) => _IncomeCard(entry: entries[index]),
+                  return AbmIconButton(
+                    icon: LucideIcons.download,
+                    tooltip: 'Export PDF',
+                    onTap: () => _exportIncomePdf(total, entries),
                   );
-                },
-              ),
+                }).value ?? const SizedBox.shrink(),
+                if (canEdit)
+                  AbmIconButton(
+                    icon: LucideIcons.plus,
+                    tooltip: 'Add Income',
+                    onTap: () => _showAddDialog(context),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Expanded(
+            child: context.isDesktop
+                ? Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+                      child: body,
+                    ),
+                  )
+                : body,
+          ),
+        ],
       ),
-      floatingActionButton: canEdit
-          ? FloatingActionButton.extended(
-              onPressed: () => _showAddDialog(context),
-              icon: const Icon(LucideIcons.plus),
-              label: const Text('Add Income'),
-            )
-          : null,
     );
   }
 
@@ -330,64 +315,60 @@ class _IncomeCard extends StatelessWidget {
 
   Color get _segmentColor {
     switch (entry.accountSegment) {
-      case 'Organization': return Colors.purple;
-      case 'CRE': return Colors.blue;
-      default: return Colors.green;
+      case 'Organization': return AbmTokens.brand;
+      case 'CRE': return AbmTokens.gold;
+      default: return AbmTokens.success;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AbmTokens.s12),
             decoration: BoxDecoration(
               color: _segmentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AbmTokens.br8,
             ),
             child: Icon(LucideIcons.trendingUp, color: _segmentColor, size: 20),
           ),
-          const Gap(14),
+          const Gap(AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(entry.category, style: typography.bodyLargeSemiBold),
+                Text(entry.category, style: AbmType.name),
                 if (entry.description.isNotEmpty)
-                  Text(entry.description, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  Text(entry.description, style: AbmType.secondary),
+                const SizedBox(height: 2),
                 Row(
                   children: [
-                    Text(DateFormat('dd MMM yyyy').format(entry.date),
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-                    const Gap(8),
+                    Text(DateFormat('dd MMM yyyy').format(entry.date), style: AbmType.tiny),
+                    const Gap(AbmTokens.s8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: _segmentColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(6),
+                        color: _segmentColor.withValues(alpha: 0.1),
+                        borderRadius: AbmTokens.br8,
                       ),
                       child: Text(entry.accountSegment,
-                          style: TextStyle(color: _segmentColor, fontSize: 10, fontWeight: FontWeight.w700)),
+                          style: AbmType.tiny.copyWith(color: _segmentColor, fontWeight: FontWeight.w700)),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          Text('+${sar(entry.amount)}',
-              style: typography.bodyLargeSemiBold.copyWith(color: Colors.green.shade700)),
+          Text('+${sar(entry.amount)}', style: AbmType.name.copyWith(color: AbmTokens.success)),
         ],
       ),
     );
@@ -475,7 +456,8 @@ class _AddIncomeDialogState extends ConsumerState<_AddIncomeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add Income Entry'),
+      backgroundColor: AbmTokens.canvas,
+      title: Text('Add Income Entry', style: AbmType.section),
       content: SizedBox(
         width: MediaQuery.sizeOf(context).width * 0.9 < 400 ? MediaQuery.sizeOf(context).width * 0.9 : 400,
         child: Column(
@@ -489,20 +471,20 @@ class _AddIncomeDialogState extends ConsumerState<_AddIncomeDialog> {
               items: _incomeCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
               onChanged: (v) => setState(() => _categoryController.text = v ?? _incomeCategories.first),
             ),
-            const Gap(16),
+            const Gap(AbmTokens.s16),
             ABMTextField(
               label: 'Amount (SAR)',
               controller: _amountController,
               keyboardType: TextInputType.number,
               hint: 'Enter amount',
             ),
-            const Gap(16),
+            const Gap(AbmTokens.s16),
             ABMTextField(
               label: 'Description (optional)',
               controller: _descController,
               hint: 'Source or notes',
             ),
-            const Gap(16),
+            const Gap(AbmTokens.s16),
             DropdownButtonFormField<String>(
               initialValue: _segment,
               decoration: const InputDecoration(labelText: 'Account Segment', border: OutlineInputBorder()),
@@ -511,21 +493,20 @@ class _AddIncomeDialogState extends ConsumerState<_AddIncomeDialog> {
                   .toList(),
               onChanged: (v) => setState(() => _segment = v!),
             ),
-            const Gap(16),
-            OutlinedButton.icon(
+            const Gap(AbmTokens.s16),
+            AbmButton(
+              label: 'Date: ${DateFormat('dd MMM yyyy').format(_date)}',
               onPressed: _pickDate,
-              icon: const Icon(LucideIcons.calendar, size: 16),
-              label: Text('Date: ${DateFormat('dd MMM yyyy').format(_date)}'),
+              kind: AbmButtonKind.secondary,
+              icon: LucideIcons.calendar,
+              expand: true,
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _submit,
-          child: Text(_isSaving ? 'Saving...' : 'Save'),
-        ),
+        AbmButton(label: 'Cancel', onPressed: () => Navigator.pop(context), kind: AbmButtonKind.text),
+        AbmButton(label: _isSaving ? 'Saving…' : 'Save', onPressed: _isSaving ? null : _submit),
       ],
     );
   }

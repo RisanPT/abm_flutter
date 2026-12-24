@@ -1,17 +1,50 @@
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/accounts/data/finance_repository.dart';
 import 'package:abm_madrasa/features/accounts/domain/account_models.dart';
 import 'package:abm_madrasa/features/accounts/presentation/fee_structure_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_page_header.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:abm_madrasa/shared/widgets/institute_banner_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
+
+/// Token-styled input decoration for the fee-structure forms.
+InputDecoration _abmFieldDecoration({
+  String? label,
+  String? hint,
+  String? helperText,
+  String? prefixText,
+  IconData? prefixIcon,
+  Widget? suffixIcon,
+}) {
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    helperText: helperText,
+    prefixText: prefixText,
+    prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 16, color: AbmTokens.muted) : null,
+    suffixIcon: suffixIcon,
+    isDense: true,
+    filled: true,
+    fillColor: AbmTokens.fill,
+    labelStyle: AbmType.secondary,
+    floatingLabelStyle: AbmType.secondary.copyWith(color: AbmTokens.brand),
+    hintStyle: AbmType.secondary,
+    helperStyle: AbmType.tiny,
+    prefixStyle: AbmType.body,
+    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: AbmTokens.hairSide),
+    focusedBorder:
+        const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide(color: AbmTokens.brand, width: 2)),
+  );
+}
 
 class FeeStructureSetupScreen extends ConsumerStatefulWidget {
   const FeeStructureSetupScreen({super.key});
@@ -23,120 +56,80 @@ class FeeStructureSetupScreen extends ConsumerStatefulWidget {
 class _FeeStructureSetupScreenState extends ConsumerState<FeeStructureSetupScreen> {
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final asyncStructures = ref.watch(feeStructureControllerProvider);
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: ABMPageHeader(
-              title: 'Fee Structure Setup',
-              subtitle: 'Define default fee templates per grade/classroom',
-              instituteBanner: const InstituteBannerChip(),
-              actions: [
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => showDialog(
-                      context: context,
-                      builder: (_) => _FeeTrackingDialog(instituteId: ref.read(selectedInstituteProvider).id),
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.slidersHorizontal, color: Colors.white, size: 16),
-                          Gap(6),
-                          Text(
-                            'Fee Rules & Discounts',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const Gap(8),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                  ),
-                  child: IconButton(
-                    icon: const Icon(LucideIcons.refreshCw, color: Colors.white, size: 18),
-                    onPressed: () => ref.read(feeStructureControllerProvider.notifier).refresh(),
-                    tooltip: 'Refresh',
-                  ),
-                ),
-              ],
+      backgroundColor: AbmTokens.canvas,
+      appBar: AbmTopBar(
+        title: 'Fee Structure Setup',
+        subtitle: 'Define default fee templates per grade/classroom',
+        actions: [
+          AbmIconButton(
+            icon: LucideIcons.slidersHorizontal,
+            tooltip: 'Fee Rules & Discounts',
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => _FeeTrackingDialog(instituteId: ref.read(selectedInstituteProvider).id),
             ),
           ),
-          asyncStructures.when(
-            data: (structures) {
-              if (structures.isEmpty) {
-                return SliverFillRemaining(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: 0.06),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(LucideIcons.fileQuestion, size: 40, color: colors.primary.withValues(alpha: 0.5)),
-                        ),
-                        const Gap(16),
-                        Text('No fee structures set up yet', style: context.typography.h4),
-                        const Gap(8),
-                        Text(
-                          'Create a template for each grade to auto-assign fees to students.',
-                          style: context.typography.bodyMedium.copyWith(color: colors.textSecondary),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              return SliverPadding(
-                padding: const EdgeInsets.all(24),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final structure = structures[index];
-                      return _FeeStructureCard(
-                        structure: structure,
-                        onDelete: () => _deleteStructure(structure),
-                        onEdit: () => _showEditStructureDialog(context, structure),
-                      );
-                    },
-                    childCount: structures.length,
-                  ),
-                ),
-              );
-            },
-            loading: () => const SliverFillRemaining(child: Center(child: CircularProgressIndicator())),
-            error: (err, stack) => SliverFillRemaining(child: Center(child: Text(friendlyErrorMessage(err)))),
+          AbmIconButton(
+            icon: LucideIcons.refreshCw,
+            tooltip: 'Refresh',
+            onTap: () => ref.read(feeStructureControllerProvider.notifier).refresh(),
           ),
         ],
       ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 0),
+                child: Align(alignment: Alignment.centerLeft, child: InstituteBannerChip()),
+              ),
+              Expanded(
+                child: asyncStructures.when(
+                  data: (structures) {
+                    if (structures.isEmpty) {
+                      return const AbmEmpty(
+                        icon: LucideIcons.fileQuestion,
+                        title: 'No fee structures set up yet',
+                        message: 'Create a template for each grade to auto-assign fees to students.',
+                      );
+                    }
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(AbmTokens.s16),
+                      itemCount: structures.length,
+                      itemBuilder: (context, index) {
+                        final structure = structures[index];
+                        return _FeeStructureCard(
+                          structure: structure,
+                          onDelete: () => _deleteStructure(structure),
+                          onEdit: () => _showEditStructureDialog(context, structure),
+                        );
+                      },
+                    );
+                  },
+                  loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+                  error: (err, stack) => AbmError(
+                    message: friendlyErrorMessage(err),
+                    onRetry: () => ref.read(feeStructureControllerProvider.notifier).refresh(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddStructureDialog(context),
-        backgroundColor: colors.primary,
-        icon: const Icon(LucideIcons.plus, color: Colors.white),
-        label: const Text('Add Template', style: TextStyle(color: Colors.white)),
+        backgroundColor: AbmTokens.brand,
+        foregroundColor: AbmTokens.onBrand,
+        elevation: 0,
+        highlightElevation: 0,
+        icon: const Icon(LucideIcons.plus),
+        label: Text('Add Template', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
       ),
     );
   }
@@ -145,16 +138,16 @@ class _FeeStructureSetupScreenState extends ConsumerState<FeeStructureSetupScree
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Delete'),
+        backgroundColor: AbmTokens.canvas,
+        shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+        title: Text('Confirm Delete', style: AbmType.title),
         content: Text(
           'Delete the fee template for "${structure.grade}"? This won\'t affect existing student fee records.',
+          style: AbmType.body,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx, false)),
+          AbmButton(label: 'Delete', kind: AbmButtonKind.text, danger: true, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -209,44 +202,32 @@ class _FeeStructureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 6)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: AbmTokens.hairline),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-          childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          tilePadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s4),
+          childrenPadding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s16),
           leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(LucideIcons.layoutList, color: colors.primary, size: 18),
+            padding: const EdgeInsets.all(AbmTokens.s8),
+            decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+            child: const Icon(LucideIcons.layoutList, color: AbmTokens.brand, size: 18),
           ),
-          title: Text(structure.grade, style: typography.h4),
+          title: Text(structure.grade, style: AbmType.section),
           subtitle: Text(
             'SAR ${structure.totalAmount.toStringAsFixed(0)} total • ${structure.lineItems.length} fee types${structure.hasTransport ? " • Includes transport" : ""}',
-            style: typography.bodySmall.copyWith(color: colors.textSecondary),
+            style: AbmType.secondary,
           ),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              decoration: BoxDecoration(
-                color: colors.background,
-                borderRadius: BorderRadius.circular(14),
-              ),
+              decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
               child: Column(
                 children: [
                   ...structure.lineItems.asMap().entries.map((entry) {
@@ -255,30 +236,28 @@ class _FeeStructureCard extends StatelessWidget {
                     return Column(
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
                           child: Row(
                             children: [
                               Container(
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.5),
+                                  color: AbmTokens.brand.withValues(alpha: 0.5),
                                   shape: BoxShape.circle,
                                 ),
                               ),
-                              const Gap(10),
+                              const Gap(AbmTokens.s8),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(item.title, style: typography.bodyMedium),
+                                    Text(item.title, style: AbmType.body),
                                     if (!item.title.toLowerCase().contains('admission'))
                                       Text(
                                         _monthsLabelFor(item.months),
-                                        style: typography.bodySmall.copyWith(
-                                          color: item.isRecurring
-                                              ? colors.textSecondary
-                                              : colors.primary,
+                                        style: AbmType.secondary.copyWith(
+                                          color: item.isRecurring ? AbmTokens.muted : AbmTokens.brand,
                                         ),
                                       ),
                                   ],
@@ -286,40 +265,35 @@ class _FeeStructureCard extends StatelessWidget {
                               ),
                               Text(
                                 'SAR ${item.amount.toStringAsFixed(0)}',
-                                style: typography.bodyMediumSemiBold.copyWith(color: colors.primary),
+                                style: AbmType.name.copyWith(color: AbmTokens.brand),
                               ),
                             ],
                           ),
                         ),
-                        if (!isLast) Divider(height: 1, color: colors.border, indent: 32),
+                        if (!isLast) const AbmHairline(indent: 32),
                       ],
                     );
                   }),
                 ],
               ),
             ),
-            const Gap(12),
+            const Gap(AbmTokens.s12),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                OutlinedButton.icon(
+                AbmButton(
+                  label: 'Edit',
+                  kind: AbmButtonKind.secondary,
+                  icon: LucideIcons.pencil,
                   onPressed: onEdit,
-                  icon: const Icon(LucideIcons.pencil, size: 14),
-                  label: const Text('Edit'),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
                 ),
-                const Gap(8),
-                TextButton.icon(
+                const Gap(AbmTokens.s8),
+                AbmButton(
+                  label: 'Delete',
+                  kind: AbmButtonKind.text,
+                  danger: true,
+                  icon: LucideIcons.trash2,
                   onPressed: onDelete,
-                  icon: const Icon(LucideIcons.trash2, color: Colors.red, size: 14),
-                  label: const Text('Delete', style: TextStyle(color: Colors.red)),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
                 ),
               ],
             ),
@@ -441,122 +415,126 @@ class _AddStructureDialogState extends ConsumerState<_AddStructureDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(_isEdit ? 'Edit Fee Structure' : 'Add Fee Structure'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Grade selector ──────────────────────────────────────
-            if (_isEdit)
-              // On edit, grade is locked — just show it as a read-only field
-              TextField(
-                controller: TextEditingController(text: widget.existing!.grade),
-                readOnly: true,
-                decoration: const InputDecoration(
-                  labelText: 'Grade / Classroom',
-                  suffixIcon: Icon(Icons.lock_outline, size: 16),
-                ),
-              )
-            else
-              // On add, load all classrooms and show as a dropdown
-              Consumer(
-                builder: (context, ref, _) {
-                  final classroomsAsync = ref.watch(classroomControllerProvider);
-                  final classroomNames = classroomsAsync.asData?.value
-                          .map((c) => c.name)
-                          .toList() ??
-                      [];
+      backgroundColor: AbmTokens.canvas,
+      shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+      title: Text(_isEdit ? 'Edit Fee Structure' : 'Add Fee Structure', style: AbmType.title),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Grade selector ──────────────────────────────────────
+              if (_isEdit)
+                // On edit, grade is locked — just show it as a read-only field
+                TextField(
+                  controller: TextEditingController(text: widget.existing!.grade),
+                  readOnly: true,
+                  style: AbmType.body,
+                  decoration: _abmFieldDecoration(
+                    label: 'Grade / Classroom',
+                    suffixIcon: const Icon(Icons.lock_outline, size: 16, color: AbmTokens.muted),
+                  ),
+                )
+              else
+                // On add, load all classrooms and show as a dropdown
+                Consumer(
+                  builder: (context, ref, _) {
+                    final classroomsAsync = ref.watch(classroomControllerProvider);
+                    final classroomNames = classroomsAsync.asData?.value
+                            .map((c) => c.name)
+                            .toList() ??
+                        [];
 
-                  // Build dropdown items: all classrooms + custom option
-                  final items = <DropdownMenuItem<String>>[
-                    ...classroomNames.map(
-                      (name) => DropdownMenuItem(
-                        value: name,
-                        child: Text(name),
-                      ),
-                    ),
-                    DropdownMenuItem(
-                      value: _customKey,
-                      child: Row(
-                        children: [
-                          Icon(LucideIcons.edit, size: 14),
-                          Gap(8),
-                          Text('Custom grade...'),
-                        ],
-                      ),
-                    ),
-                  ];
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        initialValue: (_selectedGrade != null &&
-                                (_selectedGrade == _customKey ||
-                                    classroomNames.contains(_selectedGrade)))
-                            ? _selectedGrade
-                            : null,
-                        decoration: InputDecoration(
-                          labelText: 'Grade / Classroom',
-                          hintText: classroomsAsync.isLoading
-                              ? 'Loading classrooms...'
-                              : 'Select a classroom',
+                    // Build dropdown items: all classrooms + custom option
+                    final items = <DropdownMenuItem<String>>[
+                      ...classroomNames.map(
+                        (name) => DropdownMenuItem(
+                          value: name,
+                          child: Text(name, style: AbmType.body),
                         ),
-                        items: items,
-                        onChanged: (val) => setState(() => _selectedGrade = val),
                       ),
-                      // Show custom text field when user picks "Custom grade..."
-                      if (_selectedGrade == _customKey) ...[
-                        const Gap(10),
-                        TextField(
-                          controller: _customGradeCtrl,
-                          autofocus: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Enter grade name',
-                            hintText: 'e.g., Grade 2A, Hifz 1',
+                      DropdownMenuItem(
+                        value: _customKey,
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.edit, size: 14, color: AbmTokens.muted),
+                            const Gap(AbmTokens.s8),
+                            Text('Custom grade...', style: AbmType.body),
+                          ],
+                        ),
+                      ),
+                    ];
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DropdownButtonFormField<String>(
+                          initialValue: (_selectedGrade != null &&
+                                  (_selectedGrade == _customKey ||
+                                      classroomNames.contains(_selectedGrade)))
+                              ? _selectedGrade
+                              : null,
+                          isExpanded: true,
+                          style: AbmType.body,
+                          decoration: _abmFieldDecoration(
+                            label: 'Grade / Classroom',
+                            hint: classroomsAsync.isLoading
+                                ? 'Loading classrooms...'
+                                : 'Select a classroom',
                           ),
+                          items: items,
+                          onChanged: (val) => setState(() => _selectedGrade = val),
                         ),
+                        // Show custom text field when user picks "Custom grade..."
+                        if (_selectedGrade == _customKey) ...[
+                          const Gap(AbmTokens.s12),
+                          TextField(
+                            controller: _customGradeCtrl,
+                            autofocus: true,
+                            style: AbmType.body,
+                            decoration: _abmFieldDecoration(
+                              label: 'Enter grade name',
+                              hint: 'e.g., Grade 2A, Hifz 1',
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  );
-                },
+                    );
+                  },
+                ),
+              const Gap(AbmTokens.s16),
+              Text('Fee Breakdown (SAR)', style: AbmType.section),
+              const Gap(AbmTokens.s4),
+              Text(
+                'Set “Billed in” months for term/one-off fees. Leave it on Every month for recurring fees — those are automatically skipped during vacation months.',
+                style: AbmType.secondary,
               ),
-            const Gap(16),
-            const Text('Fee Breakdown (SAR)', style: TextStyle(fontWeight: FontWeight.bold)),
-            const Gap(4),
-            Text(
-              'Set “Billed in” months for term/one-off fees. Leave it on Every month for recurring fees — those are automatically skipped during vacation months.',
-              style: context.typography.bodySmall.copyWith(color: context.colors.textSecondary),
-            ),
-            const Gap(12),
-            // Admission is one-time (charged once per student, ever) — no month picker.
-            _feeField(controller: _admissionFeeCtrl, label: 'Admission Fee (SAR)'),
-            const Gap(12),
-            _feeField(controller: _monthlyFeeCtrl, label: 'Monthly Tuition Fee (SAR)', monthKey: 'monthly'),
-            const Gap(12),
-            _feeField(controller: _sportsFeeCtrl, label: 'Sports Fee (SAR)', monthKey: 'sports'),
-            const Gap(12),
-            _feeField(controller: _artsFeeCtrl, label: 'Arts Fee (SAR)', monthKey: 'arts'),
-            const Gap(12),
-            _feeField(controller: _exam1FeeCtrl, label: 'Exam-1 Fee (SAR)', monthKey: 'exam1'),
-            const Gap(12),
-            _feeField(controller: _exam2FeeCtrl, label: 'Exam-2 Fee (SAR)', monthKey: 'exam2'),
-            const Gap(12),
-            _feeField(controller: _tourFeeCtrl, label: 'Tour Fee (SAR)', monthKey: 'tour'),
-          ],
+              const Gap(AbmTokens.s12),
+              // Admission is one-time (charged once per student, ever) — no month picker.
+              _feeField(controller: _admissionFeeCtrl, label: 'Admission Fee (SAR)'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _monthlyFeeCtrl, label: 'Monthly Tuition Fee (SAR)', monthKey: 'monthly'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _sportsFeeCtrl, label: 'Sports Fee (SAR)', monthKey: 'sports'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _artsFeeCtrl, label: 'Arts Fee (SAR)', monthKey: 'arts'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _exam1FeeCtrl, label: 'Exam-1 Fee (SAR)', monthKey: 'exam1'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _exam2FeeCtrl, label: 'Exam-2 Fee (SAR)', monthKey: 'exam2'),
+              const Gap(AbmTokens.s12),
+              _feeField(controller: _tourFeeCtrl, label: 'Tour Fee (SAR)', monthKey: 'tour'),
+            ],
+          ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(
+        AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(context)),
+        AbmButton(
+          label: _isSubmitting ? 'Saving…' : (_isEdit ? 'Update' : 'Save'),
           onPressed: _isSubmitting ? null : _submit,
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 18, height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_isEdit ? 'Update' : 'Save'),
         ),
       ],
     );
@@ -568,36 +546,34 @@ class _AddStructureDialogState extends ConsumerState<_AddStructureDialog> {
     required String label,
     String? monthKey,
   }) {
-    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
           controller: controller,
-          decoration: InputDecoration(labelText: label, hintText: '0'),
+          style: AbmType.body,
+          decoration: _abmFieldDecoration(label: label, hint: '0'),
           keyboardType: TextInputType.number,
         ),
         if (monthKey != null)
-          InkWell(
+          AbmPressable(
             onTap: () => _openMonthPicker(monthKey, label),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: AbmTokens.br8,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4, horizontal: 2),
               child: Row(
                 children: [
-                  Icon(LucideIcons.calendarDays, size: 14, color: colors.textSecondary),
-                  const Gap(6),
-                  Text('Billed in: ',
-                      style: context.typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  const Icon(LucideIcons.calendarDays, size: 14, color: AbmTokens.muted),
+                  const Gap(AbmTokens.s4),
+                  Text('Billed in: ', style: AbmType.secondary),
                   Expanded(
                     child: Text(
                       _monthsSummary(_months[monthKey]!),
-                      style: context.typography.bodySmall
-                          .copyWith(color: colors.primary, fontWeight: FontWeight.w600),
+                      style: AbmType.secondary.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  Icon(LucideIcons.chevronRight, size: 14, color: colors.textSecondary),
+                  const Icon(LucideIcons.chevronRight, size: 14, color: AbmTokens.muted),
                 ],
               ),
             ),
@@ -618,7 +594,9 @@ class _AddStructureDialogState extends ConsumerState<_AddStructureDialog> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Billed months — $label'),
+          backgroundColor: AbmTokens.canvas,
+          shape: const RoundedRectangleBorder(borderRadius: AbmTokens.br12),
+          title: Text('Billed months — $label', style: AbmType.section),
           content: SizedBox(
             width: 320,
             child: Column(
@@ -629,23 +607,22 @@ class _AddStructureDialogState extends ConsumerState<_AddStructureDialog> {
                   temp.isEmpty
                       ? 'Currently billed every month (skipped during vacation).'
                       : 'Billed only in the selected months.',
-                  style: context.typography.bodySmall
-                      .copyWith(color: context.colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
-                const Gap(12),
+                const Gap(AbmTokens.s12),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s8,
                   children: List.generate(12, (i) {
                     final m = i + 1;
-                    return FilterChip(
-                      label: Text(_monthAbbr[i]),
+                    return AbmChip(
+                      label: _monthAbbr[i],
                       selected: temp.contains(m),
-                      onSelected: (on) => setLocal(() {
-                        if (on) {
-                          temp.add(m);
-                        } else {
+                      onTap: () => setLocal(() {
+                        if (temp.contains(m)) {
                           temp.remove(m);
+                        } else {
+                          temp.add(m);
                         }
                       }),
                     );
@@ -655,15 +632,9 @@ class _AddStructureDialogState extends ConsumerState<_AddStructureDialog> {
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => setLocal(temp.clear),
-              child: const Text('Every month'),
-            ),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, temp),
-              child: const Text('Done'),
-            ),
+            AbmButton(label: 'Every month', kind: AbmButtonKind.text, onPressed: () => setLocal(temp.clear)),
+            AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+            AbmButton(label: 'Done', onPressed: () => Navigator.pop(ctx, temp)),
           ],
         ),
       ),
@@ -819,20 +790,26 @@ class _FeeTrackingDialogState extends ConsumerState<_FeeTrackingDialog> {
     }
   }
 
+  // Grey grouped-panel surface; brand-tinted when [highlight].
+  BoxDecoration _sectionBox({bool highlight = false}) => BoxDecoration(
+        color: highlight ? AbmTokens.brandSoft : AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
+        border: Border.all(color: highlight ? AbmTokens.brand.withValues(alpha: 0.35) : AbmTokens.hairline),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isMobile = context.isMobile;
     final dialogWidth = isMobile ? MediaQuery.sizeOf(context).width * 0.95 : 540.0;
     final maxDialogHeight = MediaQuery.sizeOf(context).height * 0.85;
 
     return Dialog(
-      backgroundColor: colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: AbmTokens.canvas,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
       clipBehavior: Clip.antiAlias,
       insetPadding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 12 : 24,
-        vertical: 24,
+        horizontal: isMobile ? AbmTokens.s12 : AbmTokens.s24,
+        vertical: AbmTokens.s24,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -842,48 +819,41 @@ class _FeeTrackingDialogState extends ConsumerState<_FeeTrackingDialog> {
         child: _loading
             ? const SizedBox(
                 height: 200,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
               )
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // ── Dialog Header ──────────────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 16, 16),
-                    decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.05),
-                      border: Border(bottom: BorderSide(color: colors.border.withValues(alpha: 0.7))),
+                    padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s12, AbmTokens.s16),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.fill,
+                      border: AbmTokens.hairBottom,
                     ),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(14),
+                          padding: const EdgeInsets.all(AbmTokens.s8),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brandSoft,
+                            borderRadius: AbmTokens.br8,
                           ),
-                          child: Icon(LucideIcons.slidersHorizontal, color: colors.primary, size: 20),
+                          child: const Icon(LucideIcons.slidersHorizontal, color: AbmTokens.brand, size: 20),
                         ),
-                        const Gap(14),
+                        const Gap(AbmTokens.s12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'Fee Rules & Sibling Discount',
-                                style: context.typography.h4.copyWith(fontSize: 18),
-                              ),
+                              Text('Fee Rules & Sibling Discount', style: AbmType.section),
                               const Gap(2),
-                              Text(
-                                'Tracking timeline, holidays & multi-child discounts',
-                                style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
-                              ),
+                              Text('Tracking timeline, holidays & multi-child discounts', style: AbmType.secondary),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(LucideIcons.x, size: 20),
-                          color: colors.textSecondary,
+                          icon: const Icon(LucideIcons.x, size: 20, color: AbmTokens.muted),
                           onPressed: () => Navigator.pop(context),
                           tooltip: 'Close',
                         ),
@@ -895,351 +865,18 @@ class _FeeTrackingDialogState extends ConsumerState<_FeeTrackingDialog> {
                   Flexible(
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                      padding: const EdgeInsets.all(AbmTokens.s16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. Fee Dues Start Month
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colors.background,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: colors.border.withValues(alpha: 0.6)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(LucideIcons.calendarCheck, size: 18, color: colors.primary),
-                                    const Gap(8),
-                                    Text('Track Fee Dues From', style: context.typography.bodyMediumSemiBold),
-                                  ],
-                                ),
-                                const Gap(4),
-                                Text(
-                                  'Dues and arrears are only calculated from this month onward.',
-                                  style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
-                                ),
-                                const Gap(12),
-                                InkWell(
-                                  onTap: () async {
-                                    final d = await _pickMonth(_startMonth ?? DateTime.now());
-                                    if (d != null) setState(() => _startMonth = DateTime(d.year, d.month, 1));
-                                  },
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                                    decoration: BoxDecoration(
-                                      color: colors.white,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: colors.border),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(6),
-                                          decoration: BoxDecoration(
-                                            color: colors.primary.withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Icon(LucideIcons.calendar, size: 16, color: colors.primary),
-                                        ),
-                                        const Gap(12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                _startMonth != null
-                                                    ? DateFormat('MMMM yyyy').format(_startMonth!)
-                                                    : 'Current Month (Default)',
-                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                              ),
-                                              Text(
-                                                _startMonth != null ? 'Custom start period' : 'Auto tracking from current month',
-                                                style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Icon(LucideIcons.chevronRight, size: 16, color: colors.textSecondary),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const Gap(16),
-
-                          // 2. Madrasa Holiday Periods (Fee Waiver)
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colors.background,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: colors.border.withValues(alpha: 0.6)),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(LucideIcons.calendarOff, size: 18, color: colors.primary),
-                                    const Gap(8),
-                                    Text('Madrasa Holiday Periods', style: context.typography.bodyMediumSemiBold),
-                                    const Spacer(),
-                                    if (_vacationPeriods.isNotEmpty)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: colors.primary.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(20),
-                                        ),
-                                        child: Text(
-                                          '${_vacationPeriods.length} ${_vacationPeriods.length == 1 ? 'period' : 'periods'}',
-                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.primary),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const Gap(4),
-                                Text(
-                                  'Madrasa closure periods where recurring monthly tuition fees are automatically waived.',
-                                  style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
-                                ),
-                                const Gap(12),
-                                if (_vacationPeriods.isEmpty)
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                                    decoration: BoxDecoration(
-                                      color: colors.white,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: colors.border.withValues(alpha: 0.6)),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        'No holiday periods set. Regular fees apply every month.',
-                                        style: TextStyle(fontSize: 12, color: colors.textSecondary),
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  Column(
-                                    children: _vacationPeriods.map((vp) {
-                                      final days = vp.to.difference(vp.from).inDays + 1;
-                                      return Container(
-                                        margin: const EdgeInsets.only(bottom: 8),
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: colors.white,
-                                          borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(color: colors.border.withValues(alpha: 0.6)),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Icon(LucideIcons.calendarDays, size: 16, color: colors.primary),
-                                            const Gap(10),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment: CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    '${DateFormat('MMM d, yyyy').format(vp.from)}  –  ${DateFormat('MMM d, yyyy').format(vp.to)}',
-                                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                                                  ),
-                                                  Text(
-                                                    '$days days fee waived',
-                                                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.red),
-                                              onPressed: () => setState(() => _vacationPeriods.remove(vp)),
-                                              tooltip: 'Delete holiday period',
-                                              visualDensity: VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }).toList(),
-                                  ),
-                                const Gap(6),
-                                OutlinedButton.icon(
-                                  icon: const Icon(LucideIcons.plus, size: 15),
-                                  label: const Text('Add Holiday Period'),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                  ),
-                                  onPressed: () async {
-                                    final range = await _pickDateRange();
-                                    if (range != null) {
-                                      setState(() => _vacationPeriods.add(VacationPeriod(
-                                        name: 'Vacation',
-                                        from: range.start,
-                                        to: range.end,
-                                      )));
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const Gap(16),
-
-                          // 3. Automatic Sibling Discount
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: _siblingEnabled ? colors.primary.withValues(alpha: 0.04) : colors.background,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: _siblingEnabled ? colors.primary.withValues(alpha: 0.35) : colors.border.withValues(alpha: 0.6),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.users,
-                                      size: 18,
-                                      color: _siblingEnabled ? colors.primary : colors.textSecondary,
-                                    ),
-                                    const Gap(8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text('Automatic Sibling Discount', style: context.typography.bodyMediumSemiBold),
-                                          const Gap(2),
-                                          Text(
-                                            'Auto-reduce tuition for a family\'s Nth child onward. (A student\'s manual discount always overrides this).',
-                                            style: context.typography.bodySmall.copyWith(color: colors.textSecondary),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Switch.adaptive(
-                                      value: _siblingEnabled,
-                                      activeThumbColor: colors.primary,
-                                      activeTrackColor: colors.primary.withValues(alpha: 0.35),
-                                      onChanged: (v) => setState(() => _siblingEnabled = v),
-                                    ),
-                                  ],
-                                ),
-                                if (_siblingEnabled) ...[
-                                  const Gap(14),
-                                  Container(
-                                    padding: const EdgeInsets.all(10),
-                                    decoration: BoxDecoration(
-                                      color: colors.white,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: colors.border.withValues(alpha: 0.5)),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(LucideIcons.info, size: 14, color: colors.primary),
-                                        const Gap(8),
-                                        Expanded(
-                                          child: Text(
-                                            'Students sharing the same Parent Iqama are ordered by age. Tuition will be reduced by this amount for the designated child and all younger siblings.',
-                                            style: TextStyle(fontSize: 11, color: colors.textSecondary, height: 1.3),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Gap(14),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('From Child #', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textPrimary)),
-                                            const Gap(6),
-                                            TextField(
-                                              controller: _siblingFromChildCtrl,
-                                              keyboardType: TextInputType.number,
-                                              decoration: InputDecoration(
-                                                prefixIcon: const Icon(LucideIcons.hash, size: 16),
-                                                hintText: '3',
-                                                helperText: 'e.g. 3 (3rd child onwards)',
-                                                isDense: true,
-                                                filled: true,
-                                                fillColor: colors.white,
-                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const Gap(14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('Discount Amount (SAR)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colors.textPrimary)),
-                                            const Gap(6),
-                                            TextField(
-                                              controller: _siblingAmountCtrl,
-                                              keyboardType: TextInputType.number,
-                                              decoration: InputDecoration(
-                                                prefixIcon: const Icon(LucideIcons.banknote, size: 16),
-                                                hintText: 'e.g. 35',
-                                                helperText: 'SAR off tuition monthly',
-                                                isDense: true,
-                                                filled: true,
-                                                fillColor: colors.white,
-                                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: colors.border)),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-
+                          _startMonthSection(),
+                          const Gap(AbmTokens.s16),
+                          _holidaySection(),
+                          const Gap(AbmTokens.s16),
+                          _siblingSection(),
                           if (_error != null) ...[
-                            const Gap(14),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF2F2),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFFCA5A5)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(LucideIcons.alertCircle, size: 16, color: Color(0xFFDC2626)),
-                                  const Gap(8),
-                                  Expanded(
-                                    child: Text(
-                                      _error!,
-                                      style: context.typography.bodySmall.copyWith(color: const Color(0xFFDC2626)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                            const Gap(AbmTokens.s12),
+                            _errorBox(_error!),
                           ],
                         ],
                       ),
@@ -1248,46 +885,336 @@ class _FeeTrackingDialogState extends ConsumerState<_FeeTrackingDialog> {
 
                   // ── Dialog Footer Actions ──────────────────────────────────
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: colors.white,
-                      border: Border(top: BorderSide(color: colors.border.withValues(alpha: 0.7))),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.canvas,
+                      border: AbmTokens.hairTop,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        TextButton(
+                        AbmButton(
+                          label: 'Cancel',
+                          kind: AbmButtonKind.text,
                           onPressed: _saving ? null : () => Navigator.pop(context),
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                          ),
-                          child: const Text('Cancel'),
                         ),
-                        const Gap(10),
-                        ElevatedButton.icon(
+                        const Gap(AbmTokens.s8),
+                        AbmButton(
+                          label: _saving ? 'Saving…' : 'Save Settings',
+                          icon: _saving ? null : LucideIcons.check,
                           onPressed: _saving ? null : _save,
-                          icon: _saving
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(LucideIcons.check, size: 16, color: Colors.white),
-                          label: Text(
-                            _saving ? 'Saving...' : 'Save Settings',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colors.primary,
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+
+  // 1. Fee Dues Start Month
+  Widget _startMonthSection() {
+    return Container(
+      padding: const EdgeInsets.all(AbmTokens.s16),
+      decoration: _sectionBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.calendarCheck, size: 18, color: AbmTokens.brand),
+              const Gap(AbmTokens.s8),
+              Text('Track Fee Dues From', style: AbmType.name),
+            ],
+          ),
+          const Gap(AbmTokens.s4),
+          Text(
+            'Dues and arrears are only calculated from this month onward.',
+            style: AbmType.secondary,
+          ),
+          const Gap(AbmTokens.s12),
+          AbmPressable(
+            onTap: () async {
+              final d = await _pickMonth(_startMonth ?? DateTime.now());
+              if (d != null) setState(() => _startMonth = DateTime(d.year, d.month, 1));
+            },
+            borderRadius: AbmTokens.br8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+              decoration: BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br8,
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AbmTokens.s4),
+                    decoration: const BoxDecoration(
+                      color: AbmTokens.brandSoft,
+                      borderRadius: AbmTokens.br8,
+                    ),
+                    child: const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.brand),
+                  ),
+                  const Gap(AbmTokens.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _startMonth != null
+                              ? DateFormat('MMMM yyyy').format(_startMonth!)
+                              : 'Current Month (Default)',
+                          style: AbmType.name,
+                        ),
+                        Text(
+                          _startMonth != null ? 'Custom start period' : 'Auto tracking from current month',
+                          style: AbmType.tiny,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(LucideIcons.chevronRight, size: 16, color: AbmTokens.muted),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 2. Madrasa Holiday Periods (Fee Waiver)
+  Widget _holidaySection() {
+    return Container(
+      padding: const EdgeInsets.all(AbmTokens.s16),
+      decoration: _sectionBox(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.calendarOff, size: 18, color: AbmTokens.brand),
+              const Gap(AbmTokens.s8),
+              Text('Madrasa Holiday Periods', style: AbmType.name),
+              const Spacer(),
+              if (_vacationPeriods.isNotEmpty)
+                AbmStatusPill(
+                  label: '${_vacationPeriods.length} ${_vacationPeriods.length == 1 ? 'period' : 'periods'}',
+                  color: AbmTokens.brand,
+                ),
+            ],
+          ),
+          const Gap(AbmTokens.s4),
+          Text(
+            'Madrasa closure periods where recurring monthly tuition fees are automatically waived.',
+            style: AbmType.secondary,
+          ),
+          const Gap(AbmTokens.s12),
+          if (_vacationPeriods.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: AbmTokens.s16, horizontal: AbmTokens.s12),
+              decoration: BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br8,
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              child: Center(
+                child: Text(
+                  'No holiday periods set. Regular fees apply every month.',
+                  style: AbmType.secondary,
+                ),
+              ),
+            )
+          else
+            Column(
+              children: _vacationPeriods.map((vp) {
+                final days = vp.to.difference(vp.from).inDays + 1;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: AbmTokens.s8),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                  decoration: BoxDecoration(
+                    color: AbmTokens.canvas,
+                    borderRadius: AbmTokens.br8,
+                    border: Border.all(color: AbmTokens.hairline),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(LucideIcons.calendarDays, size: 16, color: AbmTokens.brand),
+                      const Gap(AbmTokens.s8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${DateFormat('MMM d, yyyy').format(vp.from)}  –  ${DateFormat('MMM d, yyyy').format(vp.to)}',
+                              style: AbmType.name,
+                            ),
+                            Text('$days days fee waived', style: AbmType.tiny),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(LucideIcons.trash2, size: 16, color: AbmTokens.danger),
+                        onPressed: () => setState(() => _vacationPeriods.remove(vp)),
+                        tooltip: 'Delete holiday period',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          const Gap(AbmTokens.s8),
+          AbmButton(
+            label: 'Add Holiday Period',
+            kind: AbmButtonKind.secondary,
+            icon: LucideIcons.plus,
+            onPressed: () async {
+              final range = await _pickDateRange();
+              if (range != null) {
+                setState(() => _vacationPeriods.add(VacationPeriod(
+                      name: 'Vacation',
+                      from: range.start,
+                      to: range.end,
+                    )));
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. Automatic Sibling Discount
+  Widget _siblingSection() {
+    return Container(
+      padding: const EdgeInsets.all(AbmTokens.s16),
+      decoration: _sectionBox(highlight: _siblingEnabled),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                LucideIcons.users,
+                size: 18,
+                color: _siblingEnabled ? AbmTokens.brand : AbmTokens.muted,
+              ),
+              const Gap(AbmTokens.s8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Automatic Sibling Discount', style: AbmType.name),
+                    const Gap(2),
+                    Text(
+                      'Auto-reduce tuition for a family\'s Nth child onward. (A student\'s manual discount always overrides this).',
+                      style: AbmType.secondary,
+                    ),
+                  ],
+                ),
+              ),
+              Switch.adaptive(
+                value: _siblingEnabled,
+                activeThumbColor: AbmTokens.brand,
+                activeTrackColor: AbmTokens.brand.withValues(alpha: 0.35),
+                onChanged: (v) => setState(() => _siblingEnabled = v),
+              ),
+            ],
+          ),
+          if (_siblingEnabled) ...[
+            const Gap(AbmTokens.s12),
+            Container(
+              padding: const EdgeInsets.all(AbmTokens.s8),
+              decoration: BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: AbmTokens.br8,
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.info, size: 14, color: AbmTokens.brand),
+                  const Gap(AbmTokens.s8),
+                  Expanded(
+                    child: Text(
+                      'Students sharing the same Parent Iqama are ordered by age. Tuition will be reduced by this amount for the designated child and all younger siblings.',
+                      style: AbmType.tiny,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Gap(AbmTokens.s12),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('From Child #', style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+                      const Gap(AbmTokens.s4),
+                      TextField(
+                        controller: _siblingFromChildCtrl,
+                        keyboardType: TextInputType.number,
+                        style: AbmType.body,
+                        decoration: _abmFieldDecoration(
+                          prefixIcon: LucideIcons.hash,
+                          hint: '3',
+                          helperText: 'e.g. 3 (3rd child onwards)',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Gap(AbmTokens.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Discount Amount (SAR)', style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+                      const Gap(AbmTokens.s4),
+                      TextField(
+                        controller: _siblingAmountCtrl,
+                        keyboardType: TextInputType.number,
+                        style: AbmType.body,
+                        decoration: _abmFieldDecoration(
+                          prefixIcon: LucideIcons.banknote,
+                          hint: 'e.g. 35',
+                          helperText: 'SAR off tuition monthly',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _errorBox(String message) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      decoration: BoxDecoration(
+        color: AbmTokens.dangerSoft,
+        borderRadius: AbmTokens.br8,
+        border: Border.all(color: AbmTokens.danger.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(LucideIcons.alertCircle, size: 16, color: AbmTokens.danger),
+          const Gap(AbmTokens.s8),
+          Expanded(
+            child: Text(message, style: AbmType.secondary.copyWith(color: AbmTokens.danger)),
+          ),
+        ],
       ),
     );
   }

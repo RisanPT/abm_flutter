@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
@@ -12,12 +12,12 @@ import 'package:abm_madrasa/features/accounts/presentation/widgets/charge_dialog
 import 'package:abm_madrasa/features/accounts/domain/account_models.dart';
 import 'package:abm_madrasa/features/accounts/presentation/finance_controller.dart';
 import 'package:abm_madrasa/features/students/presentation/classroom_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
@@ -142,7 +142,6 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final dirAsync = ref.watch(accountsDirectoryProvider(_query, _classroomFilter, _statusFilter));
     final classOptions = ref.watch(classroomControllerProvider).maybeWhen(
           data: (classes) => ['All', ...classes.map((c) => c.name)],
@@ -152,14 +151,16 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         ref.read(accountsDirectoryProvider(_query, _classroomFilter, _statusFilter).notifier).goToPage(p);
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       floatingActionButton: (context.isMobile && _selectedStudentId != null)
           ? null
           : FloatingActionButton.extended(
               heroTag: 'chargeClass',
+              backgroundColor: AbmTokens.brand,
+              foregroundColor: AbmTokens.onBrand,
               onPressed: () => _openClassCharge(classOptions),
               icon: const Icon(LucideIcons.layers, size: 18),
-              label: const Text('Charge Class'),
+              label: Text('Charge Class', style: AbmType.name.copyWith(color: AbmTokens.onBrand)),
             ),
       body: dirAsync.when(
         data: (dir) {
@@ -197,7 +198,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
           return Row(
             children: [
               SizedBox(
-                width: 380,
+                width: AbmTokens.sidebar + 140,
                 child: _Sidebar(
                   summaries: items,
                   total: dir.total,
@@ -230,8 +231,11 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => AbmErrorView(
+        loading: () => const Padding(
+          padding: EdgeInsets.only(top: AbmTokens.s16),
+          child: AbmListSkeleton(rows: 8),
+        ),
+        error: (err, _) => AbmError(
           message: friendlyErrorMessage(err),
           onRetry: () =>
               ref.invalidate(accountsDirectoryProvider(_query, _classroomFilter, _statusFilter)),
@@ -427,13 +431,10 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
       decoration: BoxDecoration(
-        color: colors.white,
-        border: isMobileFullPage ? null : Border(right: BorderSide(color: colors.border)),
+        color: AbmTokens.canvas,
+        border: isMobileFullPage ? null : const Border(right: AbmTokens.hairSide),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,17 +442,14 @@ class _Sidebar extends StatelessWidget {
           // Header
           Container(
             padding: EdgeInsets.fromLTRB(
-              20,
-              isMobileFullPage ? MediaQuery.of(context).padding.top + 10 : 24,
-              20,
-              16,
+              AbmTokens.s16,
+              isMobileFullPage ? MediaQuery.of(context).padding.top + AbmTokens.s12 : AbmTokens.s24,
+              AbmTokens.s16,
+              AbmTokens.s12,
             ),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.primary, colors.primary.withValues(alpha: 0.85)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+            decoration: const BoxDecoration(
+              color: AbmTokens.canvas,
+              border: AbmTokens.hairBottom,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -463,35 +461,13 @@ class _Sidebar extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Fee Collection',
-                          style: typography.h3.copyWith(
-                            color: Colors.white,
-                            fontSize: isMobileFullPage ? 20 : null,
-                          ),
-                        ),
-                      ),
+                      Expanded(child: Text('Fee Collection', style: AbmType.title)),
                       // Collect for a whole family (siblings) in one receipt.
-                      Material(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          onTap: () => context.push(RouteNames.familyFees),
-                          borderRadius: BorderRadius.circular(999),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.users, size: 14, color: Colors.white),
-                                const Gap(5),
-                                Text('Families',
-                                    style: typography.bodySmallSemiBold.copyWith(color: Colors.white, fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                        ),
+                      AbmButton(
+                        label: 'Families',
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.users,
+                        onPressed: () => context.push(RouteNames.familyFees),
                       ),
                     ],
                   ),
@@ -499,48 +475,48 @@ class _Sidebar extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.only(
                     left: isMobileFullPage ? 48 : 0,
-                    top: 4,
+                    top: AbmTokens.s4,
                   ),
                   child: Text(
                     '$total students${totalPages > 1 ? ' • page $page of $totalPages' : ''}',
-                    style: typography.bodySmall.copyWith(color: Colors.white70),
+                    style: AbmType.secondary,
                   ),
                 ),
-                const Gap(14),
+                const SizedBox(height: AbmTokens.s12),
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: searchController,
                   builder: (context, val, _) => TextField(
                     controller: searchController,
                     textInputAction: TextInputAction.search,
                     onSubmitted: onQuerySubmitted,
-                    style: typography.bodyMedium.copyWith(color: Colors.white),
+                    style: AbmType.body,
                     decoration: InputDecoration(
                       hintText: 'Type name/ID & press Enter...',
-                      hintStyle: typography.bodySmall.copyWith(color: Colors.white60),
-                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: Colors.white70),
+                      hintStyle: AbmType.secondary,
+                      prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
                       suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (val.text.isNotEmpty)
                             IconButton(
-                              icon: const Icon(LucideIcons.x, size: 16, color: Colors.white70),
+                              icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
                               tooltip: 'Clear search',
                               onPressed: onClearSearch,
                             ),
                           IconButton(
-                            icon: const Icon(LucideIcons.cornerDownLeft, size: 16, color: Colors.white),
+                            icon: const Icon(LucideIcons.cornerDownLeft, size: 16, color: AbmTokens.brand),
                             tooltip: 'Search (Enter)',
                             onPressed: () => onQuerySubmitted(searchController.text),
                           ),
                         ],
                       ),
                       filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.15),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                      fillColor: AbmTokens.fill,
+                      border: const OutlineInputBorder(
+                        borderRadius: AbmTokens.br8,
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      contentPadding: const EdgeInsets.symmetric(vertical: AbmTokens.s12),
                     ),
                   ),
                 ),
@@ -549,108 +525,50 @@ class _Sidebar extends StatelessWidget {
           ),
 
           // Classroom filter chips
-          if (classrooms.length > 1)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: colors.background,
-                border: Border(bottom: BorderSide(color: colors.border)),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: classrooms.map((cls) {
-                    final isSelected = cls == classroomFilter;
-                    return GestureDetector(
-                      onTap: () => onClassroomChanged(cls),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        margin: const EdgeInsets.only(right: 8),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected ? colors.primary : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: isSelected ? colors.primary : colors.border,
-                          ),
-                        ),
-                        child: Text(
-                          cls,
-                          style: typography.bodySmallSemiBold.copyWith(
-                            color: isSelected ? Colors.white : colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
+          if (classrooms.length > 1) ...[
+            const SizedBox(height: AbmTokens.s8),
+            AbmFilterChips(
+              labels: classrooms,
+              selected: classroomFilter,
+              onSelected: onClassroomChanged,
             ),
+            const SizedBox(height: AbmTokens.s8),
+            const AbmHairline(),
+          ],
 
           // Fee-status filter (All / owes money / fully paid)
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            decoration: BoxDecoration(
-              color: colors.background,
-              border: Border(bottom: BorderSide(color: colors.border)),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s12),
             child: Row(
               children: [
-                Text('Fees',
-                    style: typography.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-                const Gap(10),
+                Text('Fees', style: AbmType.tiny),
+                const SizedBox(width: AbmTokens.s12),
                 ...const [
                   ('All', 'all'),
                   ('Pending', 'pending'),
                   ('Paid', 'paid'),
                 ].map((opt) {
-                  final isSelected = statusFilter == opt.$2;
-                  final accent = opt.$2 == 'pending'
-                      ? Colors.red.shade600
-                      : opt.$2 == 'paid'
-                          ? Colors.green.shade600
-                          : colors.primary;
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: GestureDetector(
+                    padding: const EdgeInsets.only(right: AbmTokens.s8),
+                    child: AbmChip(
+                      label: opt.$1,
+                      selected: statusFilter == opt.$2,
                       onTap: () => onStatusChanged(opt.$2),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isSelected ? accent : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: isSelected ? accent : colors.border),
-                        ),
-                        child: Text(
-                          opt.$1,
-                          style: typography.bodySmallSemiBold.copyWith(
-                            color: isSelected ? Colors.white : colors.textSecondary,
-                          ),
-                        ),
-                      ),
                     ),
                   );
                 }),
               ],
             ),
           ),
+          const AbmHairline(),
 
           // Student list
           Expanded(
             child: summaries.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.searchX, size: 36, color: colors.textSecondary.withValues(alpha: 0.4)),
-                        const Gap(12),
-                        Text('No students found', style: typography.bodyMedium.copyWith(color: colors.textSecondary)),
-                      ],
-                    ),
-                  )
+                ? const AbmEmpty(icon: LucideIcons.searchX, title: 'No students found')
                 : ListView.builder(
-                    padding: EdgeInsets.fromLTRB(12, 12, 12, isMobileFullPage && totalPages <= 1 ? 96 : 12),
+                    padding: EdgeInsets.fromLTRB(AbmTokens.s12, AbmTokens.s12, AbmTokens.s12,
+                        isMobileFullPage && totalPages <= 1 ? AbmTokens.s32 * 3 : AbmTokens.s12),
                     itemCount: summaries.length,
                     itemBuilder: (context, index) {
                       final s = summaries[index];
@@ -665,8 +583,9 @@ class _Sidebar extends StatelessWidget {
           ),
           if (totalPages > 1)
             Padding(
-              padding: EdgeInsets.fromLTRB(12, 0, 12, isMobileFullPage ? 96 : 12),
-              child: AbmPaginationBar(
+              padding: EdgeInsets.fromLTRB(AbmTokens.s12, 0, AbmTokens.s12,
+                  isMobileFullPage ? AbmTokens.s32 * 3 : AbmTokens.s12),
+              child: _PaginationBar(
                 page: page,
                 totalPages: totalPages,
                 total: total,
@@ -674,6 +593,63 @@ class _Sidebar extends StatelessWidget {
                 onPage: onPage,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Token-styled page control: ‹‹ ‹  Page X of Y  › ›› (1-based). Buttons
+/// disable at the bounds and while [loading].
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.page,
+    required this.totalPages,
+    required this.total,
+    required this.onPage,
+    this.loading = false,
+  });
+
+  final int page;
+  final int totalPages;
+  final int total;
+  final ValueChanged<int> onPage;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPrev = page > 1 && !loading;
+    final canNext = page < totalPages && !loading;
+
+    Widget btn(IconData icon, bool enabled, int target, String tip) => IconButton(
+          icon: Icon(icon, size: 20),
+          tooltip: tip,
+          color: AbmTokens.brand,
+          disabledColor: AbmTokens.muted.withValues(alpha: 0.35),
+          onPressed: enabled ? () => onPage(target) : null,
+          visualDensity: VisualDensity.compact,
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
+      decoration: BoxDecoration(
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
+          btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+            child: loading
+                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text('Page $page of ${totalPages < 1 ? 1 : totalPages}', style: AbmType.name),
+          ),
+          btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
+          btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),
         ],
       ),
     );
@@ -692,98 +668,70 @@ class _StudentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final statusColor = summary.status == 'Paid'
-        ? Colors.green.shade600
+        ? AbmTokens.success
         : summary.status == 'Partially Paid'
-            ? Colors.orange.shade700
-            : Colors.red.shade600;
+            ? AbmTokens.warning
+            : AbmTokens.danger;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: isSelected ? colors.primary.withValues(alpha: 0.08) : colors.background,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isSelected ? colors.primary.withValues(alpha: 0.3) : colors.border,
-                width: isSelected ? 1.5 : 1,
+      padding: const EdgeInsets.only(bottom: AbmTokens.s8),
+      child: AbmPressable(
+        onTap: onTap,
+        semanticLabel: summary.fullName,
+        child: Container(
+          padding: const EdgeInsets.all(AbmTokens.s12),
+          decoration: BoxDecoration(
+            color: isSelected ? AbmTokens.brandSoft : AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: isSelected ? AbmTokens.brand : AbmTokens.hairline),
+          ),
+          child: Row(
+            children: [
+              AbmAvatar(
+                name: summary.fullName,
+                photoUrl: summary.photoUrl,
+                radius: 22,
+                tint: statusColor,
+                ring: summary.status != 'Paid',
               ),
-            ),
-            child: Row(
-              children: [
-                // Avatar
-                Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: statusColor.withValues(alpha: 0.12),
-                      backgroundImage: summary.photoUrl != null && summary.photoUrl!.isNotEmpty
-                          ? NetworkImage(summary.photoUrl!)
-                          : null,
-                      child: summary.photoUrl == null || summary.photoUrl!.isEmpty
-                          ? Text(
-                              summary.fullName[0].toUpperCase(),
-                              style: typography.bodyMediumSemiBold.copyWith(color: statusColor),
-                            )
-                          : null,
-                    ),
-                    if (summary.status != 'Paid')
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: statusColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const Gap(12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        summary.fullName,
-                        style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        '${summary.classroom} • ${summary.admissionNumber}',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              const SizedBox(width: AbmTokens.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _sar(summary.balance),
-                      style: typography.bodySmallSemiBold.copyWith(
-                        color: summary.status == 'Paid' ? Colors.green.shade600 : statusColor,
-                      ),
+                      summary.fullName,
+                      style: AbmType.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const Gap(2),
-                    _StatusBadge(status: summary.status),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${summary.classroom} • ${summary.admissionNumber}',
+                      style: AbmType.secondary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AbmTokens.s8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    _sar(summary.balance),
+                    style: AbmType.secondary.copyWith(
+                      color: summary.status == 'Paid' ? AbmTokens.success : statusColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AbmTokens.s4),
+                  _StatusBadge(status: summary.status),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -796,29 +744,10 @@ class _StudentTile extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.06),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(LucideIcons.wallet, size: 48, color: colors.primary.withValues(alpha: 0.5)),
-          ),
-          const Gap(20),
-          Text('Select a student', style: context.typography.h4.copyWith(color: colors.textPrimary)),
-          const Gap(8),
-          Text(
-            'Choose a student from the list to manage their fee collection',
-            style: context.typography.bodyMedium.copyWith(color: colors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+    return const AbmEmpty(
+      icon: LucideIcons.wallet,
+      title: 'Select a student',
+      message: 'Choose a student from the list to manage their fee collection',
     );
   }
 }
@@ -862,103 +791,101 @@ class _AccountDetailsPanelState extends ConsumerState<_AccountDetailsPanel> {
         }
         return _buildContent(context, details);
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(child: Text(friendlyErrorMessage(err))),
+      loading: () => const Padding(
+        padding: EdgeInsets.only(top: AbmTokens.s16),
+        child: AbmListSkeleton(rows: 6),
+      ),
+      error: (err, _) => AbmError(message: friendlyErrorMessage(err)),
     );
   }
 
   Widget _buildContent(BuildContext context, StudentAccountDetails details) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     final topPadding = context.isMobile
-        ? MediaQuery.of(context).padding.top + 10
-        : 32.0;
-    final bottomPadding = context.isMobile ? 100.0 : 32.0;
+        ? MediaQuery.of(context).padding.top + AbmTokens.s12
+        : AbmTokens.s32;
+    final bottomPadding = context.isMobile ? AbmTokens.s32 * 3 : AbmTokens.s32;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        context.isMobile ? 16 : 32,
+        context.isMobile ? AbmTokens.s16 : AbmTokens.s32,
         topPadding,
-        context.isMobile ? 16 : 32,
+        context.isMobile ? AbmTokens.s16 : AbmTokens.s32,
         bottomPadding,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header row
-          Row(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (context.isMobile) ...[
-                const SizedBox(width: 48),
-                IconButton(
-                  icon: const Icon(LucideIcons.arrowLeft),
-                  tooltip: 'Back to student list',
-                  onPressed: widget.onBack,
-                ),
-                const Gap(4),
-              ],
-              Expanded(
-                child: Column(
+              // Header row
+              Row(
+                children: [
+                  if (context.isMobile) ...[
+                    const SizedBox(width: 48),
+                    AbmIconButton(
+                      icon: LucideIcons.arrowLeft,
+                      tooltip: 'Back to student list',
+                      onTap: widget.onBack,
+                    ),
+                    const SizedBox(width: AbmTokens.s4),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Fee Collection', style: AbmType.title),
+                        Text('Current month: ${details.monthLabel}', style: AbmType.secondary),
+                      ],
+                    ),
+                  ),
+                  if (context.isMobile) const SizedBox(width: 96),
+                ],
+              ),
+              const SizedBox(height: AbmTokens.s24),
+
+              // Student header card
+              _StudentHeaderCard(details: details),
+              const SizedBox(height: AbmTokens.s24),
+
+              if (context.isMobile)
+                Column(
+                  children: [
+                    _FeeBreakdownCard(
+                      details: details,
+                      amountController: _amountController,
+                      processingPayment: widget.processingPayment,
+                      onProcessPayment: widget.onProcessPayment,
+                    ),
+                    const SizedBox(height: AbmTokens.s16),
+                    _PaymentHistoryCard(details: details),
+                  ],
+                )
+              else
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Fee Collection',
-                      style: typography.h2.copyWith(
-                        color: colors.primary,
-                        fontSize: context.isMobile ? 20 : null,
+                    Expanded(
+                      flex: 55,
+                      child: _FeeBreakdownCard(
+                        details: details,
+                        amountController: _amountController,
+                        processingPayment: widget.processingPayment,
+                        onProcessPayment: widget.onProcessPayment,
                       ),
                     ),
-                    Text('Current month: ${details.monthLabel}',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                    const SizedBox(width: AbmTokens.s24),
+                    Expanded(
+                      flex: 45,
+                      child: _PaymentHistoryCard(details: details),
+                    ),
                   ],
                 ),
-              ),
-              if (context.isMobile) const SizedBox(width: 96),
+              const SizedBox(height: AbmTokens.s24),
+              _LedgerCard(studentId: widget.studentId),
             ],
           ),
-          const Gap(20),
-
-          // Student header card
-          _StudentHeaderCard(details: details),
-          const Gap(20),
-
-          if (context.isMobile)
-            Column(
-              children: [
-                _FeeBreakdownCard(
-                  details: details,
-                  amountController: _amountController,
-                  processingPayment: widget.processingPayment,
-                  onProcessPayment: widget.onProcessPayment,
-                ),
-                const Gap(16),
-                _PaymentHistoryCard(details: details),
-              ],
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 55,
-                  child: _FeeBreakdownCard(
-                    details: details,
-                    amountController: _amountController,
-                    processingPayment: widget.processingPayment,
-                    onProcessPayment: widget.onProcessPayment,
-                  ),
-                ),
-                const Gap(20),
-                Expanded(
-                  flex: 45,
-                  child: _PaymentHistoryCard(details: details),
-                ),
-              ],
-            ),
-          const Gap(20),
-          _LedgerCard(studentId: widget.studentId),
-        ],
+        ),
       ),
     );
   }
@@ -1018,7 +945,7 @@ class _StudentHeaderCard extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 'Updates this student\'s monthly rate and recalculates untouched Pending bills.',
-                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: Colors.grey.shade600),
+                style: Theme.of(ctx).textTheme.bodySmall?.copyWith(color: AbmTokens.muted),
               ),
             ],
           ),
@@ -1066,71 +993,49 @@ class _StudentHeaderCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final s = details.summary;
     final isPaid = details.status == 'Paid';
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 32,
-            backgroundColor: colors.primary.withValues(alpha: 0.1),
-            backgroundImage: s.photoUrl != null && s.photoUrl!.isNotEmpty
-                ? NetworkImage(s.photoUrl!)
-                : null,
-            child: s.photoUrl == null || s.photoUrl!.isEmpty
-                ? Text(
-                    s.fullName[0].toUpperCase(),
-                    style: typography.h3.copyWith(color: colors.primary),
-                  )
-                : null,
-          ),
-          const Gap(16),
+          AbmAvatar(name: s.fullName, photoUrl: s.photoUrl, radius: 32),
+          const SizedBox(width: AbmTokens.s16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.fullName, style: typography.h3.copyWith(color: colors.textPrimary)),
-                const Gap(2),
+                Text(s.fullName, style: AbmType.title),
+                const SizedBox(height: 2),
                 Text(
                   '${s.admissionNumber} • ${s.classroom}',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
                 Text(
                   'Guardian: ${s.guardianName}',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
                 if (s.effectiveDiscount > 0 || s.hasConcession) ...[
-                  const Gap(4),
+                  const SizedBox(height: AbmTokens.s4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.teal.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
+                      color: AbmTokens.successSoft,
+                      borderRadius: AbmTokens.br8,
                     ),
                     child: Text(
                       s.effectiveDiscount > 0
                           ? 'Discount active: ${_sar(s.effectiveDiscount)}/mo'
                           : '50% Tuition Concession active',
-                      style: typography.bodySmall.copyWith(
-                        color: Colors.teal.shade800,
+                      style: AbmType.tiny.copyWith(
+                        color: AbmTokens.success,
                         fontWeight: FontWeight.w600,
-                        fontSize: 11,
                       ),
                     ),
                   ),
@@ -1142,30 +1047,27 @@ class _StudentHeaderCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               _StatusBadge(status: details.status),
-              const Gap(6),
+              const SizedBox(height: AbmTokens.s8),
               if (!isPaid)
                 Text(
                   'Balance: ${_sar(details.balance)}',
-                  style: typography.bodySmallSemiBold.copyWith(color: Colors.red.shade600),
+                  style: AbmType.secondary.copyWith(color: AbmTokens.danger, fontWeight: FontWeight.w600),
                 )
               else
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(LucideIcons.checkCircle2, size: 14, color: Colors.green.shade600),
-                    const Gap(4),
-                    Text('Cleared', style: typography.bodySmall.copyWith(color: Colors.green.shade600)),
+                    const Icon(LucideIcons.checkCircle2, size: 14, color: AbmTokens.success),
+                    const SizedBox(width: AbmTokens.s4),
+                    Text('Cleared', style: AbmType.secondary.copyWith(color: AbmTokens.success)),
                   ],
                 ),
-              const Gap(6),
-              TextButton.icon(
+              const SizedBox(height: AbmTokens.s4),
+              AbmButton(
+                label: 'Edit Fee / Discount',
+                kind: AbmButtonKind.text,
+                icon: LucideIcons.pencil,
                 onPressed: () => _openEditDiscountDialog(context, ref),
-                icon: const Icon(LucideIcons.pencil, size: 13),
-                label: const Text('Edit Fee / Discount', style: TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                ),
               ),
             ],
           ),
@@ -1392,7 +1294,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade600),
+            style: ElevatedButton.styleFrom(backgroundColor: AbmTokens.danger, foregroundColor: AbmTokens.onBrand),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Remove'),
           ),
@@ -1416,7 +1318,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
   }
 
   Widget _lineItemMenu(int index, AccountLineItem item) => PopupMenuButton<String>(
-        icon: Icon(LucideIcons.moreVertical, size: 16, color: context.colors.textSecondary),
+        icon: const Icon(LucideIcons.moreVertical, size: 16, color: AbmTokens.muted),
         padding: EdgeInsets.zero,
         tooltip: 'Edit fee',
         onSelected: (v) {
@@ -1445,17 +1347,15 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
 
   // #3 — the breakup change log so the admin can cross-verify the total.
   Widget _feeHistorySection(StudentAccountDetails details) {
-    final colors = context.colors;
-    final typography = context.typography;
-    Color badge(String a) => a == 'add' ? Colors.green : (a == 'remove' ? Colors.red : Colors.orange);
+    Color badge(String a) => a == 'add' ? AbmTokens.success : (a == 'remove' ? AbmTokens.danger : AbmTokens.warning);
     return Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
         tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 6),
-        leading: Icon(LucideIcons.history, size: 16, color: colors.textSecondary),
+        childrenPadding: const EdgeInsets.only(bottom: AbmTokens.s4),
+        leading: const Icon(LucideIcons.history, size: 16, color: AbmTokens.muted),
         title: Text('Fee breakup history (${details.feeHistory.length})',
-            style: typography.bodySmall.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600)),
+            style: AbmType.secondary.copyWith(fontWeight: FontWeight.w600)),
         children: [
           for (final h in details.feeHistory.reversed)
             Padding(
@@ -1469,18 +1369,18 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                     height: 8,
                     decoration: BoxDecoration(color: badge(h.action), shape: BoxShape.circle),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_historyLine(h), style: typography.bodySmall.copyWith(color: colors.textPrimary)),
+                        Text(_historyLine(h), style: AbmType.secondary.copyWith(color: AbmTokens.ink)),
                         Text(
                           [
                             if (h.by.isNotEmpty) 'by ${h.by}',
                             if (h.at != null) DateFormat('dd MMM yyyy, hh:mm a').format(h.at!.toLocal()),
                           ].join(' · '),
-                          style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 10),
+                          style: AbmType.tiny,
                         ),
                       ],
                     ),
@@ -1635,32 +1535,10 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
   }
 
   Widget _presetChip({required String label, required int count, required bool active}) {
-    final colors = context.colors;
-    return InkWell(
+    return AbmChip(
+      label: label,
+      selected: active,
       onTap: () => _applyPreset(count),
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: active ? colors.primary : colors.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: active ? colors.primary : colors.primary.withValues(alpha: 0.25),
-          ),
-          boxShadow: active
-              ? [BoxShadow(color: colors.primary.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 2))]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: active ? Colors.white : colors.primary,
-            fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-            fontSize: 12,
-          ),
-        ),
-      ),
     );
   }
 
@@ -1670,71 +1548,62 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
     final amountController = widget.amountController;
     final processingPayment = widget.processingPayment;
     final onProcessPayment = widget.onProcessPayment;
-    final colors = context.colors;
-    final typography = context.typography;
     final isPaid = _isFullyPaid;
     final totalDue = _totalCalculatedDue();
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20, offset: const Offset(0, 8)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Card header
           Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.04),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(23)),
-              border: Border(bottom: BorderSide(color: colors.border)),
+            padding: const EdgeInsets.all(AbmTokens.s16),
+            decoration: const BoxDecoration(
+              color: AbmTokens.fill,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r12)),
+              border: AbmTokens.hairBottom,
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.all(AbmTokens.s8),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
-                  child: Icon(LucideIcons.fileText, color: colors.primary, size: 20),
+                  child: const Icon(LucideIcons.fileText, color: AbmTokens.brand, size: 20),
                 ),
-                const Gap(12),
+                const SizedBox(width: AbmTokens.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Fee Collection', style: typography.h4.copyWith(color: colors.textPrimary)),
+                      Text('Fee Collection', style: AbmType.section),
                       Text(
                         _selectedMonths.length > 1
                             ? '${_selectedMonths.length} Months (${_selectedMonths.first} – ${_selectedMonths.last})'
                             : details.monthLabel,
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: AbmType.secondary,
                       ),
                     ],
                   ),
                 ),
                 if (details.receiptNumber != null && _selectedMonths.length == 1 && details.status == 'Paid')
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
                     decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
+                      color: AbmTokens.successSoft,
+                      borderRadius: AbmTokens.br8,
+                      border: Border.all(color: AbmTokens.success.withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       '#${details.receiptNumber}',
-                      style: const TextStyle(
-                        color: Color(0xFF2E7D32),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: AbmType.tiny.copyWith(color: AbmTokens.success, fontWeight: FontWeight.w700),
                     ),
                   ),
               ],
@@ -1743,45 +1612,41 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
 
           // Duration Presets Section
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.calendarRange, size: 16, color: colors.primary),
-                    const Gap(8),
+                    const Icon(LucideIcons.calendarRange, size: 16, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s8),
                     Text(
                       'PAYMENT DURATION',
-                      style: typography.bodySmallSemiBold.copyWith(
-                        color: colors.primary,
+                      style: AbmType.tiny.copyWith(
+                        color: AbmTokens.brand,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
-                        fontSize: 11,
                       ),
                     ),
                     const Spacer(),
                     if (_selectedMonths.length > 1)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: colors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.brandSoft,
+                          borderRadius: AbmTokens.brFull,
                         ),
                         child: Text(
                           '${_selectedMonths.length} Months Selected',
-                          style: TextStyle(
-                            color: colors.primary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
                         ),
                       ),
                   ],
                 ),
-                const Gap(10),
+                const SizedBox(height: AbmTokens.s8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s8,
                   children: [
                     _presetChip(label: '1 Month', count: 1, active: _preset == '1'),
                     _presetChip(label: '2 Months', count: 2, active: _preset == '2'),
@@ -1795,7 +1660,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
 
           // Month Selection Chips with Left/Right Scroll Controls & Mouse Drag Support
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1803,28 +1668,32 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                   children: [
                     Text(
                       'Select / Toggle Months',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
+                      style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600),
                     ),
-                    const Gap(8),
-                    Text(
-                      '·  arrears ← | → upcoming',
-                      style: typography.caption.copyWith(color: colors.textSecondary.withValues(alpha: 0.7), fontSize: 10),
+                    const SizedBox(width: AbmTokens.s8),
+                    Flexible(
+                      child: Text(
+                        '·  arrears ← | → upcoming',
+                        style: AbmType.tiny,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const Spacer(),
                     // Quick jump to current month button
-                    InkWell(
+                    AbmPressable(
                       onTap: _centerCurrentMonth,
-                      borderRadius: BorderRadius.circular(6),
+                      semanticLabel: 'Current Month',
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: 2),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.calendar, size: 12, color: colors.primary),
-                            const Gap(4),
+                            const Icon(LucideIcons.calendar, size: 12, color: AbmTokens.brand),
+                            const SizedBox(width: AbmTokens.s4),
                             Text(
                               'Current Month',
-                              style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.w600, fontSize: 11),
+                              style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -1832,7 +1701,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                     ),
                   ],
                 ),
-                const Gap(8),
+                const SizedBox(height: AbmTokens.s8),
                 Row(
                   children: [
                     // Scroll Left Button (Arrears)
@@ -1850,7 +1719,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                         );
                       },
                     ),
-                    const Gap(6),
+                    const SizedBox(width: AbmTokens.s8),
                     // Horizontal Months List with Mouse Drag & Wheel Support
                     Expanded(
                       child: SizedBox(
@@ -1882,7 +1751,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                               controller: _monthScrollController,
                               physics: const AlwaysScrollableScrollPhysics(),
                               itemCount: _monthOptions.length,
-                              separatorBuilder: (_, index) => const Gap(8),
+                              separatorBuilder: (_, index) => const SizedBox(width: AbmTokens.s8),
                               itemBuilder: (ctx, idx) {
                                 final m = _monthOptions[idx];
                                 final isSelected = _selectedMonths.contains(m);
@@ -1895,22 +1764,21 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                                   key: isCurrent ? _currentMonthKey : null,
                                   selected: isSelected,
                                   onSelected: (_) => _toggleMonth(m),
-                                  selectedColor: colors.primary,
-                                  backgroundColor: colors.background,
+                                  selectedColor: AbmTokens.brand,
+                                  backgroundColor: AbmTokens.fill,
                                   side: BorderSide(
                                     color: isSelected
-                                        ? colors.primary
-                                        : (isCurrent ? colors.primary.withValues(alpha: 0.5) : colors.border),
+                                        ? AbmTokens.brand
+                                        : (isCurrent ? AbmTokens.brand.withValues(alpha: 0.5) : AbmTokens.hairline),
                                   ),
                                   avatar: isSelected
-                                      ? const Icon(LucideIcons.check, size: 14, color: Colors.white)
+                                      ? const Icon(LucideIcons.check, size: 14, color: AbmTokens.onBrand)
                                       : null,
                                   label: Text(
                                     m + (isCurrent ? ' (Current)' : (isPast ? ' (Arrears)' : ' (Upcoming)')),
-                                    style: TextStyle(
-                                      color: isSelected ? Colors.white : colors.textPrimary,
+                                    style: AbmType.tiny.copyWith(
+                                      color: isSelected ? AbmTokens.onBrand : AbmTokens.ink,
                                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                      fontSize: 12,
                                     ),
                                   ),
                                 );
@@ -1920,7 +1788,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                         ),
                       ),
                     ),
-                    const Gap(6),
+                    const SizedBox(width: AbmTokens.s8),
                     // Scroll Right Button (Upcoming)
                     _ScrollArrowButton(
                       icon: LucideIcons.chevronRight,
@@ -1945,29 +1813,29 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
           // Multi-month summary highlight card
           if (_selectedMonths.length > 1)
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s4, AbmTokens.s16, 0),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+                  color: AbmTokens.brandSoft,
+                  borderRadius: AbmTokens.br12,
+                  border: Border.all(color: AbmTokens.brand.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.calendarCheck, size: 18, color: colors.primary),
-                    const Gap(10),
+                    const Icon(LucideIcons.calendarCheck, size: 18, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Paying for ${_selectedMonths.length} Months Upfront',
-                            style: typography.bodyMediumSemiBold.copyWith(color: colors.primary),
+                            style: AbmType.name.copyWith(color: AbmTokens.brand),
                           ),
                           Text(
                             _selectedMonths.join(' • '),
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11),
+                            style: AbmType.tiny,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1987,7 +1855,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
 
           // Line items breakdown
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1995,63 +1863,58 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                   Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(AbmTokens.s16),
                         decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.amber.shade200),
+                          color: AbmTokens.warningSoft,
+                          borderRadius: AbmTokens.br12,
+                          border: Border.all(color: AbmTokens.warning.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           children: [
-                            Icon(LucideIcons.alertTriangle, size: 16, color: Colors.amber.shade700),
-                            const Gap(8),
+                            const Icon(LucideIcons.alertTriangle, size: 16, color: AbmTokens.warning),
+                            const SizedBox(width: AbmTokens.s8),
                             Expanded(
                               child: Text(
                                 'No fee template found for this grade. Set up a Fee Structure in Fee Setup, then tap Recalculate.',
-                                style: typography.bodySmall.copyWith(color: Colors.amber.shade800),
+                                style: AbmType.secondary.copyWith(color: AbmTokens.warning),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Gap(12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: processingPayment
-                              ? null
-                              : () async {
-                                  try {
-                                    await ref.read(accountRepositoryProvider).recalculateFees(details.summary.studentId);
-                                    ref.invalidate(accountsDirectoryProvider);
-                                    ref.invalidate(studentAccountDetailsProvider(details.summary.studentId));
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text(friendlyErrorMessage(e))),
-                                      );
-                                    }
+                      const SizedBox(height: AbmTokens.s12),
+                      AbmButton(
+                        label: 'Recalculate Fees from Fee Structure',
+                        kind: AbmButtonKind.secondary,
+                        icon: LucideIcons.refreshCw,
+                        expand: true,
+                        onPressed: processingPayment
+                            ? null
+                            : () async {
+                                try {
+                                  await ref.read(accountRepositoryProvider).recalculateFees(details.summary.studentId);
+                                  ref.invalidate(accountsDirectoryProvider);
+                                  ref.invalidate(studentAccountDetailsProvider(details.summary.studentId));
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(friendlyErrorMessage(e))),
+                                    );
                                   }
-                                },
-                          icon: const Icon(LucideIcons.refreshCw, size: 16),
-                          label: const Text('Recalculate Fees from Fee Structure'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          ),
-                        ),
+                                }
+                              },
                       ),
                     ],
                   )
                 else ...[
                   if (!isPaid)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: AbmTokens.s4),
                       child: Text(
                         _selectedMonths.length > 1
                             ? 'Fee breakdown per category (multiplied for ${_selectedMonths.length} months)'
                             : 'Tick the fee items to collect',
-                        style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                        style: AbmType.secondary,
                       ),
                     ),
                   ...details.lineItems.asMap().entries.map((entry) {
@@ -2065,18 +1928,18 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                       children: [
                         if (isPaid)
                           Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(vertical: AbmTokens.s8),
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Text(
                                     count > 1 ? '${item.title} ($count months)' : item.title,
-                                    style: typography.bodyMedium.copyWith(color: colors.textPrimary),
+                                    style: AbmType.body,
                                   ),
                                 ),
                                 Text(
                                   _sar(multiAmount),
-                                  style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                                  style: AbmType.name,
                                 ),
                                 _lineItemMenu(entry.key, item),
                               ],
@@ -2085,9 +1948,9 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                         else
                           InkWell(
                             onTap: () => _toggleItem(item.title),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: AbmTokens.br8,
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
                               child: Row(
                                 children: [
                                   SizedBox(
@@ -2097,27 +1960,26 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                                       onChanged: (_) => _toggleItem(item.title),
                                       visualDensity: VisualDensity.compact,
                                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                      activeColor: colors.primary,
+                                      activeColor: AbmTokens.brand,
                                     ),
                                   ),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(item.title,
-                                            style: typography.bodyMedium.copyWith(color: colors.textPrimary)),
+                                        Text(item.title, style: AbmType.body),
                                         if (count > 1)
                                           Text(
                                             '${_sar(item.amount)} × $count months',
-                                            style: typography.bodySmall.copyWith(color: colors.textSecondary, fontSize: 11),
+                                            style: AbmType.tiny,
                                           ),
                                       ],
                                     ),
                                   ),
                                   Text(
                                     _sar(multiAmount),
-                                    style: typography.bodyMediumSemiBold.copyWith(
-                                      color: selected ? colors.textPrimary : colors.textSecondary.withValues(alpha: 0.5),
+                                    style: AbmType.name.copyWith(
+                                      color: selected ? AbmTokens.ink : AbmTokens.muted.withValues(alpha: 0.5),
                                     ),
                                   ),
                                   _lineItemMenu(entry.key, item),
@@ -2125,7 +1987,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                               ),
                             ),
                           ),
-                        if (!isLast) Divider(height: 1, color: colors.border),
+                        if (!isLast) const AbmHairline(),
                       ],
                     );
                   }),
@@ -2141,7 +2003,7 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                     final avail = _optionalFees.where((f) => !onBill.contains(f.title)).toList();
                     if (avail.isEmpty) return const SizedBox.shrink();
                     return Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 2),
+                      padding: const EdgeInsets.only(top: AbmTokens.s8, bottom: 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -2149,17 +2011,18 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                             // A book/exam fee can be added even after the monthly fee
                             // is paid — it reopens the bill for just the extra amount.
                             isPaid ? 'Add a book / exam fee (reopens this paid bill)' : 'Add an optional fee',
-                            style: typography.bodySmall
-                                .copyWith(color: isPaid ? Colors.orange.shade800 : colors.textSecondary, fontSize: 11),
+                            style: AbmType.tiny.copyWith(color: isPaid ? AbmTokens.warning : AbmTokens.muted),
                           ),
-                          const Gap(8),
+                          const SizedBox(height: AbmTokens.s8),
                           Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             children: avail
                                 .map((f) => ActionChip(
-                                      avatar: Icon(LucideIcons.plus, size: 14, color: colors.primary),
-                                      label: Text('${f.title} · ${_sar(f.amount)}'),
+                                      backgroundColor: AbmTokens.fill,
+                                      side: AbmTokens.hairSide,
+                                      avatar: const Icon(LucideIcons.plus, size: 14, color: AbmTokens.brand),
+                                      label: Text('${f.title} · ${_sar(f.amount)}', style: AbmType.tiny.copyWith(color: AbmTokens.ink)),
                                       onPressed: processingPayment ? null : () => _quickAddFee(f),
                                     ))
                                 .toList(),
@@ -2173,24 +2036,21 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                 // template) for the selected month(s), added on top of the above.
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
+                  child: AbmButton(
+                    label: isPaid ? 'Add another charge (reopens bill)' : 'Other / custom charge',
+                    kind: AbmButtonKind.text,
+                    icon: LucideIcons.plus,
                     onPressed: processingPayment ? null : _openAddCharge,
-                    icon: const Icon(LucideIcons.plus, size: 16),
-                    label: Text(isPaid ? 'Add another charge (reopens bill)' : 'Other / custom charge'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    ),
                   ),
                 ),
 
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
                 // Total Balance row
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: colors.primary.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(14),
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br12,
                   ),
                   child: Row(
                     children: [
@@ -2199,13 +2059,13 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                           _selectedMonths.length > 1
                               ? 'Total Balance (${_selectedMonths.length} Months)'
                               : 'Balance',
-                          style: typography.bodyLargeSemiBold.copyWith(color: colors.textPrimary),
+                          style: AbmType.name,
                         ),
                       ),
                       Text(
                         _sar(totalDue),
-                        style: typography.h4.copyWith(
-                          color: totalDue > 0 ? Colors.red.shade600 : Colors.green.shade600,
+                        style: AbmType.section.copyWith(
+                          color: totalDue > 0 ? AbmTokens.danger : AbmTokens.success,
                         ),
                       ),
                     ],
@@ -2213,152 +2073,108 @@ class _FeeBreakdownCardState extends ConsumerState<_FeeBreakdownCard> {
                 ),
 
                 if (!isPaid) ...[
-                  const Gap(20),
+                  const SizedBox(height: AbmTokens.s16),
                   // Payment input
                   TextField(
                     controller: amountController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: typography.bodyLarge.copyWith(color: colors.textPrimary),
+                    style: AbmType.body,
                     decoration: InputDecoration(
                       labelText: _selectedMonths.length > 1
                           ? 'Payment Amount for ${_selectedMonths.length} Months (SAR)'
                           : 'Payment Amount (SAR)',
-                      labelStyle: typography.bodyMedium.copyWith(color: colors.textSecondary),
+                      labelStyle: AbmType.secondary,
                       prefixIcon: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('SAR', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF163D32))),
+                        padding: EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+                        child: Text('SAR', style: TextStyle(fontWeight: FontWeight.w700, color: AbmTokens.brand)),
                       ),
                       prefixIconConstraints: const BoxConstraints(),
                       suffixIcon: TextButton(
                         onPressed: () {
                           amountController.text = totalDue.toStringAsFixed(0);
                         },
-                        child: const Text('Full', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: Text('Full', style: AbmType.name.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700)),
                       ),
                       filled: true,
-                      fillColor: colors.background,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
+                      fillColor: AbmTokens.fill,
+                      border: const OutlineInputBorder(
+                        borderRadius: AbmTokens.br8,
                         borderSide: BorderSide.none,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s16),
                     ),
                   ),
-                  const Gap(14),
+                  const SizedBox(height: AbmTokens.s12),
                   // Pay button
-                  Container(
-                    width: double.infinity,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [colors.primary, colors.primary.withValues(alpha: 0.8)],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colors.primary.withValues(alpha: 0.4),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: processingPayment
-                            ? null
-                            : () async {
-                                final amount = double.tryParse(amountController.text.trim());
-                                if (amount == null || amount <= 0) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Enter a valid amount')),
-                                  );
-                                  return;
-                                }
-                                if (_selected.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Select at least one fee item to collect')),
-                                  );
-                                  return;
-                                }
-                                await onProcessPayment(
-                                  details.summary.studentId,
-                                  amount,
-                                  _selected.toList(),
-                                  monthLabels: _selectedMonths.length > 1 ? _selectedMonths : null,
-                                  monthLabel: _selectedMonths.length == 1 ? _selectedMonths.first : null,
-                                );
-                              },
-                        borderRadius: BorderRadius.circular(16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (processingPayment)
-                              const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            else
-                              const Icon(LucideIcons.creditCard, color: Colors.white, size: 20),
-                            const Gap(10),
-                            Flexible(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  processingPayment
-                                      ? 'Processing Payment...'
-                                      : (_selectedMonths.length > 1
-                                          ? 'Process ${_selectedMonths.length} Months Payment & Generate Invoice'
-                                          : 'Process Payment & Generate Invoice'),
-                                  style: typography.bodyMediumSemiBold.copyWith(color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  AbmButton(
+                    label: processingPayment
+                        ? 'Processing Payment...'
+                        : (_selectedMonths.length > 1
+                            ? 'Process ${_selectedMonths.length} Months Payment & Generate Invoice'
+                            : 'Process Payment & Generate Invoice'),
+                    icon: processingPayment ? null : LucideIcons.creditCard,
+                    expand: true,
+                    onPressed: processingPayment
+                        ? null
+                        : () async {
+                            final amount = double.tryParse(amountController.text.trim());
+                            if (amount == null || amount <= 0) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Enter a valid amount')),
+                              );
+                              return;
+                            }
+                            if (_selected.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Select at least one fee item to collect')),
+                              );
+                              return;
+                            }
+                            await onProcessPayment(
+                              details.summary.studentId,
+                              amount,
+                              _selected.toList(),
+                              monthLabels: _selectedMonths.length > 1 ? _selectedMonths : null,
+                              monthLabel: _selectedMonths.length == 1 ? _selectedMonths.first : null,
+                            );
+                          },
                   ),
                 ] else ...[
-                  const Gap(16),
+                  const SizedBox(height: AbmTokens.s16),
                   // Already paid state
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AbmTokens.s16),
                     decoration: BoxDecoration(
-                      color: Colors.green.shade50,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.green.shade200),
+                      color: AbmTokens.successSoft,
+                      borderRadius: AbmTokens.br12,
+                      border: Border.all(color: AbmTokens.success.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.checkCircle2, color: Colors.green.shade600, size: 20),
-                        const Gap(10),
+                        const Icon(LucideIcons.checkCircle2, color: AbmTokens.success, size: 20),
+                        const SizedBox(width: AbmTokens.s8),
                         Expanded(
                           child: Text(
                             _selectedMonths.length > 1
                                 ? 'Fees fully paid for all ${_selectedMonths.length} selected months'
                                 : 'Fee fully paid for ${_selectedMonths.first}',
-                            style: typography.bodyMedium.copyWith(color: Colors.green.shade700),
+                            style: AbmType.body.copyWith(color: AbmTokens.success),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Gap(10),
+                  const SizedBox(height: AbmTokens.s8),
                   // Even after a month is fully paid, allow adding a late Books /
                   // other charge — it reopens that month owing just the new amount,
                   // collected separately (mirrors the unpaid-state button above).
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
+                    child: AbmButton(
+                      label: 'Add Books / Other Charge',
+                      kind: AbmButtonKind.text,
+                      icon: LucideIcons.plus,
                       onPressed: processingPayment ? null : _openAddCharge,
-                      icon: const Icon(LucideIcons.plus, size: 16),
-                      label: const Text('Add Books / Other Charge'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: colors.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      ),
                     ),
                   ),
                 ],
@@ -2384,31 +2200,20 @@ class _ScrollArrowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.border),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Icon(icon, size: 16, color: colors.primary),
+      child: AbmPressable(
+        onTap: onPressed,
+        semanticLabel: tooltip,
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AbmTokens.canvas,
+            shape: BoxShape.circle,
+            border: AbmTokens.hairAll,
           ),
+          child: Icon(icon, size: 16, color: AbmTokens.brand),
         ),
       ),
     );
@@ -2423,54 +2228,41 @@ class _PaymentHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     return Container(
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 20, offset: const Offset(0, 8)),
-        ],
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colors.background,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(23)),
-              border: Border(bottom: BorderSide(color: colors.border)),
+            padding: const EdgeInsets.all(AbmTokens.s16),
+            decoration: const BoxDecoration(
+              color: AbmTokens.fill,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(AbmTokens.r12)),
+              border: AbmTokens.hairBottom,
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.indigo.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                  padding: const EdgeInsets.all(AbmTokens.s8),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
                   ),
-                  child: const Icon(LucideIcons.history, color: Colors.indigo, size: 20),
+                  child: const Icon(LucideIcons.history, color: AbmTokens.brand, size: 20),
                 ),
-                const Gap(12),
-                Text('Payment History', style: typography.h4.copyWith(color: colors.textPrimary)),
+                const SizedBox(width: AbmTokens.s12),
+                Text('Payment History', style: AbmType.section),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             child: details.history.isEmpty
-                ? Column(
-                    children: [
-                      Icon(LucideIcons.folderOpen, size: 36, color: colors.textSecondary.withValues(alpha: 0.4)),
-                      const Gap(8),
-                      Text('No payment history yet',
-                          style: typography.bodyMedium.copyWith(color: colors.textSecondary)),
-                    ],
-                  )
+                ? const AbmEmpty(icon: LucideIcons.folderOpen, title: 'No payment history yet')
                 : Column(
                     children: details.history.map((item) {
                       return _HistoryRow(item: item, details: details);
@@ -2490,35 +2282,31 @@ class _HistoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final isPaid = item.status == 'Paid';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AbmTokens.s8),
             decoration: BoxDecoration(
-              color: isPaid
-                  ? Colors.green.withValues(alpha: 0.1)
-                  : Colors.orange.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+              color: isPaid ? AbmTokens.successSoft : AbmTokens.warningSoft,
+              borderRadius: AbmTokens.br8,
             ),
             child: Icon(
               isPaid ? LucideIcons.checkCircle : LucideIcons.clock,
-              color: isPaid ? Colors.green.shade600 : Colors.orange.shade700,
+              color: isPaid ? AbmTokens.success : AbmTokens.warning,
               size: 16,
             ),
           ),
-          const Gap(12),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2527,18 +2315,18 @@ class _HistoryRow extends StatelessWidget {
                   item.monthsCount != null && item.monthsCount! > 1
                       ? '${item.monthsCount} Months: ${item.monthLabel}'
                       : item.monthLabel,
-                  style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                  style: AbmType.name,
                 ),
                 if (item.paidOn != null)
                   Text(
                     DateFormat('dd MMM yyyy').format(item.paidOn!),
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: AbmType.secondary,
                   ),
                 if (item.receiptNumber != null)
                   Text(
                     '#${item.receiptNumber}',
-                    style: typography.bodySmall.copyWith(
-                      color: colors.primary.withValues(alpha: 0.8),
+                    style: AbmType.secondary.copyWith(
+                      color: AbmTokens.brand,
                       fontFamily: 'monospace',
                     ),
                   ),
@@ -2548,22 +2336,18 @@ class _HistoryRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(_sar(item.totalPaid),
-                  style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-              const Gap(4),
+              Text(_sar(item.totalPaid), style: AbmType.name),
+              const SizedBox(height: AbmTokens.s4),
               _StatusBadge(status: item.status),
             ],
           ),
           if (isPaid) ...[
-            const Gap(8),
-            IconButton(
-              icon: Icon(LucideIcons.receipt, size: 18, color: colors.primary),
-              onPressed: () => _showReceiptDialog(context, details, item),
+            const SizedBox(width: AbmTokens.s8),
+            AbmIconButton(
+              icon: LucideIcons.receipt,
               tooltip: 'View Invoice',
-              style: IconButton.styleFrom(
-                backgroundColor: colors.primary.withValues(alpha: 0.08),
-                padding: const EdgeInsets.all(6),
-              ),
+              color: AbmTokens.brand,
+              onTap: () => _showReceiptDialog(context, details, item),
             ),
           ],
         ],
@@ -2596,15 +2380,10 @@ class _InvoiceDialog extends StatelessWidget {
       child: Container(
         constraints: BoxConstraints(maxWidth: 480, maxHeight: screenHeight * 0.88),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 40,
-              offset: const Offset(0, 20),
-            ),
-          ],
+          color: AbmTokens.canvas,
+          borderRadius: BorderRadius.circular(AbmTokens.r20),
+          border: AbmTokens.hairAll,
+          boxShadow: AbmTokens.sheetShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2617,50 +2396,41 @@ class _InvoiceDialog extends StatelessWidget {
             ),
             // Actions — always pinned at the bottom
             Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+              decoration: const BoxDecoration(
+                color: AbmTokens.canvas,
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(AbmTokens.r20)),
+                border: AbmTokens.hairTop,
               ),
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s12, AbmTokens.s24, AbmTokens.s24),
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AbmButton(
+                      label: 'Close',
+                      kind: AbmButtonKind.secondary,
+                      icon: LucideIcons.x,
+                      expand: true,
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(LucideIcons.x, size: 16),
-                      label: const Text('Close'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
                     ),
                   ),
-                  const Gap(10),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AbmButton(
+                      label: 'Print',
+                      kind: AbmButtonKind.secondary,
+                      icon: LucideIcons.printer,
+                      expand: true,
                       onPressed: () => _printInvoice(details, receipt),
-                      icon: const Icon(LucideIcons.printer, size: 16),
-                      label: const Text('Print'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
                     ),
                   ),
-                  const Gap(10),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     flex: 2,
-                    child: ElevatedButton.icon(
+                    child: AbmButton(
+                      label: 'WhatsApp',
+                      icon: LucideIcons.messageCircle,
+                      expand: true,
                       onPressed: () => _sendWhatsApp(context, details, receipt),
-                      icon: const Icon(LucideIcons.messageCircle, size: 16),
-                      label: const Text('WhatsApp'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF25D366),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
                     ),
                   ),
                 ],
@@ -2937,13 +2707,11 @@ class _InvoiceContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final s = details.summary;
     final lineItems = receipt.lineItems.isNotEmpty ? receipt.lineItems : details.lineItems;
 
     return Padding(
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.all(AbmTokens.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2952,52 +2720,50 @@ class _InvoiceContent extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [colors.primary, colors.primary.withValues(alpha: 0.7)],
-                    ),
+                  padding: const EdgeInsets.all(AbmTokens.s16),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(LucideIcons.checkCircle2, color: Colors.white, size: 32),
+                  child: const Icon(LucideIcons.checkCircle2, color: AbmTokens.brand, size: 32),
                 ),
-                const Gap(14),
+                const SizedBox(height: AbmTokens.s12),
                 Text(
                   'Invoice Generated',
-                  style: typography.h3.copyWith(color: colors.primary),
+                  style: AbmType.title.copyWith(color: AbmTokens.brand),
                 ),
-                const Gap(4),
+                const SizedBox(height: AbmTokens.s4),
                 Text(
                   'Receipt: #${receipt.receiptNumber ?? "N/A"}',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                  style: AbmType.secondary,
                 ),
                 if (receipt.paidOn != null) ...[
-                  const Gap(2),
+                  const SizedBox(height: 2),
                   Text(
                     DateFormat('dd MMM yyyy, HH:mm').format(receipt.paidOn!),
-                    style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                    style: AbmType.secondary,
                   ),
                 ],
               ],
             ),
           ),
-          const Gap(24),
+          const SizedBox(height: AbmTokens.s24),
 
           // Madrasa header divider
           Row(
             children: [
-              Expanded(child: Divider(color: colors.border)),
+              const Expanded(child: AbmHairline()),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
                 child: Text(
                   'ANAS BIN MALIK MADRASA',
-                  style: typography.bodySmallSemiBold.copyWith(color: colors.textSecondary, letterSpacing: 0.5),
+                  style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.5),
                 ),
               ),
-              Expanded(child: Divider(color: colors.border)),
+              const Expanded(child: AbmHairline()),
             ],
           ),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s16),
 
           // Student info
           _InvoiceSection(
@@ -3015,12 +2781,12 @@ class _InvoiceContent extends StatelessWidget {
                     label: 'Payment Duration',
                     value: '${receipt.monthsCount} Months Paid Together',
                     isBold: true,
-                    valueColor: colors.primary,
+                    valueColor: AbmTokens.brand,
                   ),
               ],
             ),
           ),
-          const Gap(16),
+          const SizedBox(height: AbmTokens.s16),
 
           // Fee breakdown
           _InvoiceSection(
@@ -3029,40 +2795,43 @@ class _InvoiceContent extends StatelessWidget {
             child: Column(
               children: [
                 ...lineItems.map((item) => _InvoiceRow(label: item.title, value: _sar(item.amount))),
-                Divider(height: 20, color: colors.border),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AbmTokens.s8),
+                  child: AbmHairline(),
+                ),
                 _InvoiceRow(
                   label: 'Amount Paid',
                   value: _sar(receipt.totalPaid),
                   isBold: true,
-                  valueColor: colors.primary,
+                  valueColor: AbmTokens.brand,
                 ),
               ],
             ),
           ),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s16),
 
           // Paid badge
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: AbmTokens.s12),
             decoration: BoxDecoration(
-              color: Colors.green.shade50,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.green.shade200),
+              color: AbmTokens.successSoft,
+              borderRadius: AbmTokens.br12,
+              border: Border.all(color: AbmTokens.success.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(LucideIcons.checkCircle2, color: Colors.green.shade600, size: 18),
-                const Gap(8),
+                const Icon(LucideIcons.checkCircle2, color: AbmTokens.success, size: 18),
+                const SizedBox(width: AbmTokens.s8),
                 Text(
                   'Payment Confirmed',
-                  style: typography.bodyMediumSemiBold.copyWith(color: Colors.green.shade700),
+                  style: AbmType.name.copyWith(color: AbmTokens.success),
                 ),
               ],
             ),
           ),
-          const Gap(20),
+          const SizedBox(height: AbmTokens.s16),
         ],
       ),
     );
@@ -3077,34 +2846,29 @@ class _InvoiceSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Container(
       decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
             child: Row(
               children: [
-                Icon(icon, size: 14, color: colors.textSecondary),
-                const Gap(6),
+                Icon(icon, size: 14, color: AbmTokens.muted),
+                const SizedBox(width: AbmTokens.s4),
                 Text(title,
-                    style: typography.bodySmallSemiBold.copyWith(
-                      color: colors.textSecondary,
-                      letterSpacing: 0.5,
-                    )),
+                    style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.5)),
               ],
             ),
           ),
-          Divider(height: 1, color: colors.border),
+          const AbmHairline(),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AbmTokens.s16),
             child: child,
           ),
         ],
@@ -3127,20 +2891,18 @@ class _InvoiceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typography = context.typography;
-    final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AbmTokens.s8),
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+            child: Text(label, style: AbmType.secondary),
           ),
           Text(
             value,
             style: isBold
-                ? typography.bodyMediumSemiBold.copyWith(color: valueColor ?? colors.textPrimary)
-                : typography.bodySmall.copyWith(color: valueColor ?? colors.textPrimary),
+                ? AbmType.name.copyWith(color: valueColor ?? AbmTokens.ink)
+                : AbmType.secondary.copyWith(color: valueColor ?? AbmTokens.ink),
           ),
         ],
       ),
@@ -3159,26 +2921,12 @@ class _StatusBadge extends StatelessWidget {
     final isPaid = status.toLowerCase() == 'paid';
     final isPartial = status.toLowerCase() == 'partially paid';
     final color = isPaid
-        ? Colors.green
+        ? AbmTokens.success
         : isPartial
-            ? Colors.orange
-            : Colors.red;
+            ? AbmTokens.warning
+            : AbmTokens.danger;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          color: color.shade700,
-          fontWeight: FontWeight.w700,
-          fontSize: 10,
-        ),
-      ),
-    );
+    return AbmStatusPill(label: status, color: color);
   }
 }
 
@@ -3196,7 +2944,7 @@ class _LedgerCard extends ConsumerWidget {
 
   Future<void> _snack(BuildContext context, String msg, {bool ok = true}) async {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: ok ? const Color(0xFF16A34A) : null),
+      SnackBar(content: Text(msg), backgroundColor: ok ? AbmTokens.success : null),
     );
   }
 
@@ -3240,7 +2988,7 @@ class _LedgerCard extends ConsumerWidget {
         title: const Text('Settle Arrears (oldest first)'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Total arrears: ${_sar(arrears.toDouble())}'),
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s8),
           TextField(
             controller: ctrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -3284,11 +3032,11 @@ class _LedgerCard extends ConsumerWidget {
             final selList = unpaidMonths.where((m) => selected.contains(m.monthLabel)).toList();
             final totalBal = selList.fold(0.0, (s, m) => s + m.balance);
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
               title: const Row(
                 children: [
                   Icon(LucideIcons.calendarRange, size: 20),
-                  Gap(10),
+                  SizedBox(width: AbmTokens.s8),
                   Text('Collect Multiple Months'),
                 ],
               ),
@@ -3299,7 +3047,7 @@ class _LedgerCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Select which unpaid months to collect:'),
-                    const Gap(12),
+                    const SizedBox(height: AbmTokens.s12),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 250),
                       child: SingleChildScrollView(
@@ -3309,8 +3057,8 @@ class _LedgerCard extends ConsumerWidget {
                             return CheckboxListTile(
                               dense: true,
                               value: isChecked,
-                              title: Text(m.monthLabel, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              subtitle: Text('Due: ${_sar(m.balance.toDouble())}'),
+                              title: Text(m.monthLabel, style: AbmType.name),
+                              subtitle: Text('Due: ${_sar(m.balance.toDouble())}', style: AbmType.secondary),
                               onChanged: (val) {
                                 setDlgState(() {
                                   if (val == true) {
@@ -3329,8 +3077,8 @@ class _LedgerCard extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('${selected.length} Months Selected', style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text(_sar(totalBal), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text('${selected.length} Months Selected', style: AbmType.name.copyWith(fontWeight: FontWeight.w700)),
+                        Text(_sar(totalBal), style: AbmType.section),
                       ],
                     ),
                   ],
@@ -3383,62 +3131,55 @@ class _LedgerCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final typography = context.typography;
     final async = ref.watch(feeLedgerProvider(studentId));
 
     return Container(
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       child: async.when(
-        loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-        error: (e, _) => Text(friendlyErrorMessage(e), style: typography.bodySmall),
+        loading: () => const Padding(padding: EdgeInsets.all(AbmTokens.s16), child: AbmListSkeleton(rows: 3)),
+        error: (e, _) => AbmError(message: friendlyErrorMessage(e)),
         data: (ledger) {
           final unpaidMonthsCount = ledger.months.where((m) => !m.waived && m.balance > 0).length;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Icon(LucideIcons.history, color: colors.primary, size: 20),
-                const Gap(10),
-                Text('Fee Ledger', style: typography.h4),
+                const Icon(LucideIcons.history, color: AbmTokens.brand, size: 20),
+                const SizedBox(width: AbmTokens.s8),
+                Text('Fee Ledger', style: AbmType.section),
                 const Spacer(),
                 if (ledger.arrears > 0) ...[
-                  ElevatedButton.icon(
+                  AbmButton(
+                    label: 'Settle Arrears',
+                    icon: LucideIcons.wallet,
+                    danger: true,
                     onPressed: () => _settleArrears(context, ref, ledger.arrears),
-                    icon: const Icon(LucideIcons.wallet, size: 15),
-                    label: const Text('Settle Arrears'),
-                    style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
                   ),
-                  const Gap(8),
+                  const SizedBox(width: AbmTokens.s8),
                 ],
                 if (unpaidMonthsCount > 1)
-                  ElevatedButton.icon(
+                  AbmButton(
+                    label: 'Multi-Month',
+                    icon: LucideIcons.calendarRange,
                     onPressed: () => _payMultipleMonthsDialog(context, ref, ledger),
-                    icon: const Icon(LucideIcons.calendarRange, size: 15),
-                    label: const Text('Multi-Month'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: Colors.white,
-                    ),
                   ),
               ]),
-              const Gap(14),
+              const SizedBox(height: AbmTokens.s12),
               // Arrears vs current summary
               Row(children: [
                 _sumTile(context, 'Arrears', ledger.arrears.toDouble(),
-                    ledger.arrears > 0 ? const Color(0xFFDC2626) : const Color(0xFF16A34A)),
-                const Gap(10),
-                _sumTile(context, 'This Month', ledger.currentDue.toDouble(), colors.primary),
-                const Gap(10),
-                _sumTile(context, 'Advance', ledger.advanceBalance.toDouble(), const Color(0xFF2563EB)),
+                    ledger.arrears > 0 ? AbmTokens.danger : AbmTokens.success),
+                const SizedBox(width: AbmTokens.s8),
+                _sumTile(context, 'This Month', ledger.currentDue.toDouble(), AbmTokens.brand),
+                const SizedBox(width: AbmTokens.s8),
+                _sumTile(context, 'Advance', ledger.advanceBalance.toDouble(), AbmTokens.gold),
               ]),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               ...ledger.months.reversed.map((m) => _monthRow(context, ref, m)),
             ],
           );
@@ -3448,19 +3189,17 @@ class _LedgerCard extends ConsumerWidget {
   }
 
   Widget _sumTile(BuildContext context, String label, double value, Color tint) {
-    final typography = context.typography;
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: tint.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.all(AbmTokens.s12),
+        decoration: BoxDecoration(color: tint.withValues(alpha: 0.08), borderRadius: AbmTokens.br12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: typography.bodySmall.copyWith(color: context.colors.textSecondary),
-              maxLines: 1, overflow: TextOverflow.ellipsis),
-          const Gap(2),
+          Text(label, style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(_sar(value), style: typography.bodyLargeSemiBold.copyWith(color: tint)),
+            child: Text(_sar(value), style: AbmType.name.copyWith(color: tint)),
           ),
         ]),
       ),
@@ -3468,56 +3207,53 @@ class _LedgerCard extends ConsumerWidget {
   }
 
   Widget _monthRow(BuildContext context, WidgetRef ref, LedgerMonth m) {
-    final colors = context.colors;
-    final typography = context.typography;
     final color = m.waived
-        ? const Color(0xFF6B7280)
+        ? AbmTokens.muted
         : (m.status == 'Paid'
-            ? const Color(0xFF16A34A)
-            : (m.balance > 0 ? const Color(0xFFD97706) : colors.textSecondary));
+            ? AbmTokens.success
+            : (m.balance > 0 ? AbmTokens.warning : AbmTokens.muted));
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
       child: Row(
         children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text(m.monthLabel, style: typography.bodyMediumSemiBold),
+                Text(m.monthLabel, style: AbmType.name),
                 if (m.isCurrent) ...[
-                  const Gap(6),
+                  const SizedBox(width: AbmTokens.s4),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                    decoration: BoxDecoration(color: colors.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                    child: Text('Current', style: typography.bodySmall.copyWith(color: colors.primary, fontSize: 10)),
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.brFull),
+                    child: Text('Current', style: AbmType.tiny.copyWith(color: AbmTokens.brand)),
                   ),
                 ],
               ]),
               Text(m.waived ? 'Waived — no fee due' : 'SAR ${m.totalPaid.toStringAsFixed(0)} / ${m.totalDue.toStringAsFixed(0)}',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  style: AbmType.secondary),
             ]),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: AbmTokens.brFull),
             child: Text(m.waived ? 'Waived' : m.status,
-                style: typography.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
+                style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
           ),
           if (!m.waived && m.balance > 0) ...[
-            const Gap(6),
-            IconButton(
+            const SizedBox(width: AbmTokens.s4),
+            AbmIconButton(
               tooltip: 'Collect this month',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _payMonth(context, ref, m),
-              icon: Icon(LucideIcons.creditCard, size: 18, color: colors.primary),
+              color: AbmTokens.brand,
+              icon: LucideIcons.creditCard,
+              onTap: () => _payMonth(context, ref, m),
             ),
           ],
           if (m.totalPaid == 0)
-            IconButton(
+            AbmIconButton(
               tooltip: m.waived ? 'Restore fee' : 'Waive this month',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _toggleWaive(context, ref, m),
-              icon: Icon(m.waived ? LucideIcons.rotateCcw : LucideIcons.ban,
-                  size: 17, color: colors.textSecondary),
+              color: AbmTokens.muted,
+              icon: m.waived ? LucideIcons.rotateCcw : LucideIcons.ban,
+              onTap: () => _toggleWaive(context, ref, m),
             ),
         ],
       ),

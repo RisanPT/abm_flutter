@@ -2,28 +2,25 @@ import 'dart:io';
 
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/utils/web_download.dart';
 import 'package:abm_madrasa/features/finance/data/finance_repository.dart';
 import 'package:abm_madrasa/features/finance/domain/payroll_models.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
-
-const _green = Color(0xFF1B3D2F); // brand primary
-const _gold = Color(0xFFD6B64C);
-const _present = Color(0xFF2F855A);
-const _absent = Color(0xFFC53030);
 
 final _payrollProvider = FutureProvider.autoDispose
     .family<PayrollPreview, ({String month, num deduction, bool autoDeduct, String instituteId, String shift})>((ref, args) async {
@@ -86,19 +83,18 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirm salary'),
+        backgroundColor: AbmTokens.canvas,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
+        title: Text('Confirm salary', style: AbmType.section),
         content: Text(
           'Pay ${_money(row.net)} to ${row.teacherName} for ${DateFormat('MMMM yyyy').format(_month)}?'
           '${row.missed > 0 ? '\n\n(${row.attended}/${row.expected} total classes attended · ${_money(row.deduction)} deducted for ${row.missed} missed${_isAutoCalculate ? ' [Auto Pro-rata]' : ''}.)' : '\n\nFull attendance — full salary.'}'
           '$shiftInfo',
+          style: AbmType.body,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
-            child: const Text('Pay & post to accounts'),
-          ),
+          AbmButton(label: 'Cancel', kind: AbmButtonKind.text, onPressed: () => Navigator.pop(ctx)),
+          AbmButton(label: 'Pay & post to accounts', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -113,12 +109,12 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       ref.invalidate(_payrollProvider);
       messenger.showSnackBar(SnackBar(
         content: Text('Paid ${_money(row.net)} to ${row.teacherName}'),
-        backgroundColor: _present,
+        backgroundColor: AbmTokens.success,
       ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         content: Text(friendlyErrorMessage(e)),
-        backgroundColor: _absent,
+        backgroundColor: AbmTokens.danger,
       ));
     }
   }
@@ -527,23 +523,19 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final async = ref.watch(_payrollProvider(_args));
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
           _header(context),
           Expanded(
             child: async.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: _green)),
-              error: (e, _) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Text(friendlyErrorMessage(e),
-                      textAlign: TextAlign.center, style: TextStyle(color: colors.textSecondary)),
-                ),
+              loading: () => const AbmListSkeleton(rows: 6),
+              error: (e, _) => AbmError(
+                message: friendlyErrorMessage(e),
+                onRetry: () => ref.invalidate(_payrollProvider),
               ),
               data: (p) => _body(context, p),
             ),
@@ -553,105 +545,82 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     );
   }
 
+  /// Centres wide content on desktop so it doesn't stretch edge-to-edge.
+  Widget _constrainWide(Widget child) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
+          child: child,
+        ),
+      );
+
   Widget _header(BuildContext context) {
-    final typography = context.typography;
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: _green,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
-      ),
-      padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 14, 18, 16),
+    final controls = Padding(
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(LucideIcons.wallet, color: _gold, size: 22),
-              const Gap(10),
-              Text('Payroll', style: typography.h3.copyWith(color: Colors.white)),
-              const Spacer(),
-              IconButton(
-                onPressed: _exporting ? null : _exportPdf,
-                icon: const Icon(LucideIcons.fileText, color: _gold, size: 20),
-                tooltip: 'Download PDF',
-              ),
-              IconButton(
-                onPressed: _exporting ? null : _exportExcel,
-                icon: _exporting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70),
-                      )
-                    : const Icon(LucideIcons.fileSpreadsheet, color: _gold, size: 20),
-                tooltip: 'Download Excel',
-              ),
-              IconButton(
-                onPressed: () => ref.invalidate(_payrollProvider),
-                icon: const Icon(LucideIcons.refreshCw, color: Colors.white70, size: 20),
+          Text(
+            'Salary is full pay minus a penalty per missed class. Holidays & paid leave are excused.',
+            style: AbmType.secondary,
+          ),
+          const SizedBox(height: AbmTokens.s12),
+          _monthDeductionControls(),
+          const SizedBox(height: AbmTokens.s12),
+          _shiftFilterSelector(),
+        ],
+      ),
+    );
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AbmTopBar(
+            title: 'Payroll',
+            actions: [
+              if (_exporting)
+                const Padding(
+                  padding: EdgeInsets.all(AbmTokens.s12),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.brand),
+                  ),
+                )
+              else ...[
+                AbmIconButton(icon: LucideIcons.fileText, onTap: _exportPdf, tooltip: 'Download PDF'),
+                AbmIconButton(icon: LucideIcons.fileSpreadsheet, onTap: _exportExcel, tooltip: 'Download Excel'),
+              ],
+              AbmIconButton(
+                icon: LucideIcons.refreshCw,
+                onTap: () => ref.invalidate(_payrollProvider),
                 tooltip: 'Refresh',
               ),
             ],
           ),
-          Text('Salary is full pay minus a penalty per missed class. Holidays & paid leave are excused.',
-              style: typography.bodySmall.copyWith(color: Colors.white.withValues(alpha: 0.8))),
-          const Gap(14),
-          _monthDeductionControls(),
-          const Gap(12),
-          _shiftFilterSelector(),
+          context.isDesktop ? _constrainWide(controls) : controls,
+          const AbmHairline(),
         ],
       ),
     );
   }
 
   Widget _shiftFilterSelector() {
-    final shifts = ['All', 'Shift-1', 'Shift-2'];
+    const shifts = ['All', 'Shift-1', 'Shift-2'];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
-        children: shifts.map((s) {
-          final isSelected = _selectedShift == s;
-          final label = s == 'All' ? 'All Shifts' : (s == 'Shift-1' ? 'Shift 1' : 'Shift 2');
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Material(
-              color: isSelected ? _gold : Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-              child: InkWell(
-                onTap: () => setState(() => _selectedShift = s),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isSelected ? _gold : Colors.white.withValues(alpha: 0.45),
-                      width: isSelected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (isSelected) ...[
-                        const Icon(LucideIcons.check, size: 14, color: _green),
-                        const Gap(6),
-                      ],
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: isSelected ? _green : Colors.white,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+        children: [
+          for (final s in shifts) ...[
+            AbmChip(
+              label: s == 'All' ? 'All Shifts' : (s == 'Shift-1' ? 'Shift 1' : 'Shift 2'),
+              selected: _selectedShift == s,
+              onTap: () => setState(() => _selectedShift = s),
             ),
-          );
-        }).toList(),
+            if (s != shifts.last) const SizedBox(width: AbmTokens.s8),
+          ],
+        ],
       ),
     );
   }
@@ -660,26 +629,22 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final controller = TextEditingController(
       text: _deduction > 0 ? _deduction.toString() : '50',
     );
-    final typography = context.typography;
-    final colors = context.colors;
 
     final newRate = await showDialog<num>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: AbmTokens.canvas,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AbmTokens.r20)),
           title: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: _gold.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(LucideIcons.edit3, color: _gold, size: 20),
+                padding: const EdgeInsets.all(AbmTokens.s8),
+                decoration: const BoxDecoration(color: AbmTokens.goldSoft, borderRadius: AbmTokens.br8),
+                child: const Icon(LucideIcons.edit3, color: AbmTokens.gold, size: 20),
               ),
-              const Gap(12),
-              const Text('Manual Deduction Rate'),
+              const SizedBox(width: AbmTokens.s12),
+              Text('Manual Deduction Rate', style: AbmType.section),
             ],
           ),
           content: Column(
@@ -688,59 +653,61 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             children: [
               Text(
                 'Enter the penalty amount in SAR to deduct for each missed class:',
-                style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                style: AbmType.secondary,
               ),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               TextField(
                 controller: controller,
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                style: AbmType.body,
                 decoration: InputDecoration(
                   prefixText: 'SAR ',
+                  prefixStyle: AbmType.body.copyWith(color: AbmTokens.muted),
                   labelText: 'Deduction per missed class',
+                  labelStyle: AbmType.tiny,
+                  floatingLabelStyle: AbmType.tiny.copyWith(color: AbmTokens.brand),
                   hintText: 'e.g. 50',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                  filled: true,
+                  fillColor: AbmTokens.fill,
+                  border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                  enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: AbmTokens.hairSide),
+                  focusedBorder: const OutlineInputBorder(
+                    borderRadius: AbmTokens.br8,
+                    borderSide: BorderSide(color: AbmTokens.brand, width: 2),
+                  ),
                 ),
               ),
-              const Gap(14),
-              Text(
-                'Quick presets:',
-                style: typography.caption.copyWith(color: colors.textSecondary),
-              ),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s12),
+              Text('Quick presets:', style: AbmType.tiny),
+              const SizedBox(height: AbmTokens.s8),
               Wrap(
-                spacing: 8,
-                children: [25, 50, 75, 100].map((preset) {
-                  return ActionChip(
-                    label: Text('SAR $preset'),
-                    onPressed: () {
-                      setDialogState(() {
-                        controller.text = preset.toString();
-                      });
-                    },
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  );
-                }).toList(),
+                spacing: AbmTokens.s8,
+                runSpacing: AbmTokens.s8,
+                children: [
+                  for (final preset in [25, 50, 75, 100])
+                    AbmChip(
+                      label: 'SAR $preset',
+                      onTap: () => setDialogState(() => controller.text = preset.toString()),
+                    ),
+                ],
               ),
             ],
           ),
           actions: [
-            TextButton(
+            AbmButton(
+              label: 'Cancel',
+              kind: AbmButtonKind.text,
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
             ),
-            ElevatedButton(
+            AbmButton(
+              label: 'Apply Rate',
               onPressed: () {
                 final val = num.tryParse(controller.text.trim()) ?? 0;
                 Navigator.pop(ctx, val);
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _green,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              child: const Text('Apply Rate'),
             ),
           ],
         ),
@@ -761,12 +728,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         ? 'Manual: SAR ${_deduction.toStringAsFixed(0)}'
         : 'Manual Rate';
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-      ),
       padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.brFull),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -776,7 +739,6 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             isSelected: _isAutoCalculate,
             onTap: () => setState(() => _isAutoCalculate = true),
           ),
-          const Gap(4),
           _modeOption(
             label: manualLabel,
             icon: LucideIcons.edit3,
@@ -803,33 +765,35 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     bool showEditIcon = false,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: isSelected ? _gold : Colors.transparent,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(9),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: isSelected ? _green : Colors.white),
-              const Gap(5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? _green : Colors.white,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  fontSize: 11.5,
-                ),
+    final fg = isSelected ? AbmTokens.onBrand : AbmTokens.muted;
+    return AbmPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      borderRadius: AbmTokens.brFull,
+      child: AnimatedContainer(
+        duration: AbmTokens.fast,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+        decoration: BoxDecoration(
+          color: isSelected ? AbmTokens.brand : Colors.transparent,
+          borderRadius: AbmTokens.brFull,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: fg),
+            const SizedBox(width: AbmTokens.s4),
+            Text(
+              label,
+              style: AbmType.tiny.copyWith(
+                color: fg,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
               ),
-              if (showEditIcon) ...[
-                const Gap(5),
-                Icon(LucideIcons.pencil, size: 11, color: isSelected ? _green : Colors.white70),
-              ],
+            ),
+            if (showEditIcon) ...[
+              const SizedBox(width: AbmTokens.s4),
+              Icon(LucideIcons.pencil, size: 12, color: fg),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -837,24 +801,16 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   Widget _autoCalculateBadge() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: _gold.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _gold.withValues(alpha: 0.5)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+      decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.calculator, color: _gold, size: 14),
-          const Gap(6),
+          const Icon(LucideIcons.calculator, color: AbmTokens.brand, size: 14),
+          const SizedBox(width: AbmTokens.s8),
           Text(
             'Auto: Pro-rata per missed class',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.95),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-            ),
+            style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -863,23 +819,38 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   // Month stepper + calculation mode + per-missed-class deduction field.
   Widget _monthDeductionControls() {
-    final typography = context.typography;
-    final leftBtn = _pillButton(
-        icon: LucideIcons.chevronLeft,
-        onTap: () => setState(() => _month = DateTime(_month.year, _month.month - 1)));
-    final rightBtn = _pillButton(
-        icon: LucideIcons.chevronRight,
-        onTap: () => setState(() => _month = DateTime(_month.year, _month.month + 1)));
+    final leftBtn = AbmIconButton(
+      icon: LucideIcons.chevronLeft,
+      tooltip: 'Previous month',
+      onTap: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
+    );
+    final rightBtn = AbmIconButton(
+      icon: LucideIcons.chevronRight,
+      tooltip: 'Next month',
+      onTap: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+    );
     final monthLabel = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-      child: Text(DateFormat('MMMM yyyy').format(_month),
-          maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: typography.bodyMediumSemiBold.copyWith(color: Colors.white)),
+      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(LucideIcons.calendar, size: 15, color: AbmTokens.brand),
+          const SizedBox(width: AbmTokens.s8),
+          Flexible(
+            child: Text(
+              DateFormat('MMMM yyyy').format(_month),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AbmType.name,
+            ),
+          ),
+        ],
+      ),
     );
     Widget deductionField({required bool fullWidth}) => SizedBox(
-          width: fullWidth ? double.infinity : 200,
+          width: fullWidth ? double.infinity : 220,
           child: Row(
             children: [
               Expanded(
@@ -887,7 +858,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                   controller: _deductionCtrl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  style: const TextStyle(color: Colors.white),
+                  style: AbmType.body,
                   onChanged: (val) {
                     final n = num.tryParse(val.trim());
                     if (n != null && n != _deduction) {
@@ -898,20 +869,27 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                   decoration: InputDecoration(
                     isDense: true,
                     prefixText: 'SAR ',
-                    prefixStyle: const TextStyle(color: Colors.white70),
+                    prefixStyle: AbmType.body.copyWith(color: AbmTokens.muted),
                     labelText: 'Deduct / missed class',
-                    labelStyle: const TextStyle(color: Colors.white70, fontSize: 11),
+                    labelStyle: AbmType.tiny,
+                    floatingLabelStyle: AbmType.tiny.copyWith(color: AbmTokens.brand),
                     filled: true,
-                    fillColor: Colors.white.withValues(alpha: 0.12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    fillColor: AbmTokens.fill,
+                    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: AbmTokens.hairSide),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br8,
+                      borderSide: BorderSide(color: AbmTokens.brand, width: 2),
+                    ),
                   ),
                 ),
               ),
-              const Gap(6),
-              IconButton(
-                icon: const Icon(LucideIcons.pencil, color: _gold, size: 18),
+              const SizedBox(width: AbmTokens.s4),
+              AbmIconButton(
+                icon: LucideIcons.pencil,
                 tooltip: 'Edit Amount',
-                onPressed: _showEditManualRateDialog,
+                color: AbmTokens.brand,
+                onTap: _showEditManualRateDialog,
               ),
             ],
           ),
@@ -921,10 +899,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [leftBtn, const Gap(8), Expanded(child: monthLabel), const Gap(8), rightBtn]),
-          const Gap(10),
+          Row(children: [leftBtn, const SizedBox(width: AbmTokens.s8), Expanded(child: monthLabel), const SizedBox(width: AbmTokens.s8), rightBtn]),
+          const SizedBox(height: AbmTokens.s12),
           _calculationModeToggle(),
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s12),
           if (_isAutoCalculate)
             _autoCalculateBadge()
           else
@@ -934,8 +912,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     }
     return Row(
       children: [
-        leftBtn, const Gap(8), monthLabel, const Gap(8), rightBtn,
-        const Gap(14),
+        leftBtn, const SizedBox(width: AbmTokens.s8), monthLabel, const SizedBox(width: AbmTokens.s8), rightBtn,
+        const SizedBox(width: AbmTokens.s16),
         _calculationModeToggle(),
         const Spacer(),
         if (_isAutoCalculate)
@@ -946,25 +924,19 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     );
   }
 
-  Widget _pillButton({required IconData icon, required VoidCallback onTap}) => Material(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(padding: const EdgeInsets.all(9), child: Icon(icon, color: Colors.white, size: 18)),
-        ),
-      );
-
   Widget _body(BuildContext context, PayrollPreview p) {
     if (p.rows.isEmpty) {
-      return Center(child: Text('No teachers found.', style: TextStyle(color: context.colors.textSecondary)));
+      return const AbmEmpty(
+        icon: LucideIcons.users,
+        title: 'No teachers found',
+        message: 'No teachers match this month and shift.',
+      );
     }
-    return Column(
+    final content = Column(
       children: [
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s12),
             itemCount: p.rows.length,
             itemBuilder: (_, i) => _teacherCard(context, p.rows[i]),
           ),
@@ -972,31 +944,33 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         _totalsBar(context, p),
       ],
     );
+    if (context.isDesktop) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
+          child: content,
+        ),
+      );
+    }
+    return content;
   }
 
   Widget _teacherCard(BuildContext context, PayrollRow r) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: _green.withValues(alpha: 0.1),
-                child: Text(r.teacherName.isNotEmpty ? r.teacherName[0].toUpperCase() : '?',
-                    style: typography.bodyMediumSemiBold.copyWith(color: _green)),
-              ),
-              const Gap(12),
+              AbmAvatar(name: r.teacherName, radius: 22),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1005,37 +979,21 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                       children: [
                         Flexible(
                           child: Text(r.teacherName,
-                              style: typography.bodyMediumSemiBold,
+                              style: AbmType.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis),
                         ),
-                        const Gap(6),
+                        const SizedBox(width: AbmTokens.s8),
                         if (r.isDualShift)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
-                            ),
-                            child: const Text('Dual Shift',
-                                style: TextStyle(color: Color(0xFF6366F1), fontSize: 10, fontWeight: FontWeight.w600)),
-                          )
+                          const AbmStatusPill(label: 'Dual Shift', color: AbmTokens.brand)
                         else if (r.shifts.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: _green.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              r.shifts.first == 'Shift-1' ? 'Shift 1' : 'Shift 2',
-                              style: TextStyle(color: _green, fontSize: 10, fontWeight: FontWeight.w600),
-                            ),
+                          AbmStatusPill(
+                            label: r.shifts.first == 'Shift-1' ? 'Shift 1' : 'Shift 2',
+                            color: AbmTokens.brand,
                           ),
                       ],
                     ),
-                    const Gap(3),
+                    const SizedBox(height: 2),
                     Text(
                       r.basis == 'checkin'
                           ? '${r.presentDays ?? 0} days present · self check-in'
@@ -1044,59 +1002,38 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                               : 'Total classes: ${r.attended}/${r.expected}'
                                   '${r.missed > 0 ? ' · ${r.missed} missed' : ''}'
                                   '${r.onLeave > 0 ? ' · ${r.onLeave} leave' : ''}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary),
+                      style: AbmType.secondary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const Gap(10),
+              const SizedBox(width: AbmTokens.s8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(_money(r.net), style: typography.bodyLargeSemiBold.copyWith(color: _green)),
+                  Text(_money(r.net), style: AbmType.name.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700)),
                   if (r.deduction > 0)
-                    Text('−${_money(r.deduction)}', style: typography.caption.copyWith(color: _absent))
+                    Text('−${_money(r.deduction)}', style: AbmType.tiny.copyWith(color: AbmTokens.danger))
                   else if (r.fullyAttended && r.expected > 0)
-                    Text('full', style: typography.caption.copyWith(color: _present)),
+                    Text('full', style: AbmType.tiny.copyWith(color: AbmTokens.success)),
                 ],
               ),
-              const Gap(12),
+              const SizedBox(width: AbmTokens.s12),
               r.alreadyPaid
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(color: _present.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(LucideIcons.checkCircle2, size: 14, color: _present),
-                        const Gap(4),
-                        Text('Paid', style: typography.caption.copyWith(color: _present, fontWeight: FontWeight.w600)),
-                      ]),
-                    )
-                  : SizedBox(
-                      height: 38,
-                      child: ElevatedButton(
-                        onPressed: () => _pay(r),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _green,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: const Text('Pay'),
-                      ),
-                    ),
+                  ? const AbmStatusPill(label: 'Paid', color: AbmTokens.success, icon: LucideIcons.checkCircle2)
+                  : AbmButton(label: 'Pay', onPressed: () => _pay(r)),
             ],
           ),
           if (r.isDualShift && r.shiftsBreakdown.isNotEmpty) ...[
-            const Gap(10),
+            const SizedBox(height: AbmTokens.s12),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AbmTokens.s12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br8,
+                border: AbmTokens.hairAll,
               ),
               child: Column(
                 children: r.shiftsBreakdown.map((sb) {
@@ -1109,25 +1046,22 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                           width: 6,
                           height: 6,
                           decoration: BoxDecoration(
-                            color: sb.shift == 'Shift-1' ? const Color(0xFF3B82F6) : const Color(0xFF8B5CF6),
+                            color: sb.shift == 'Shift-1' ? AbmTokens.brand : AbmTokens.gold,
                             shape: BoxShape.circle,
                           ),
                         ),
-                        const Gap(8),
-                        Text(sLabel, style: typography.caption.copyWith(fontWeight: FontWeight.w600)),
-                        const Gap(8),
-                        Text(
-                          '${sb.attended}/${sb.expected} classes',
-                          style: typography.caption.copyWith(color: colors.textSecondary),
-                        ),
+                        const SizedBox(width: AbmTokens.s8),
+                        Text(sLabel, style: AbmType.tiny.copyWith(color: AbmTokens.ink)),
+                        const SizedBox(width: AbmTokens.s8),
+                        Text('${sb.attended}/${sb.expected} classes', style: AbmType.tiny),
                         if (sb.deduction > 0) ...[
-                          const Gap(6),
-                          Text('(-${_money(sb.deduction)})', style: typography.caption.copyWith(color: _absent)),
+                          const SizedBox(width: AbmTokens.s4),
+                          Text('(-${_money(sb.deduction)})', style: AbmType.tiny.copyWith(color: AbmTokens.danger)),
                         ],
                         const Spacer(),
                         Text(
                           _money(sb.net),
-                          style: typography.caption.copyWith(fontWeight: FontWeight.w700, color: _green),
+                          style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.brand),
                         ),
                       ],
                     ),
@@ -1142,21 +1076,21 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   }
 
   Widget _totalsBar(BuildContext context, PayrollPreview p) {
-    final typography = context.typography;
     return Container(
-      padding: EdgeInsets.fromLTRB(18, 12, 18, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: context.colors.border))),
+      padding: EdgeInsets.fromLTRB(
+          AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s12 + MediaQuery.of(context).padding.bottom),
+      decoration: const BoxDecoration(color: AbmTokens.canvas, border: AbmTokens.hairTop),
       child: Row(
         children: [
-          _total('Gross', p.grossTotal, context.colors.textSecondary),
-          const Gap(18),
-          _total('Deductions', p.deductionTotal, _absent),
+          _total('Gross', p.grossTotal, AbmTokens.muted),
+          const SizedBox(width: AbmTokens.s24),
+          _total('Deductions', p.deductionTotal, AbmTokens.danger),
           const Spacer(),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('Net payable', style: typography.caption.copyWith(color: context.colors.textSecondary)),
-              Text(_money(p.netTotal), style: typography.h4.copyWith(color: _green)),
+              Text('Net payable', style: AbmType.tiny),
+              Text(_money(p.netTotal), style: AbmType.title.copyWith(color: AbmTokens.brand)),
             ],
           ),
         ],
@@ -1167,8 +1101,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   Widget _total(String label, num v, Color color) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: context.typography.caption.copyWith(color: context.colors.textSecondary)),
-          Text(_money(v), style: context.typography.bodyMediumSemiBold.copyWith(color: color)),
+          Text(label, style: AbmType.tiny),
+          Text(_money(v), style: AbmType.name.copyWith(color: color)),
         ],
       );
 }

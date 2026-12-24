@@ -8,13 +8,15 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:abm_madrasa/core/network/paged_result.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/whatsapp/whatsapp_service.dart';
 import 'package:abm_madrasa/features/accounts/data/finance_repository.dart';
 import 'package:abm_madrasa/features/accounts/domain/account_models.dart';
 import 'package:abm_madrasa/features/accounts/presentation/finance_controller.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
@@ -64,6 +66,17 @@ final familyDetailProvider =
   final instituteId = ref.watch(selectedInstituteProvider).id;
   return ref.read(accountRepositoryProvider).getFamilyDetail(key, instituteId: instituteId);
 });
+
+// Centres content on wide screens so lists/forms don't stretch edge-to-edge.
+Widget _centerWide(BuildContext context, Widget child) {
+  if (!context.isDesktop) return child;
+  return Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
+      child: child,
+    ),
+  );
+}
 
 // ─── Family list screen ──────────────────────────────────────────────────────
 
@@ -230,150 +243,182 @@ class _FamilyFeesScreenState extends ConsumerState<FamilyFeesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final familyQuery = FamilyQuery(search: _query, page: _page, status: _status);
     final familiesAsync = ref.watch(familiesPageProvider(familyQuery));
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: Column(
-        children: [
-          AbmGradientHeader(
-            title: 'Family Fees',
-            subtitle: 'Pay for all a parent\'s children together',
-            leading: AbmHeaderIconButton(
-              icon: LucideIcons.arrowLeft,
-              tooltip: 'Back',
-              onTap: () => Navigator.of(context).maybePop(),
-            ),
-            trailing: _bulkBusy
-                ? const Padding(
-                    padding: EdgeInsets.all(10),
-                    child: SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AbmHeaderIconButton(
-                        icon: LucideIcons.badgePercent,
-                        tooltip: '3rd child auto-discount settings',
-                        onTap: _configureSiblingDiscount,
-                      ),
-                      const Gap(6),
-                      AbmHeaderIconButton(
-                        icon: LucideIcons.keyRound,
-                        tooltip: 'Enable phone login for all families',
-                        onTap: _bulkEnablePhoneLogin,
-                      ),
-                    ],
+      backgroundColor: AbmTokens.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: _centerWide(
+          context,
+          Column(
+            children: [
+              AbmTopBar(
+                title: 'Family Fees',
+                subtitle: 'Pay for all a parent\'s children together',
+                showBack: true,
+                onBack: () => Navigator.of(context).maybePop(),
+                actions: _bulkBusy
+                    ? const [
+                        Padding(
+                          padding: EdgeInsets.all(AbmTokens.s12),
+                          child: SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AbmTokens.brand),
+                          ),
+                        ),
+                      ]
+                    : [
+                        AbmIconButton(
+                          icon: LucideIcons.badgePercent,
+                          tooltip: '3rd child auto-discount settings',
+                          onTap: _configureSiblingDiscount,
+                        ),
+                        AbmIconButton(
+                          icon: LucideIcons.keyRound,
+                          tooltip: 'Enable phone login for all families',
+                          onTap: _bulkEnablePhoneLogin,
+                        ),
+                      ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s8, AbmTokens.s16, AbmTokens.s8),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onQueryChanged,
+                  style: AbmType.body,
+                  decoration: InputDecoration(
+                    hintText: 'Search parent name, phone, Iqama or child…',
+                    hintStyle: AbmType.secondary,
+                    prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+                    filled: true,
+                    fillColor: AbmTokens.fill,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+                    border: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                    enabledBorder: const OutlineInputBorder(borderRadius: AbmTokens.br8, borderSide: BorderSide.none),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br8,
+                      borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+                    ),
                   ),
-            bottom: TextField(
-              controller: _searchController,
-              onChanged: _onQueryChanged,
-              style: typography.bodyMedium.copyWith(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Search parent name, phone, Iqama or child…',
-                hintStyle: typography.bodySmall.copyWith(color: Colors.white60),
-                prefixIcon: const Icon(LucideIcons.search, size: 18, color: Colors.white70),
-                filled: true,
-                fillColor: Colors.white.withValues(alpha: 0.15),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: [
-                Text('Fees', style: typography.bodySmallSemiBold.copyWith(color: colors.textSecondary)),
-                const Gap(10),
-                ...const [('All', 'all'), ('Pending', 'pending'), ('Paid', 'paid')].map((opt) {
-                  final sel = _status == opt.$2;
-                  final accent = opt.$2 == 'pending'
-                      ? Colors.red.shade600
-                      : opt.$2 == 'paid'
-                          ? Colors.green.shade600
-                          : colors.primary;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: GestureDetector(
-                      onTap: () => _onStatusChanged(opt.$2),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: sel ? accent : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: sel ? accent : colors.border),
-                        ),
-                        child: Text(opt.$1,
-                            style: typography.bodySmallSemiBold.copyWith(
-                                color: sel ? Colors.white : colors.textSecondary)),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-          Expanded(
-            child: familiesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => AbmErrorView(
-                message: friendlyErrorMessage(e),
-                onRetry: () {
-                  ref.invalidate(familiesPageProvider);
-                  ref.invalidate(familiesProvider);
-                },
-              ),
-              data: (pagedResult) {
-                final families = pagedResult.items;
-                if (families.isEmpty) {
-                  return AbmEmptyState(
-                    icon: _query.isEmpty ? LucideIcons.users : LucideIcons.searchX,
-                    title: _query.isEmpty ? 'No sibling families yet' : 'No families found',
-                    message: _query.isEmpty
-                        ? 'Families with two or more enrolled children appear here. Search a parent to collect for a single child too.'
-                        : 'Try a different parent name, phone number, Iqama ID or child name.',
-                  );
-                }
-                return Column(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
+                child: Row(
                   children: [
-                    Expanded(
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                        itemCount: families.length,
-                        separatorBuilder: (_, _) => const Gap(12),
-                        itemBuilder: (context, i) => _FamilyCard(
-                          family: families[i],
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => FamilyDetailScreen(familyKey: families[i].key),
-                          )),
-                        ),
-                      ),
-                    ),
-                    if (pagedResult.totalPages > 1)
+                    Text('Fees', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: AbmTokens.s12),
+                    for (final opt in const [('All', 'all'), ('Pending', 'pending'), ('Paid', 'paid')])
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        child: AbmPaginationBar(
-                          page: pagedResult.page,
-                          totalPages: pagedResult.totalPages,
-                          total: pagedResult.total,
-                          onPage: (p) => setState(() => _page = p),
+                        padding: const EdgeInsets.only(right: AbmTokens.s8),
+                        child: AbmChip(
+                          label: opt.$1,
+                          selected: _status == opt.$2,
+                          onTap: () => _onStatusChanged(opt.$2),
                         ),
                       ),
                   ],
-                );
-              },
-            ),
+                ),
+              ),
+              Expanded(
+                child: familiesAsync.when(
+                  loading: () => const AbmListSkeleton(rows: 6),
+                  error: (e, _) => AbmError(
+                    message: friendlyErrorMessage(e),
+                    onRetry: () {
+                      ref.invalidate(familiesPageProvider);
+                      ref.invalidate(familiesProvider);
+                    },
+                  ),
+                  data: (pagedResult) {
+                    final families = pagedResult.items;
+                    if (families.isEmpty) {
+                      return AbmEmpty(
+                        icon: _query.isEmpty ? LucideIcons.users : LucideIcons.searchX,
+                        title: _query.isEmpty ? 'No sibling families yet' : 'No families found',
+                        message: _query.isEmpty
+                            ? 'Families with two or more enrolled children appear here. Search a parent to collect for a single child too.'
+                            : 'Try a different parent name, phone number, Iqama ID or child name.',
+                      );
+                    }
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s24),
+                            itemCount: families.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: AbmTokens.s12),
+                            itemBuilder: (context, i) => _FamilyCard(
+                              family: families[i],
+                              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => FamilyDetailScreen(familyKey: families[i].key),
+                              )),
+                            ),
+                          ),
+                        ),
+                        if (pagedResult.totalPages > 1)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s16),
+                            child: _PaginationBar(
+                              page: pagedResult.page,
+                              totalPages: pagedResult.totalPages,
+                              onPage: (p) => setState(() => _page = p),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Token-styled page navigator (replaces the legacy AbmPaginationBar).
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({required this.page, required this.totalPages, required this.onPage});
+  final int page;
+  final int totalPages;
+  final ValueChanged<int> onPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPrev = page > 1;
+    final canNext = page < totalPages;
+    Widget btn(IconData icon, bool enabled, int target, String tip) => IconButton(
+          icon: Icon(icon, size: 20),
+          tooltip: tip,
+          color: AbmTokens.brand,
+          disabledColor: AbmTokens.muted.withValues(alpha: 0.35),
+          visualDensity: VisualDensity.compact,
+          onPressed: enabled ? () => onPage(target) : null,
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
+      decoration: BoxDecoration(
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
+          btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+            child: Text('Page $page of ${totalPages < 1 ? 1 : totalPages}', style: AbmType.name),
+          ),
+          btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
+          btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),
         ],
       ),
     );
@@ -387,93 +432,80 @@ class _FamilyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final cleared = family.totalBalance <= 0;
 
-    return Material(
-      color: colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  abmInitialsAvatar(context, family.guardianName, radius: 20),
-                  const Gap(12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(family.guardianName,
-                            style: typography.bodyLargeSemiBold.copyWith(color: colors.textPrimary),
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                        Row(
-                          children: [
-                            Icon(LucideIcons.users, size: 12, color: colors.textSecondary),
-                            const Gap(4),
-                            Flexible(
-                              child: Text(
-                                '${family.childCount} children'
-                                '${family.parentContact.isNotEmpty ? ' • ${family.parentContact}' : ''}',
-                                style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                                maxLines: 1, overflow: TextOverflow.ellipsis,
-                              ),
+    return AbmPressable(
+      onTap: onTap,
+      borderRadius: AbmTokens.br12,
+      semanticLabel: family.guardianName,
+      child: Container(
+        padding: const EdgeInsets.all(AbmTokens.s16),
+        decoration: BoxDecoration(
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: AbmTokens.hairAll,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AbmAvatar(name: family.guardianName, radius: 20),
+                const SizedBox(width: AbmTokens.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(family.guardianName,
+                          style: AbmType.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(LucideIcons.users, size: 12, color: AbmTokens.muted),
+                          const SizedBox(width: AbmTokens.s4),
+                          Flexible(
+                            child: Text(
+                              '${family.childCount} children'
+                              '${family.parentContact.isNotEmpty ? ' • ${family.parentContact}' : ''}',
+                              style: AbmType.secondary,
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Gap(8),
-                  // Balance pill.
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: (cleared ? Colors.green : Colors.red).withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      cleared ? 'Cleared' : sar(family.totalBalance),
-                      style: typography.bodyMediumSemiBold.copyWith(
-                        color: cleared ? Colors.green.shade700 : Colors.red.shade600,
+                          ),
+                        ],
                       ),
-                    ),
+                    ],
                   ),
-                  const Gap(4),
-                  Icon(LucideIcons.chevronRight, size: 18, color: colors.textSecondary),
-                ],
-              ),
-              const Gap(10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: family.children
-                    .map((c) => Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: colors.background,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Text(
-                            '${c.fullName.split(' ').first} · ${c.classroom}',
-                            style: typography.bodySmall.copyWith(color: colors.textSecondary),
-                          ),
-                        ))
-                    .toList(),
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(width: AbmTokens.s8),
+                // Balance pill.
+                AbmStatusPill(
+                  label: cleared ? 'Cleared' : sar(family.totalBalance),
+                  color: cleared ? AbmTokens.success : AbmTokens.danger,
+                ),
+                const SizedBox(width: AbmTokens.s4),
+                const Icon(LucideIcons.chevronRight, size: 18, color: AbmTokens.muted),
+              ],
+            ),
+            const SizedBox(height: AbmTokens.s12),
+            Wrap(
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
+              children: family.children
+                  .map((c) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s4),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.fill,
+                          borderRadius: AbmTokens.brFull,
+                        ),
+                        child: Text(
+                          '${c.fullName.split(' ').first} · ${c.classroom}',
+                          style: AbmType.tiny,
+                        ),
+                      ))
+                  .toList(),
+            ),
+          ],
         ),
       ),
     );
@@ -570,24 +602,29 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final detailAsync = ref.watch(familyDetailProvider(widget.familyKey));
 
     return Scaffold(
-      backgroundColor: colors.background,
-      body: detailAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => AbmErrorView(
-          message: friendlyErrorMessage(e),
-          onRetry: () => ref.invalidate(familyDetailProvider(widget.familyKey)),
+      backgroundColor: AbmTokens.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: _centerWide(
+          context,
+          detailAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator(color: AbmTokens.brand)),
+            error: (e, _) => AbmError(
+              message: friendlyErrorMessage(e),
+              onRetry: () => ref.invalidate(familyDetailProvider(widget.familyKey)),
+            ),
+            data: (detail) {
+              if (!_seeded) {
+                _seed(detail);
+                _seeded = true;
+              }
+              return _buildContent(context, detail);
+            },
+          ),
         ),
-        data: (detail) {
-          if (!_seeded) {
-            _seed(detail);
-            _seeded = true;
-          }
-          return _buildContent(context, detail);
-        },
       ),
     );
   }
@@ -642,64 +679,60 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _buildContent(BuildContext context, FamilyDetail detail) {
-    final colors = context.colors;
-    final typography = context.typography;
     final grand = _grandTotal(detail);
     final selectedCount = detail.children.where((c) => _included.contains(c.studentId)).length;
     final allSelected = selectedCount == detail.children.length;
 
     return Column(
       children: [
-        AbmGradientHeader(
+        AbmTopBar(
           title: detail.guardianName,
-          eyebrow: 'FAMILY FEE COLLECTION',
-          subtitle: '${detail.childCount} children'
+          subtitle: 'Family fees · ${detail.childCount} children'
               '${detail.parentContact.isNotEmpty ? ' • ${detail.parentContact}' : ''}',
-          leading: AbmHeaderIconButton(
-            icon: LucideIcons.arrowLeft,
-            tooltip: 'Back',
-            onTap: () => Navigator.of(context).maybePop(),
-          ),
-          trailing: AbmHeaderIconButton(
-            icon: LucideIcons.keyRound,
-            tooltip: 'Parent login',
-            onTap: () => _manageParentLogin(detail),
-          ),
+          showBack: true,
+          onBack: () => Navigator.of(context).maybePop(),
+          actions: [
+            AbmIconButton(
+              icon: LucideIcons.keyRound,
+              tooltip: 'Parent login',
+              onTap: () => _manageParentLogin(detail),
+            ),
+          ],
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s16),
             children: [
               _familyTotals(context, detail),
               if (detail.siblingDiscount.enabled && detail.siblingDiscount.amount > 0) ...[
-                const Gap(12),
+                const SizedBox(height: AbmTokens.s12),
                 _discountBanner(context, detail.siblingDiscount),
               ],
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               _howToBanner(context),
-              const Gap(12),
+              const SizedBox(height: AbmTokens.s12),
               _arrearsToggle(context),
-              const Gap(16),
+              const SizedBox(height: AbmTokens.s16),
               // Children section header + select all / none.
               Row(
                 children: [
-                  Icon(LucideIcons.users, size: 18, color: colors.primary),
-                  const Gap(8),
+                  const Icon(LucideIcons.users, size: 18, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     child: Text('Children  ($selectedCount of ${detail.children.length} selected)',
-                        style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+                        style: AbmType.name),
                   ),
                   TextButton.icon(
                     onPressed: () => _toggleAll(detail, !allSelected),
                     icon: Icon(allSelected ? LucideIcons.square : LucideIcons.checkSquare, size: 16),
                     label: Text(allSelected ? 'Clear all' : 'Select all'),
-                    style: TextButton.styleFrom(foregroundColor: colors.primary),
+                    style: TextButton.styleFrom(foregroundColor: AbmTokens.brand),
                   ),
                 ],
               ),
-              const Gap(8),
+              const SizedBox(height: AbmTokens.s8),
               ...detail.children.map((c) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.only(bottom: AbmTokens.s12),
                     child: _childCard(context, c),
                   )),
             ],
@@ -712,25 +745,22 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
 
   // Plain-language guide so office staff know exactly what this screen does.
   Widget _howToBanner(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.18)),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: const BoxDecoration(
+        color: AbmTokens.brandSoft,
+        borderRadius: AbmTokens.br12,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.info, size: 18, color: colors.primary),
-          const Gap(10),
+          const Icon(LucideIcons.info, size: 18, color: AbmTokens.brand),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Text(
               'Tick the children you\'re collecting for and set each amount (tap "Full" to charge the full balance). '
               'Tap Collect once — a single receipt covers the whole family.',
-              style: typography.bodySmall.copyWith(color: colors.textPrimary, height: 1.35),
+              style: AbmType.secondary.copyWith(color: AbmTokens.ink),
             ),
           ),
         ],
@@ -739,85 +769,69 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _familyTotals(BuildContext context, FamilyDetail detail) {
-    final colors = context.colors;
-    final typography = context.typography;
     final cleared = detail.totalOutstanding <= 0;
-    Widget cell(String label, double value, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text(sar(value), style: typography.bodyLargeSemiBold.copyWith(color: color)),
-              const Gap(2),
-              Text(label, style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-            ],
-          ),
-        );
+    final stats = <AbmStat>[
+      AbmStat(
+        value: sar(detail.totalOutstanding),
+        label: 'Total due',
+        color: detail.totalOutstanding > 0 ? AbmTokens.danger : AbmTokens.success,
+      ),
+      AbmStat(value: sar(detail.totalCurrentDue), label: 'This month'),
+      AbmStat(
+        value: sar(detail.totalArrears),
+        label: 'Arrears',
+        color: detail.totalArrears > 0 ? AbmTokens.warning : null,
+      ),
+      if (detail.totalAdvance > 0)
+        AbmStat(value: sar(detail.totalAdvance), label: 'Advance', color: AbmTokens.success),
+    ];
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s16),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.wallet, size: 16, color: colors.textSecondary),
-              const Gap(8),
-              Text('Family balance',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+              const Icon(LucideIcons.wallet, size: 16, color: AbmTokens.muted),
+              const SizedBox(width: AbmTokens.s8),
+              Text('Family balance', style: AbmType.secondary),
               const Spacer(),
               if (cleared)
                 Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(LucideIcons.checkCircle2, size: 14, color: Colors.green.shade600),
-                  const Gap(4),
-                  Text('All cleared',
-                      style: typography.bodySmall.copyWith(color: Colors.green.shade600)),
+                  const Icon(LucideIcons.checkCircle2, size: 14, color: AbmTokens.success),
+                  const SizedBox(width: AbmTokens.s4),
+                  Text('All cleared', style: AbmType.secondary.copyWith(color: AbmTokens.success)),
                 ]),
             ],
           ),
-          const Gap(12),
-          Row(
-            children: [
-              cell('Total due', detail.totalOutstanding,
-                  detail.totalOutstanding > 0 ? Colors.red.shade600 : Colors.green.shade600),
-              _vDivider(colors.border),
-              cell('This month', detail.totalCurrentDue, colors.textPrimary),
-              _vDivider(colors.border),
-              cell('Arrears', detail.totalArrears,
-                  detail.totalArrears > 0 ? Colors.orange.shade700 : colors.textPrimary),
-              if (detail.totalAdvance > 0) ...[
-                _vDivider(colors.border),
-                cell('Advance', detail.totalAdvance, Colors.green.shade600),
-              ],
-            ],
-          ),
+          const SizedBox(height: AbmTokens.s12),
+          AbmStatRow(stats: stats),
         ],
       ),
     );
   }
 
-  Widget _vDivider(Color c) => Container(width: 1, height: 34, color: c);
-
   Widget _discountBanner(BuildContext context, SiblingDiscountInfo sd) {
-    final typography = context.typography;
     return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.green.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.green.shade200),
+      padding: const EdgeInsets.all(AbmTokens.s12),
+      decoration: const BoxDecoration(
+        color: AbmTokens.successSoft,
+        borderRadius: AbmTokens.br12,
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.badgePercent, size: 18, color: Colors.green.shade700),
-          const Gap(10),
+          const Icon(LucideIcons.badgePercent, size: 18, color: AbmTokens.success),
+          const SizedBox(width: AbmTokens.s12),
           Expanded(
             child: Text(
               'Sibling discount active — ${sar(sd.amount)} off tuition from child #${sd.fromChild}. '
               'It is already applied to each child\'s monthly bill.',
-              style: typography.bodySmall.copyWith(color: Colors.green.shade800),
+              style: AbmType.secondary.copyWith(color: AbmTokens.success),
             ),
           ),
         ],
@@ -826,26 +840,23 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _arrearsToggle(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s4),
       decoration: BoxDecoration(
-        color: colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        activeThumbColor: colors.primary,
-        title: Text('Clear arrears (oldest months first)',
-            style: typography.bodyMedium.copyWith(color: colors.textPrimary)),
+        activeThumbColor: AbmTokens.brand,
+        title: Text('Clear arrears (oldest months first)', style: AbmType.name),
         subtitle: Text(
           _clearArrears
               ? 'Each child\'s payment clears their oldest dues first; surplus becomes advance credit.'
               : 'Off: collect this month\'s fee for each child.',
-          style: typography.bodySmall.copyWith(color: colors.textSecondary),
+          style: AbmType.secondary,
         ),
         value: _clearArrears,
         onChanged: (v) {
@@ -859,8 +870,6 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _childCard(BuildContext context, FamilyChildDetail c) {
-    final colors = context.colors;
-    final typography = context.typography;
     final included = _included.contains(c.studentId);
     final controller = _amounts[c.studentId]!;
     final fullValue = _clearArrears ? c.totalOutstanding : c.currentBalance;
@@ -874,13 +883,13 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
         });
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      padding: const EdgeInsets.all(14),
+      duration: AbmTokens.fast,
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
-        color: included ? colors.white : colors.white.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(18),
+        color: included ? AbmTokens.canvas : AbmTokens.fill,
+        borderRadius: AbmTokens.br12,
         border: Border.all(
-          color: included ? colors.primary.withValues(alpha: 0.45) : colors.border,
+          color: included ? AbmTokens.brand.withValues(alpha: 0.45) : AbmTokens.hairline,
           width: included ? 1.5 : 1,
         ),
       ),
@@ -890,49 +899,48 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
           // Name row with a tappable check to include/exclude the child.
           InkWell(
             onTap: () => setInclude(!included),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AbmTokens.br8,
             child: Row(
               children: [
                 Checkbox(
                   value: included,
-                  activeColor: colors.primary,
+                  activeColor: AbmTokens.brand,
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   onChanged: (v) => setInclude(v == true),
                 ),
-                const Gap(2),
-                abmInitialsAvatar(context, c.fullName, radius: 18),
-                const Gap(10),
+                const SizedBox(width: AbmTokens.s4),
+                AbmAvatar(name: c.fullName, radius: 18),
+                const SizedBox(width: AbmTokens.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(c.fullName,
-                          style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                          style: AbmType.name,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text('${c.admissionNumber} • ${c.classroom}',
-                          style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                      Text('${c.admissionNumber} • ${c.classroom}', style: AbmType.secondary),
                     ],
                   ),
                 ),
-                AbmStatusPill.status(context, c.status),
+                AbmStatusPill.status(c.status),
               ],
             ),
           ),
-          const Gap(10),
+          const SizedBox(height: AbmTokens.s12),
           // Balance breakdown as clear pills.
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: AbmTokens.s8,
+            runSpacing: AbmTokens.s8,
             children: [
               _breakdownPill(context, 'This month', c.currentBalance,
-                  c.currentBalance > 0 ? Colors.red.shade600 : Colors.green.shade600),
+                  c.currentBalance > 0 ? AbmTokens.danger : AbmTokens.success),
               if (c.arrears > 0)
-                _breakdownPill(context, 'Arrears', c.arrears, Colors.orange.shade700),
+                _breakdownPill(context, 'Arrears', c.arrears, AbmTokens.warning),
               if (c.advanceBalance > 0)
-                _breakdownPill(context, 'Advance credit', c.advanceBalance, Colors.green.shade600),
+                _breakdownPill(context, 'Advance credit', c.advanceBalance, AbmTokens.success),
               if (c.effectiveDiscount > 0)
-                _breakdownPill(context, 'Sibling/Fee discount', c.effectiveDiscount, Colors.teal.shade700),
+                _breakdownPill(context, 'Sibling/Fee discount', c.effectiveDiscount, AbmTokens.brand),
             ],
           ),
           Align(
@@ -942,26 +950,25 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
               icon: const Icon(LucideIcons.plus, size: 15),
               label: const Text('Add books / charge'),
               style: TextButton.styleFrom(
-                foregroundColor: colors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                foregroundColor: AbmTokens.brand,
+                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: 2),
                 minimumSize: const Size(0, 0),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
           ),
-          const Gap(8),
+          const SizedBox(height: AbmTokens.s8),
           // Amount to collect — clearly labelled, with a one-tap "Full" fill.
           Row(
             children: [
-              Text('Collect now',
-                  style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+              Text('Collect now', style: AbmType.secondary),
               const Spacer(),
               if (fullValue > 0)
                 _fillButton(context, 'Full', () {
                   controller.text = fullValue.toStringAsFixed(0);
                   setInclude(true);
                 }),
-              const Gap(8),
+              const SizedBox(width: AbmTokens.s8),
               SizedBox(
                 width: 128,
                 child: TextField(
@@ -970,20 +977,20 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   onChanged: (_) => setState(() {}),
                   textAlign: TextAlign.right,
-                  style: typography.bodyLargeSemiBold.copyWith(color: colors.primary),
+                  style: AbmType.name.copyWith(color: AbmTokens.brand),
                   decoration: InputDecoration(
                     isDense: true,
                     prefixText: 'SAR ',
-                    prefixStyle: typography.bodySmall.copyWith(color: colors.textSecondary),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    prefixStyle: AbmType.secondary,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
                     filled: true,
-                    fillColor: included ? colors.primary.withValues(alpha: 0.06) : colors.background,
+                    fillColor: included ? AbmTokens.brandSoft : AbmTokens.fill,
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.primary.withValues(alpha: 0.3)),
+                      borderRadius: AbmTokens.br12,
+                      borderSide: BorderSide(color: AbmTokens.brand.withValues(alpha: 0.3)),
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    border: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br12,
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -997,75 +1004,57 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _breakdownPill(BuildContext context, String label, double value, Color color) {
-    final typography = context.typography;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: AbmTokens.s4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: AbmTokens.brFull,
       ),
       child: Text('$label · ${sar(value)}',
-          style: typography.bodySmall.copyWith(color: color, fontWeight: FontWeight.w600)),
+          style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
     );
   }
 
   Widget _fillButton(BuildContext context, String label, VoidCallback onTap) {
-    final colors = context.colors;
-    final typography = context.typography;
-    return Material(
-      color: colors.primary.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Text(label,
-              style: typography.bodySmallSemiBold.copyWith(color: colors.primary)),
+    return AbmPressable(
+      onTap: onTap,
+      borderRadius: AbmTokens.brFull,
+      semanticLabel: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s4),
+        decoration: const BoxDecoration(
+          color: AbmTokens.brandSoft,
+          borderRadius: AbmTokens.brFull,
         ),
+        child: Text(label, style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700)),
       ),
     );
   }
 
   Widget _collectBar(BuildContext context, FamilyDetail detail, double grand, int selectedCount) {
-    final colors = context.colors;
-    final typography = context.typography;
-    return Material(
-      elevation: 8,
-      color: colors.white,
+    return Container(
+      decoration: const BoxDecoration(color: AbmTokens.canvas, border: AbmTokens.hairTop),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s12),
           child: Row(
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('$selectedCount ${selectedCount == 1 ? 'child' : 'children'}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-                  Text(sar(grand),
-                      style: typography.h4.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+                  Text('$selectedCount ${selectedCount == 1 ? 'child' : 'children'}', style: AbmType.secondary),
+                  Text(sar(grand), style: AbmType.title.copyWith(color: AbmTokens.brand)),
                 ],
               ),
-              const Gap(16),
+              const SizedBox(width: AbmTokens.s16),
               Expanded(
-                child: SizedBox(
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: (_processing || grand <= 0) ? null : () => _collect(detail),
-                    icon: _processing
-                        ? const SizedBox(
-                            width: 18, height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(LucideIcons.creditCard, size: 18),
-                    label: Text(_processing ? 'Processing…' : 'Collect Combined Payment'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
+                child: AbmButton(
+                  label: _processing ? 'Processing…' : 'Collect Combined Payment',
+                  onPressed: (_processing || grand <= 0) ? null : () => _collect(detail),
+                  icon: LucideIcons.creditCard,
+                  expand: true,
                 ),
               ),
             ],
@@ -1084,87 +1073,75 @@ class _FamilyInvoiceDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final screenHeight = MediaQuery.of(context).size.height;
 
     return SelectionArea(
       child: Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s24, vertical: AbmTokens.s24),
       child: Container(
         constraints: BoxConstraints(maxWidth: 480, maxHeight: screenHeight * 0.88),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: AbmTokens.canvas, borderRadius: BorderRadius.circular(AbmTokens.r20)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(AbmTokens.s24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
                       child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
+                        padding: const EdgeInsets.all(AbmTokens.s12),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.successSoft,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(LucideIcons.checkCircle2, color: Colors.green.shade600, size: 32),
+                        child: const Icon(LucideIcons.checkCircle2, color: AbmTokens.success, size: 32),
                       ),
                     ),
-                    const Gap(12),
-                    Center(
-                      child: Text('Payment Recorded',
-                          style: typography.h3.copyWith(color: colors.textPrimary)),
-                    ),
-                    const Gap(4),
+                    const SizedBox(height: AbmTokens.s12),
+                    Center(child: Text('Payment Recorded', style: AbmType.title)),
+                    const SizedBox(height: AbmTokens.s4),
                     Center(
                       child: Text('Receipt #${receipt.receiptNumber}',
-                          style: typography.bodySmall.copyWith(
-                              color: colors.primary, fontFamily: 'monospace')),
+                          style: AbmType.secondary.copyWith(color: AbmTokens.brand, fontFamily: 'monospace')),
                     ),
-                    const Gap(16),
+                    const SizedBox(height: AbmTokens.s16),
                     _kv(context, 'Guardian', receipt.guardianName),
                     if (receipt.parentContact.isNotEmpty) _kv(context, 'Contact', receipt.parentContact),
                     _kv(context, 'Date', DateFormat('dd MMM yyyy').format(receipt.paidOn)),
-                    const Gap(12),
-                    Divider(color: colors.border),
-                    const Gap(8),
-                    Text('Children', style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
-                    const Gap(8),
+                    const SizedBox(height: AbmTokens.s12),
+                    const AbmHairline(),
+                    const SizedBox(height: AbmTokens.s8),
+                    Text('Children', style: AbmType.name),
+                    const SizedBox(height: AbmTokens.s8),
                     ...receipt.children.map((c) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.only(bottom: AbmTokens.s8),
                           child: Row(
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(c.fullName,
-                                        style: typography.bodyMedium.copyWith(color: colors.textPrimary)),
-                                    Text('${c.classroom} • ${c.monthLabel}',
-                                        style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                                    Text(c.fullName, style: AbmType.body),
+                                    Text('${c.classroom} • ${c.monthLabel}', style: AbmType.secondary),
                                   ],
                                 ),
                               ),
-                              Text(sar(c.amountPaid),
-                                  style: typography.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+                              Text(sar(c.amountPaid), style: AbmType.name),
                             ],
                           ),
                         )),
-                    const Gap(4),
-                    Divider(color: colors.border),
-                    const Gap(8),
+                    const SizedBox(height: AbmTokens.s4),
+                    const AbmHairline(),
+                    const SizedBox(height: AbmTokens.s8),
                     Row(
                       children: [
-                        Expanded(
-                          child: Text('Total Collected',
-                              style: typography.bodyLargeSemiBold.copyWith(color: colors.textPrimary)),
-                        ),
+                        Expanded(child: Text('Total Collected', style: AbmType.name)),
                         Text(sar(receipt.totalCollected),
-                            style: typography.h4.copyWith(color: Colors.green.shade700)),
+                            style: AbmType.title.copyWith(color: AbmTokens.success)),
                       ],
                     ),
                   ],
@@ -1172,46 +1149,37 @@ class _FamilyInvoiceDialog extends StatelessWidget {
               ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: colors.border))),
+              padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s12, AbmTokens.s24, AbmTokens.s24),
+              decoration: const BoxDecoration(border: AbmTokens.hairTop),
               child: Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AbmButton(
+                      label: 'Close',
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(LucideIcons.x, size: 16),
-                      label: const Text('Close'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                      kind: AbmButtonKind.secondary,
+                      icon: LucideIcons.x,
+                      expand: true,
                     ),
                   ),
-                  const Gap(10),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: AbmButton(
+                      label: 'Print',
                       onPressed: () => _printInvoice(),
-                      icon: const Icon(LucideIcons.printer, size: 16),
-                      label: const Text('Print'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                      kind: AbmButtonKind.secondary,
+                      icon: LucideIcons.printer,
+                      expand: true,
                     ),
                   ),
-                  const Gap(10),
+                  const SizedBox(width: AbmTokens.s8),
                   Expanded(
                     flex: 2,
-                    child: ElevatedButton.icon(
+                    child: AbmButton(
+                      label: 'WhatsApp',
                       onPressed: () => _sendWhatsApp(context),
-                      icon: const Icon(LucideIcons.messageCircle, size: 16),
-                      label: const Text('WhatsApp'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF25D366),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
+                      icon: LucideIcons.messageCircle,
+                      expand: true,
                     ),
                   ),
                 ],
@@ -1225,14 +1193,12 @@ class _FamilyInvoiceDialog extends StatelessWidget {
   }
 
   Widget _kv(BuildContext context, String k, String v) {
-    final colors = context.colors;
-    final typography = context.typography;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AbmTokens.s4),
       child: Row(
         children: [
-          SizedBox(width: 100, child: Text(k, style: typography.bodySmall.copyWith(color: colors.textSecondary))),
-          Expanded(child: Text(v, style: typography.bodyMedium.copyWith(color: colors.textPrimary))),
+          SizedBox(width: 100, child: Text(k, style: AbmType.secondary)),
+          Expanded(child: Text(v, style: AbmType.body)),
         ],
       ),
     );
@@ -1555,8 +1521,6 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final t = context.typography;
     final hasLogin = _status?.hasLogin == true;
     final enabled = _status?.enabled == true;
 
@@ -1567,7 +1531,7 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
       content: SizedBox(
         width: 400,
         child: _loading
-            ? const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+            ? const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator(color: AbmTokens.brand)))
             : SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1575,23 +1539,23 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
                   children: [
                     Text(
                       'One login for ${widget.guardianName}\'s family — the parent sees all their children, attendance and fees, and gets absence & fee alerts.',
-                      style: t.bodySmall.copyWith(color: colors.textSecondary),
+                      style: AbmType.secondary,
                     ),
                     const Gap(10),
                     Container(
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(12),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brandSoft,
+                        borderRadius: AbmTokens.br12,
                       ),
                       child: SwitchListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                         dense: true,
+                        activeThumbColor: AbmTokens.brand,
                         value: _phoneLogin,
                         onChanged: _saving ? null : (v) => setState(() => _phoneLogin = v),
-                        title: Text('Sign in with phone number',
-                            style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+                        title: Text('Sign in with phone number', style: AbmType.name),
                         subtitle: Text('Parent logs in with just their mobile — no password needed',
-                            style: t.bodySmall.copyWith(color: colors.textSecondary)),
+                            style: AbmType.secondary),
                       ),
                     ),
                     const Gap(12),
@@ -1600,16 +1564,15 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
-                          color: (enabled ? colors.green : colors.warning).withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
+                          color: (enabled ? AbmTokens.success : AbmTokens.warning).withValues(alpha: 0.12),
+                          borderRadius: AbmTokens.br8,
                         ),
                         child: Row(
                           children: [
                             Icon(enabled ? LucideIcons.checkCircle2 : LucideIcons.pauseCircle,
-                                size: 16, color: enabled ? colors.green : colors.warning),
+                                size: 16, color: enabled ? AbmTokens.success : AbmTokens.warning),
                             const Gap(8),
-                            Text(enabled ? 'Login active' : 'Login disabled',
-                                style: t.bodySmallSemiBold.copyWith(color: colors.textPrimary)),
+                            Text(enabled ? 'Login active' : 'Login disabled', style: AbmType.name),
                           ],
                         ),
                       ),
@@ -1645,12 +1608,12 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
                         padding: const EdgeInsets.only(top: 10),
                         child: Row(
                           children: [
-                            Icon(LucideIcons.info, size: 14, color: colors.textSecondary),
+                            const Icon(LucideIcons.info, size: 14, color: AbmTokens.muted),
                             const Gap(6),
                             Expanded(
                               child: Text(
                                 'Parent signs in with just their mobile number — nothing to share.',
-                                style: t.bodySmall.copyWith(color: colors.textSecondary),
+                                style: AbmType.secondary,
                               ),
                             ),
                           ],
@@ -1664,7 +1627,7 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
                             Expanded(
                               child: Text(
                                 'Share with parent — ${_userCtrl.text.trim()} / ${_passCtrl.text.trim()}',
-                                style: t.bodySmall.copyWith(color: colors.textSecondary),
+                                style: AbmType.secondary,
                               ),
                             ),
                             IconButton(
@@ -1687,7 +1650,7 @@ class _ParentLoginDialogState extends ConsumerState<_ParentLoginDialog> {
         if (hasLogin)
           TextButton(
             onPressed: _saving ? null : _remove,
-            child: Text('Remove', style: TextStyle(color: Colors.red.shade600)),
+            child: const Text('Remove', style: TextStyle(color: AbmTokens.danger)),
           ),
         if (hasLogin)
           TextButton(

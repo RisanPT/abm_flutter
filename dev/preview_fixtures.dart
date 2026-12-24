@@ -159,6 +159,45 @@ OfflineResponse resolvePreviewRequest(
         return OfflineResponse(200, sampleBackupStatus());
       case '/admin/backup/schemas':
         return OfflineResponse(200, sampleBackupSchemas());
+
+      // --- Phase-6 finance (accounts/* + finance/*) ------------------------
+      // Fee-collection directory: paged envelope vs bare array (like /students).
+      case '/accounts/students':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleAccountStudentsPaged()
+                : sampleAccountStudents());
+      // Family fees: paged envelope vs { families: [...] } wrapper.
+      case '/accounts/families':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleFamiliesPaged()
+                : sampleFamiliesWrapped());
+      case '/accounts/family/detail':
+        return OfflineResponse(200, sampleFamilyDetail());
+      case '/accounts/family/login':
+        return OfflineResponse(200, sampleFamilyLogin());
+      case '/accounts/outstanding-dues':
+        return OfflineResponse(200, sampleOutstandingDues());
+      case '/accounts/daily-income':
+        return OfflineResponse(200, sampleDailyIncome());
+      // Expenditure list: paged envelope vs bare array.
+      case '/finance':
+        return OfflineResponse(
+            200,
+            options.uri.queryParameters.containsKey('page')
+                ? sampleExpensesPaged()
+                : sampleExpenses());
+      case '/finance/categories':
+        return OfflineResponse(200, sampleFinanceCategories());
+      case '/finance/salary-preview':
+        return OfflineResponse(200, samplePayrollPreview());
+      case '/finance/report':
+        return OfflineResponse(200, sampleFinanceReport());
+      case '/fee-structures':
+        return OfflineResponse(200, sampleFeeStructures());
     }
 
     // Parent portal child detail + ledger (path carries the student id).
@@ -219,6 +258,22 @@ OfflineResponse resolvePreviewRequest(
     final atr = RegExp(r'^/attendance/teacher-report/([^/]+)$').firstMatch(path);
     if (atr != null) {
       return OfflineResponse(200, sampleTeacherAttendanceDrilldown(atr.group(1)!));
+    }
+
+    // --- Phase-6 finance (id-bearing paths) --------------------------------
+    // The ledger sub-path must be tested before the single-student detail.
+    final sl = RegExp(r'^/accounts/student/([^/]+)/ledger$').firstMatch(path);
+    if (sl != null) {
+      return OfflineResponse(200, sampleAccountLedger(sl.group(1)!));
+    }
+    final sad = RegExp(r'^/accounts/student/([^/]+)$').firstMatch(path);
+    if (sad != null) {
+      return OfflineResponse(200, sampleStudentAccountDetails(sad.group(1)!));
+    }
+    // Institute fee-config (the exact '/institutes' list case is matched first).
+    final ifc = RegExp(r'^/institutes/([^/]+)/fee-config$').firstMatch(path);
+    if (ifc != null) {
+      return OfflineResponse(200, sampleInstituteFeeConfig());
     }
   }
 

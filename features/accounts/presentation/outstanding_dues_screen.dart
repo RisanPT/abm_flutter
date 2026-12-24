@@ -3,9 +3,11 @@ import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
+import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/notifications/data/notification_repository.dart';
-import 'package:abm_madrasa/shared/widgets/abm_ui.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gap/gap.dart';
@@ -130,63 +132,68 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final institute = ref.watch(selectedInstituteProvider);
     final asyncData = ref.watch(_outstandingDuesProvider(_DuesParams(
-      instituteId: institute.id, 
+      instituteId: institute.id,
       month: _monthKey,
     )));
 
     return Scaffold(
-      backgroundColor: colors.background,
+      backgroundColor: AbmTokens.canvas,
       body: Column(
         children: [
-          AbmGradientHeader(
-            title: 'Outstanding Dues',
-            leading: const SizedBox(width: 40),
-            trailing: Row(
+          SafeArea(
+            bottom: false,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AbmHeaderIconButton(
-                  icon: LucideIcons.bellRing,
-                  tooltip: 'Send fee reminders',
-                  onTap: _sendFeeReminders,
+                AbmTopBar(
+                  title: 'Outstanding Dues',
+                  actions: [
+                    AbmIconButton(
+                      icon: LucideIcons.bellRing,
+                      tooltip: 'Send fee reminders',
+                      onTap: _sendFeeReminders,
+                    ),
+                    asyncData.whenData((data) => AbmIconButton(
+                          icon: LucideIcons.download,
+                          tooltip: 'Export PDF',
+                          onTap: () => _exportPdf(data),
+                        )).value ?? const SizedBox.shrink(),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                asyncData.whenData((data) => AbmHeaderIconButton(
-                      icon: LucideIcons.download,
-                      tooltip: 'Export PDF',
-                      onTap: () => _exportPdf(data),
-                    )).value ?? const SizedBox.shrink(),
-              ],
-            ),
-            bottom: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _pickMonth,
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.calendar, size: 16, color: Colors.white),
-                      const SizedBox(width: 8),
-                      Text(_monthLabel, style: typography.bodyMediumSemiBold.copyWith(color: Colors.white)),
-                      const SizedBox(width: 4),
-                      const Icon(LucideIcons.chevronDown, size: 16, color: Colors.white),
-                    ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AbmPressable(
+                      onTap: _pickMonth,
+                      borderRadius: AbmTokens.brFull,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                        decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.brFull),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.ink),
+                            const SizedBox(width: AbmTokens.s8),
+                            Text(_monthLabel, style: AbmType.name),
+                            const SizedBox(width: AbmTokens.s4),
+                            const Icon(LucideIcons.chevronDown, size: 16, color: AbmTokens.muted),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                const AbmHairline(),
+              ],
             ),
           ),
           Expanded(
             child: asyncData.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text(friendlyErrorMessage(e))),
+              loading: () => const AbmListSkeleton(),
+              error: (e, _) => AbmError(message: friendlyErrorMessage(e)),
               data: (data) => _buildBody(context, data),
             ),
           ),
@@ -196,9 +203,6 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
   }
 
   Widget _buildBody(BuildContext context, _DuesSummary data) {
-    final colors = context.colors;
-    final typography = context.typography;
-
     final filtered = data.students.where((s) {
       if (_search.isEmpty) return true;
       final q = _search.toLowerCase();
@@ -217,8 +221,8 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
     }
     List<_DueStudent> familyOf(_DueStudent s) => families[s.guardianContact.replaceAll(' ', '')] ?? [s];
 
-    return Padding(
-      padding: const EdgeInsets.all(24),
+    final body = Padding(
+      padding: const EdgeInsets.all(AbmTokens.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -230,63 +234,53 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
                 title: 'Total Outstanding',
                 value: sar(data.totalOutstanding),
                 icon: LucideIcons.alertCircle,
-                color: Colors.red,
-                gradient: true,
+                color: AbmTokens.danger,
               ),
               _SummaryCard(
                 title: 'Students with Dues',
                 value: '${data.studentsWithDues}',
                 icon: LucideIcons.users,
-                color: Colors.orange,
+                color: AbmTokens.warning,
               ),
               _SummaryCard(
                 title: 'Total Collected',
                 value: sar(data.totalCollected),
                 icon: LucideIcons.checkCircle,
-                color: Colors.green,
+                color: AbmTokens.success,
               ),
             ];
             return isWide
-                ? Row(children: cards.expand((c) => [Expanded(child: c), const Gap(16)]).toList()..removeLast())
-                : Column(children: cards.expand((c) => [c, const Gap(12)]).toList()..removeLast());
+                ? Row(children: cards.expand((c) => [Expanded(child: c), const Gap(AbmTokens.s16)]).toList()..removeLast())
+                : Column(children: cards.expand((c) => [c, const Gap(AbmTokens.s12)]).toList()..removeLast());
           }),
-          const Gap(24),
+          const Gap(AbmTokens.s24),
 
           // Search bar
-          TextField(
-            onChanged: (v) => setState(() => _search = v),
-            decoration: InputDecoration(
-              hintText: 'Search by name, class or guardian...',
-              prefixIcon: const Icon(LucideIcons.search, size: 20),
-              filled: true,
-              fillColor: colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+          Container(
+            decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+            child: TextField(
+              onChanged: (v) => setState(() => _search = v),
+              style: AbmType.body,
+              decoration: InputDecoration(
+                hintText: 'Search by name, class or guardian...',
+                hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: 14),
+              ),
             ),
           ),
-          const Gap(16),
+          const Gap(AbmTokens.s16),
 
-          Row(
-            children: [
-              Text('${filtered.length} Students with Outstanding Fees', style: typography.h4),
-            ],
-          ),
-          const Gap(12),
+          Text('${filtered.length} Students with Outstanding Fees', style: AbmType.section),
+          const Gap(AbmTokens.s12),
 
           // List
           Expanded(
             child: filtered.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.checkCircle2, size: 48, color: Colors.green.shade400),
-                        const Gap(12),
-                        Text(
-                          _search.isEmpty ? 'All fees are cleared! 🎉' : 'No matching students found',
-                          style: typography.bodyLargeSemiBold.copyWith(color: colors.textSecondary),
-                        ),
-                      ],
-                    ),
+                ? AbmEmpty(
+                    icon: LucideIcons.checkCircle2,
+                    title: _search.isEmpty ? 'All fees are cleared! 🎉' : 'No matching students found',
                   )
                 : ListView.builder(
                     itemCount: filtered.length,
@@ -303,6 +297,16 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
         ],
       ),
     );
+
+    return context.isDesktop
+        ? Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
+              child: body,
+            ),
+          )
+        : body;
   }
 
   Future<void> _exportPdf(_DuesSummary data) async {
@@ -444,40 +448,33 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.title, required this.value, required this.icon, required this.color, this.gradient = false});
+  const _SummaryCard({required this.title, required this.value, required this.icon, required this.color});
   final String title;
   final String value;
   final IconData icon;
   final Color color;
-  final bool gradient;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AbmTokens.s16),
       decoration: BoxDecoration(
-        color: gradient ? null : context.colors.white,
-        gradient: gradient
-            ? LinearGradient(colors: [color, color.withValues(alpha: 0.7)], begin: Alignment.topLeft, end: Alignment.bottomRight)
-            : null,
-        borderRadius: BorderRadius.circular(20),
-        border: gradient ? null : Border.all(color: context.colors.border),
+        color: AbmTokens.canvas,
+        borderRadius: AbmTokens.br12,
+        border: AbmTokens.hairAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: gradient ? Colors.white : color, size: 24),
-          const Gap(12),
-          Text(value,
-              style: context.typography.h3.copyWith(
-                color: gradient ? Colors.white : context.colors.textPrimary,
-                fontSize: 22,
-              )),
-          const Gap(4),
-          Text(title,
-              style: context.typography.bodySmall.copyWith(
-                color: gradient ? Colors.white70 : context.colors.textSecondary,
-              )),
+          Container(
+            padding: const EdgeInsets.all(AbmTokens.s8),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: AbmTokens.br8),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const Gap(AbmTokens.s12),
+          Text(value, style: AbmType.title),
+          const Gap(AbmTokens.s4),
+          Text(title, style: AbmType.secondary),
         ],
       ),
     );
@@ -492,80 +489,57 @@ class _DueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final typography = context.typography;
     final isPending = student.status == 'Pending';
-    final statusColor = isPending ? Colors.red : Colors.orange;
+    final statusColor = isPending ? AbmTokens.danger : AbmTokens.warning;
 
-    return GestureDetector(
+    return AbmPressable(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+        padding: const EdgeInsets.all(AbmTokens.s16),
         decoration: BoxDecoration(
-          color: colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.border),
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: AbmTokens.hairAll,
         ),
         child: Row(
           children: [
-            CircleAvatar(
+            AbmAvatar(
+              name: student.fullName,
+              photoUrl: student.photoUrl,
               radius: 24,
-              backgroundColor: statusColor.withValues(alpha: 0.1),
-              backgroundImage: student.photoUrl != null && student.photoUrl!.isNotEmpty
-                  ? NetworkImage(student.photoUrl!)
-                  : null,
-              child: student.photoUrl == null || student.photoUrl!.isEmpty
-                  ? Text(
-                      student.fullName.isNotEmpty ? student.fullName[0] : 'S',
-                      style: TextStyle(fontWeight: FontWeight.w800, color: statusColor),
-                    )
-                  : null,
+              tint: statusColor,
             ),
-            const Gap(14),
+            const Gap(AbmTokens.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(student.fullName, style: typography.bodyLargeSemiBold),
-                  Text('${student.classroom} • ${student.monthLabel}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary)),
-                  Text('Guardian: ${student.guardianName}',
-                      style: typography.bodySmall.copyWith(color: colors.textSecondary)),
+                  Text(student.fullName, style: AbmType.name),
+                  Text('${student.classroom} • ${student.monthLabel}', style: AbmType.secondary),
+                  Text('Guardian: ${student.guardianName}', style: AbmType.secondary),
                 ],
               ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(sar(student.balance),
-                    style: typography.bodyLargeSemiBold.copyWith(color: statusColor)),
-                const Gap(4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(student.status,
-                      style: TextStyle(color: statusColor, fontWeight: FontWeight.w700, fontSize: 11)),
-                ),
+                Text(sar(student.balance), style: AbmType.name.copyWith(color: statusColor)),
+                const Gap(AbmTokens.s4),
+                AbmStatusPill(label: student.status, color: statusColor),
                 if (onFamilyInvoice != null) ...[
-                  const Gap(6),
-                  InkWell(
+                  const Gap(AbmTokens.s8),
+                  AbmPressable(
                     onTap: onFamilyInvoice,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(LucideIcons.users, size: 13, color: colors.primary),
-                          const Gap(4),
-                          Text('Family invoice',
-                              style: typography.caption.copyWith(color: colors.primary, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
+                    semanticLabel: 'Family invoice',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.users, size: 13, color: AbmTokens.brand),
+                        const Gap(AbmTokens.s4),
+                        Text('Family invoice',
+                            style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w600)),
+                      ],
                     ),
                   ),
                 ],
