@@ -722,48 +722,84 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: AbmTokens.s12),
-                  Wrap(
-                    spacing: AbmTokens.s8,
-                    runSpacing: AbmTokens.s8,
-                    children: [
-                      AbmButton(
-                        label: 'Add Class',
-                        icon: LucideIcons.plus,
-                        onPressed: () => showAddClassSheet(context,
-                            instituteId: _instituteId, initialDate: _focusedDay, initialShift: _shift, onSaved: _refresh),
-                      ),
-                      AbmButton(
-                        label: 'Defaults',
-                        kind: AbmButtonKind.secondary,
-                        icon: LucideIcons.calendarClock,
-                        onPressed: _showShiftDefaultsDialog,
-                      ),
-                      AbmButton(
-                        label: 'Auto-fill $_shift',
-                        icon: LucideIcons.zap,
-                        onPressed: _applyDefaultSchedule,
-                      ),
-                      AbmButton(
-                        label: 'Bulk Plan',
-                        kind: AbmButtonKind.secondary,
-                        icon: LucideIcons.calendarRange,
-                        onPressed: _showBulkPlanDialog,
-                      ),
-                      AbmButton(
-                        label: 'Teacher Leave',
-                        kind: AbmButtonKind.secondary,
-                        icon: LucideIcons.userMinus,
-                        onPressed: _showTeacherLeaveDialog,
-                      ),
-                    ],
+                  // Actions — a compact horizontal toolbar. AbmButton (like the
+                  // Today pill) centres its content with no intrinsic width, so
+                  // inside a Wrap it would otherwise stretch to full width and
+                  // stack one-per-row; IntrinsicWidth sizes each to its label so
+                  // they flow horizontally (and wrap only if the row is tight).
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 600;
+                      void addClass() => showAddClassSheet(context,
+                          instituteId: _instituteId, initialDate: _focusedDay, initialShift: _shift, onSaved: _refresh);
+                      final secondaryActions = <Widget>[
+                        AbmButton(
+                          label: 'Defaults',
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.calendarClock,
+                          onPressed: _showShiftDefaultsDialog,
+                        ),
+                        AbmButton(
+                          label: 'Auto-fill $_shift',
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.zap,
+                          onPressed: _applyDefaultSchedule,
+                        ),
+                        AbmButton(
+                          label: 'Bulk Plan',
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.calendarRange,
+                          onPressed: _showBulkPlanDialog,
+                        ),
+                        AbmButton(
+                          label: 'Teacher Leave',
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.userMinus,
+                          onPressed: _showTeacherLeaveDialog,
+                        ),
+                      ];
+
+                      if (!wide) {
+                        // Narrow: a prominent full-width primary, then the
+                        // secondary actions as a compact wrapped row.
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AbmButton(label: 'Add Class', icon: LucideIcons.plus, expand: true, onPressed: addClass),
+                            const SizedBox(height: AbmTokens.s8),
+                            Wrap(
+                              spacing: AbmTokens.s8,
+                              runSpacing: AbmTokens.s8,
+                              children: [for (final b in secondaryActions) IntrinsicWidth(child: b)],
+                            ),
+                          ],
+                        );
+                      }
+
+                      // Desktop / tablet: one compact horizontal toolbar that
+                      // wraps to a second line only when the width is tight.
+                      return Wrap(
+                        spacing: AbmTokens.s8,
+                        runSpacing: AbmTokens.s8,
+                        children: [
+                          IntrinsicWidth(
+                            child: AbmButton(label: 'Add Class', icon: LucideIcons.plus, onPressed: addClass),
+                          ),
+                          for (final b in secondaryActions) IntrinsicWidth(child: b),
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: AbmTokens.s12),
+                  // Date navigation — month stepper, academic year, shift, and the
+                  // jump-to-today control together (Today moved out of the action
+                  // stack, where it belongs). IntrinsicWidth keeps the Today pill
+                  // from stretching to full width inside the Wrap.
                   Wrap(
                     spacing: AbmTokens.s8,
                     runSpacing: AbmTokens.s8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      _navPill('Today', () => setState(() => _focusedDay = instituteToday())),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -809,6 +845,7 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
                           _shiftTab('Shift-2'),
                         ],
                       ),
+                      _navPill('Today', () => setState(() => _focusedDay = instituteToday())),
                     ],
                   ),
                 ],
@@ -828,10 +865,14 @@ class _ShiftPlannerScreenState extends ConsumerState<ShiftPlannerScreen> {
       borderRadius: AbmTokens.br8,
       child: Container(
         height: 36,
-        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
         decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
-        child: Text(label, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+        // widthFactor: 1 shrink-wraps horizontally (and still centres vertically)
+        // so the pill sizes to its label instead of stretching to full width.
+        child: Center(
+          widthFactor: 1,
+          child: Text(label, style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600)),
+        ),
       ),
     );
   }
