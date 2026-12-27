@@ -15,6 +15,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
+// ── Dark sidebar / rail palette ──────────────────────────────────────────────
+// The old `MainShellScaffold` look: a brand dark-green surface (`colors.primary`)
+// with white-alpha inactive text/icons and a gold (`colors.secondary`) active
+// accent. Derived from existing tokens — no raw colours introduced. Only the
+// desktop sidebar and tablet rail use these; the content area, the mobile bottom
+// bar and the mobile top-bar institute switcher stay on the light palette.
+const Color _navBg = AbmTokens.brand;
+const Color _navActive = AbmTokens.gold;
+final Color _navActiveBg = AbmTokens.onBrand.withValues(alpha: 0.12);
+final Color _navInactive = AbmTokens.onBrand.withValues(alpha: 0.75);
+final Color _navText = AbmTokens.onBrand.withValues(alpha: 0.90);
+final Color _navHair = AbmTokens.onBrand.withValues(alpha: 0.16);
+final Color _navFill = AbmTokens.onBrand.withValues(alpha: 0.08);
+final Color _navAvatar = AbmTokens.onBrand.withValues(alpha: 0.14);
+final Color _navOverline = AbmTokens.onBrand.withValues(alpha: 0.60);
+
 /// A bottom-bar / sidebar destination.
 class AbmTab {
   const AbmTab({required this.route, required this.icon, required this.label, this.unreadDot = false});
@@ -34,7 +50,7 @@ class AbmTab {
 ///
 /// - Mobile (<600): content + a 5-tab bottom bar (Home · Role · Inbox · Explore · Profile).
 /// - Tablet (600–1023): a 72px icon rail + content.
-/// - Desktop (≥1024): a 240px light sidebar + content.
+/// - Desktop (≥1024): a 240px dark-green sidebar + content.
 class AbmShell extends ConsumerWidget {
   const AbmShell({super.key, required this.child});
   final Widget child;
@@ -206,7 +222,8 @@ class AbmBottomBar extends StatelessWidget {
   }
 }
 
-/// Tablet icon rail (72px).
+/// Tablet icon rail (72px) — dark-green surface, white/gold icons (matches the
+/// desktop sidebar).
 class _Rail extends StatelessWidget {
   const _Rail({required this.tabs, required this.current, required this.onGo, this.unread = 0});
   final List<AbmTab> tabs;
@@ -218,7 +235,7 @@ class _Rail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: AbmTokens.rail,
-      color: AbmTokens.canvas,
+      color: _navBg,
       child: SafeArea(
         child: Column(
           children: [
@@ -226,7 +243,7 @@ class _Rail extends StatelessWidget {
             Container(
               width: 36,
               height: 36,
-              decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.br8),
+              decoration: BoxDecoration(color: _navAvatar, borderRadius: AbmTokens.br8),
               alignment: Alignment.center,
               child: const Icon(LucideIcons.graduationCap, color: AbmTokens.onBrand, size: 20),
             ),
@@ -242,7 +259,7 @@ class _Rail extends StatelessWidget {
                           AbmIconButton(
                             icon: tabs[i].icon,
                             tooltip: tabs[i].label,
-                            color: i == current ? AbmTokens.brand : AbmTokens.muted,
+                            color: i == current ? _navActive : _navInactive,
                             onTap: () => onGo(tabs[i].route),
                           ),
                           if (unread > 0) Positioned(top: 4, right: 4, child: _CountBadge(unread)),
@@ -251,7 +268,7 @@ class _Rail extends StatelessWidget {
                     : AbmIconButton(
                         icon: tabs[i].icon,
                         tooltip: tabs[i].label,
-                        color: i == current ? AbmTokens.brand : AbmTokens.muted,
+                        color: i == current ? _navActive : _navInactive,
                         onTap: () => onGo(tabs[i].route),
                       ),
               ),
@@ -262,7 +279,7 @@ class _Rail extends StatelessWidget {
               child: AbmIconButton(
                 icon: LucideIcons.sparkles,
                 tooltip: 'AI Assistant',
-                color: AbmTokens.muted,
+                color: _navInactive,
                 onTap: () => showErpAssistantModal(context),
               ),
             ),
@@ -274,7 +291,8 @@ class _Rail extends StatelessWidget {
   }
 }
 
-/// Desktop light sidebar (240px): wordmark, role nav items, profile/settings footer.
+/// Desktop dark-green sidebar (240px): wordmark, role nav items, profile/settings
+/// footer. White-alpha inactive, gold active (old `MainShellScaffold` palette).
 class _Sidebar extends StatelessWidget {
   const _Sidebar({required this.role, required this.allowed, required this.location, required this.onGo, this.unread = 0});
   final String role;
@@ -290,7 +308,7 @@ class _Sidebar extends StatelessWidget {
     final items = role.navigationItems(allowed);
     return Container(
       width: AbmTokens.sidebar,
-      color: AbmTokens.canvas,
+      color: _navBg,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,12 +320,12 @@ class _Sidebar extends StatelessWidget {
                   Container(
                     width: 36,
                     height: 36,
-                    decoration: const BoxDecoration(color: AbmTokens.brand, borderRadius: AbmTokens.br8),
+                    decoration: BoxDecoration(color: _navAvatar, borderRadius: AbmTokens.br8),
                     alignment: Alignment.center,
                     child: const Icon(LucideIcons.graduationCap, color: AbmTokens.onBrand, size: 20),
                   ),
                   const SizedBox(width: AbmTokens.s12),
-                  Expanded(child: Text('Anas Bin Malik', style: AbmType.section, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  Expanded(child: Text('Anas Bin Malik', style: AbmType.section.copyWith(color: AbmTokens.onBrand), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 ],
               ),
             ),
@@ -324,7 +342,7 @@ class _Sidebar extends StatelessWidget {
                 ],
               ),
             ),
-            const AbmHairline(),
+            Divider(height: 1, thickness: 1, color: _navHair),
             // Notifications — available to every role on desktop (was only under
             // the admin-only Administration group), with the live unread count.
             _navRow(LucideIcons.inbox, 'Notifications', RouteNames.notifications, badgeCount: unread),
@@ -349,19 +367,19 @@ class _Sidebar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
           decoration: BoxDecoration(
-            color: active ? AbmTokens.brandSoft : Colors.transparent,
+            color: active ? _navActiveBg : Colors.transparent,
             borderRadius: AbmTokens.br8,
           ),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: active ? AbmTokens.brand : AbmTokens.muted),
+              Icon(icon, size: 20, color: active ? _navActive : _navInactive),
               const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AbmType.name.copyWith(color: active ? AbmTokens.brand : AbmTokens.ink, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
+                  style: AbmType.name.copyWith(color: active ? _navActive : _navText, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
                 ),
               ),
               if (badgeCount > 0) _CountBadge(badgeCount),
@@ -384,14 +402,14 @@ class _Sidebar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: AbmTokens.muted),
+              Icon(icon, size: 20, color: _navInactive),
               const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AbmType.name.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w500),
+                  style: AbmType.name.copyWith(color: _navText, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -407,7 +425,7 @@ class _Sidebar extends StatelessWidget {
 /// children (each a token-styled row that highlights when it is the active
 /// route). The section auto-expands when the current route moves inside it —
 /// mirrors the old `MainShellScaffold` ExpansionTile behaviour, restyled with
-/// the redesign tokens so children are reachable from the new light sidebar.
+/// the redesign tokens so children are reachable from the dark sidebar.
 class _NavSection extends StatefulWidget {
   const _NavSection({required this.item, required this.location, required this.onGo});
   final AppNavItem item;
@@ -458,7 +476,7 @@ class _NavSectionState extends State<_NavSection> {
                     padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
                     child: Row(
                       children: [
-                        Icon(item.icon, size: 20, color: sectionActive ? AbmTokens.brand : AbmTokens.muted),
+                        Icon(item.icon, size: 20, color: sectionActive ? _navActive : _navInactive),
                         const SizedBox(width: AbmTokens.s12),
                         Expanded(
                           child: Text(
@@ -466,7 +484,7 @@ class _NavSectionState extends State<_NavSection> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AbmType.name.copyWith(
-                              color: sectionActive ? AbmTokens.brand : AbmTokens.ink,
+                              color: sectionActive ? _navActive : _navText,
                               fontWeight: sectionActive ? FontWeight.w700 : FontWeight.w600,
                             ),
                           ),
@@ -485,7 +503,7 @@ class _NavSectionState extends State<_NavSection> {
                   child: Icon(
                     _expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
                     size: 18,
-                    color: AbmTokens.muted,
+                    color: _navInactive,
                   ),
                 ),
               ),
@@ -495,8 +513,8 @@ class _NavSectionState extends State<_NavSection> {
             Padding(
               padding: const EdgeInsets.only(left: AbmTokens.s16, top: 2, bottom: 2),
               child: Container(
-                decoration: const BoxDecoration(
-                  border: Border(left: BorderSide(color: AbmTokens.hairline)),
+                decoration: BoxDecoration(
+                  border: Border(left: BorderSide(color: _navHair)),
                 ),
                 child: Column(
                   children: [for (final child in children) _childRow(child)],
@@ -518,12 +536,12 @@ class _NavSectionState extends State<_NavSection> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
           decoration: BoxDecoration(
-            color: active ? AbmTokens.brandSoft : Colors.transparent,
+            color: active ? _navActiveBg : Colors.transparent,
             borderRadius: AbmTokens.br8,
           ),
           child: Row(
             children: [
-              Icon(child.icon, size: 18, color: active ? AbmTokens.brand : AbmTokens.muted),
+              Icon(child.icon, size: 18, color: active ? _navActive : _navInactive),
               const SizedBox(width: AbmTokens.s12),
               Expanded(
                 child: Text(
@@ -531,7 +549,7 @@ class _NavSectionState extends State<_NavSection> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AbmType.name.copyWith(
-                    color: active ? AbmTokens.brand : AbmTokens.ink,
+                    color: active ? _navActive : _navText,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -547,7 +565,8 @@ class _NavSectionState extends State<_NavSection> {
 /// A small unread-count badge (shows "99+" past 99), token-styled. Replaces the
 /// old static unread dot with a live count from `unreadCountProvider`, shown on
 /// the shell's notifications entries (mobile Inbox tab, tablet rail, desktop
-/// sidebar).
+/// sidebar). Gold fill + white text reads on both the light bottom bar and the
+/// dark sidebar/rail.
 class _CountBadge extends StatelessWidget {
   const _CountBadge(this.count);
   final int count;
@@ -578,9 +597,9 @@ enum _SwitcherVariant { sidebar, rail, topbar }
 ///
 /// Self-gates to super admin / IT admin (same `canSwitch` rule as the old chip);
 /// for every other role it renders nothing, so non-global roles never see it.
-/// - sidebar: a labelled pill under the desktop brand header.
-/// - rail: an icon button in the tablet rail.
-/// - topbar: a compact icon button added to [AbmTopBar] on mobile only.
+/// - sidebar: a labelled pill under the desktop brand header (dark treatment).
+/// - rail: an icon button in the tablet rail (dark treatment).
+/// - topbar: a compact icon button added to [AbmTopBar] on mobile only (light).
 class _InstituteSwitcher extends ConsumerWidget {
   const _InstituteSwitcher({required this.variant});
   final _SwitcherVariant variant;
@@ -601,7 +620,7 @@ class _InstituteSwitcher extends ConsumerWidget {
           child: AbmIconButton(
             icon: institute.icon,
             tooltip: 'Switch institute · ${institute.name}',
-            color: AbmTokens.muted,
+            color: _navInactive,
             onTap: open,
           ),
         );
@@ -621,18 +640,18 @@ class _InstituteSwitcher extends ConsumerWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
               decoration: BoxDecoration(
-                color: AbmTokens.fill,
+                color: _navFill,
                 borderRadius: AbmTokens.br12,
-                border: Border.all(color: AbmTokens.hairline),
+                border: Border.all(color: _navHair),
               ),
               child: Row(
                 children: [
                   Container(
                     width: 28,
                     height: 28,
-                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    decoration: BoxDecoration(color: _navAvatar, borderRadius: AbmTokens.br8),
                     alignment: Alignment.center,
-                    child: Icon(institute.icon, size: 16, color: AbmTokens.brand),
+                    child: Icon(institute.icon, size: 16, color: AbmTokens.gold),
                   ),
                   const SizedBox(width: AbmTokens.s12),
                   Expanded(
@@ -640,10 +659,10 @@ class _InstituteSwitcher extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('INSTITUTE', style: AbmType.tiny),
+                        Text('INSTITUTE', style: AbmType.tiny.copyWith(color: _navOverline)),
                         Text(
                           institute.name,
-                          style: AbmType.name,
+                          style: AbmType.name.copyWith(color: AbmTokens.onBrand),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -651,7 +670,7 @@ class _InstituteSwitcher extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: AbmTokens.s8),
-                  const Icon(LucideIcons.chevronsUpDown, size: 16, color: AbmTokens.muted),
+                  Icon(LucideIcons.chevronsUpDown, size: 16, color: _navInactive),
                 ],
               ),
             ),
