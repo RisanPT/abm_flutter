@@ -2,8 +2,10 @@ import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
+import 'package:abm_madrasa/features/assistant/presentation/erp_assistant_chat_modal.dart';
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
+import 'package:abm_madrasa/features/notifications/data/notification_repository.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
@@ -19,6 +21,10 @@ class AbmTab {
   final String route;
   final IconData icon;
   final String label;
+
+  /// Marks the destination that carries the unread-notifications badge (the
+  /// Inbox tab). The live count comes from `unreadCountProvider`, passed into
+  /// the bars as `unread`; this just flags which tab it belongs on.
   final bool unreadDot;
 }
 
@@ -40,6 +46,9 @@ class AbmShell extends ConsumerWidget {
     final location = GoRouterState.of(context).uri.path;
     final tabs = buildTabs(role, allowed);
     final current = _activeIndex(tabs, location);
+    // Live unread-notifications count — restores the badge the old shell showed
+    // on every screen for every role (was a hardcoded static dot here).
+    final unread = ref.watch(unreadCountProvider);
 
     void go(String route) {
       if (GoRouterState.of(context).uri.path != route) context.go(route);
@@ -50,9 +59,9 @@ class AbmShell extends ConsumerWidget {
         backgroundColor: AbmTokens.canvas,
         body: Row(
           children: [
-            _Sidebar(role: role, allowed: allowed, location: location, onGo: go),
+            _Sidebar(role: role, allowed: allowed, location: location, onGo: go, unread: unread),
             const VerticalDivider(width: 1, thickness: 1, color: AbmTokens.hairline),
-            Expanded(child: child),
+            Expanded(child: SelectionArea(child: child)),
           ],
         ),
       );
@@ -63,9 +72,9 @@ class AbmShell extends ConsumerWidget {
         backgroundColor: AbmTokens.canvas,
         body: Row(
           children: [
-            _Rail(tabs: tabs, current: current, onGo: go),
+            _Rail(tabs: tabs, current: current, onGo: go, unread: unread),
             const VerticalDivider(width: 1, thickness: 1, color: AbmTokens.hairline),
-            Expanded(child: child),
+            Expanded(child: SelectionArea(child: child)),
           ],
         ),
       );
@@ -73,8 +82,8 @@ class AbmShell extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AbmTokens.canvas,
-      body: child,
-      bottomNavigationBar: AbmBottomBar(tabs: tabs, current: current, onGo: go),
+      body: SelectionArea(child: child),
+      bottomNavigationBar: AbmBottomBar(tabs: tabs, current: current, onGo: go, unread: unread),
     );
   }
 
@@ -131,12 +140,13 @@ class AbmShell extends ConsumerWidget {
 }
 
 /// The mobile 5-tab bottom bar. Icon-only (tooltip + Semantics each), active tab
-/// filled/heavier, unread dot on Inbox. No raised centre button.
+/// filled/heavier, live unread count on Inbox. No raised centre button.
 class AbmBottomBar extends StatelessWidget {
-  const AbmBottomBar({super.key, required this.tabs, required this.current, required this.onGo});
+  const AbmBottomBar({super.key, required this.tabs, required this.current, required this.onGo, this.unread = 0});
   final List<AbmTab> tabs;
   final int current;
   final void Function(String route) onGo;
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
@@ -174,11 +184,11 @@ class AbmBottomBar extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   Icon(tab.icon, size: 24, color: color),
-                  if (tab.unreadDot)
+                  if (tab.unreadDot && unread > 0)
                     Positioned(
-                      top: -2,
-                      right: -4,
-                      child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: AbmTokens.gold, shape: BoxShape.circle)),
+                      top: -8,
+                      right: -12,
+                      child: _CountBadge(unread),
                     ),
                 ],
               ),
@@ -198,10 +208,11 @@ class AbmBottomBar extends StatelessWidget {
 
 /// Tablet icon rail (72px).
 class _Rail extends StatelessWidget {
-  const _Rail({required this.tabs, required this.current, required this.onGo});
+  const _Rail({required this.tabs, required this.current, required this.onGo, this.unread = 0});
   final List<AbmTab> tabs;
   final int current;
   final void Function(String route) onGo;
+  final int unread;
 
   @override
   Widget build(BuildContext context) {
@@ -224,14 +235,38 @@ class _Rail extends StatelessWidget {
             for (var i = 0; i < tabs.length; i++)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
-                child: AbmIconButton(
-                  icon: tabs[i].icon,
-                  tooltip: tabs[i].label,
-                  badge: tabs[i].unreadDot,
-                  color: i == current ? AbmTokens.brand : AbmTokens.muted,
-                  onTap: () => onGo(tabs[i].route),
-                ),
+                child: tabs[i].unreadDot
+                    ? Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          AbmIconButton(
+                            icon: tabs[i].icon,
+                            tooltip: tabs[i].label,
+                            color: i == current ? AbmTokens.brand : AbmTokens.muted,
+                            onTap: () => onGo(tabs[i].route),
+                          ),
+                          if (unread > 0) Positioned(top: 4, right: 4, child: _CountBadge(unread)),
+                        ],
+                      )
+                    : AbmIconButton(
+                        icon: tabs[i].icon,
+                        tooltip: tabs[i].label,
+                        color: i == current ? AbmTokens.brand : AbmTokens.muted,
+                        onTap: () => onGo(tabs[i].route),
+                      ),
               ),
+            const Spacer(),
+            // AI Assistant — reachable from every screen (was dropped from the shell).
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
+              child: AbmIconButton(
+                icon: LucideIcons.sparkles,
+                tooltip: 'AI Assistant',
+                color: AbmTokens.muted,
+                onTap: () => showErpAssistantModal(context),
+              ),
+            ),
+            const SizedBox(height: AbmTokens.s8),
           ],
         ),
       ),
@@ -241,11 +276,12 @@ class _Rail extends StatelessWidget {
 
 /// Desktop light sidebar (240px): wordmark, role nav items, profile/settings footer.
 class _Sidebar extends StatelessWidget {
-  const _Sidebar({required this.role, required this.allowed, required this.location, required this.onGo});
+  const _Sidebar({required this.role, required this.allowed, required this.location, required this.onGo, this.unread = 0});
   final String role;
   final Set<String> allowed;
   final String location;
   final void Function(String route) onGo;
+  final int unread;
 
   bool _isActive(String route) => location == route || location.startsWith('$route/');
 
@@ -289,6 +325,11 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             const AbmHairline(),
+            // Notifications — available to every role on desktop (was only under
+            // the admin-only Administration group), with the live unread count.
+            _navRow(LucideIcons.inbox, 'Notifications', RouteNames.notifications, badgeCount: unread),
+            // AI Assistant — a shell action on every screen (opens the modal).
+            _actionRow(context, LucideIcons.sparkles, 'AI Assistant', () => showErpAssistantModal(context)),
             _navRow(LucideIcons.user, 'Profile', RouteNames.profile),
             _navRow(LucideIcons.settings, 'Settings', RouteNames.settings),
             const SizedBox(height: AbmTokens.s8),
@@ -298,7 +339,7 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  Widget _navRow(IconData icon, String label, String route) {
+  Widget _navRow(IconData icon, String label, String route, {int badgeCount = 0}) {
     final active = _isActive(route);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -321,6 +362,36 @@ class _Sidebar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AbmType.name.copyWith(color: active ? AbmTokens.brand : AbmTokens.ink, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
+                ),
+              ),
+              if (badgeCount > 0) _CountBadge(badgeCount),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A sidebar footer row that runs an action (e.g. opens a modal) instead of
+  /// navigating — used for the AI Assistant, which is a modal, not a route.
+  Widget _actionRow(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: AbmPressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AbmTokens.muted),
+              const SizedBox(width: AbmTokens.s12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AbmType.name.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -468,6 +539,30 @@ class _NavSectionState extends State<_NavSection> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A small unread-count badge (shows "99+" past 99), token-styled. Replaces the
+/// old static unread dot with a live count from `unreadCountProvider`, shown on
+/// the shell's notifications entries (mobile Inbox tab, tablet rail, desktop
+/// sidebar).
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count);
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minWidth: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: const BoxDecoration(color: AbmTokens.gold, borderRadius: AbmTokens.brFull),
+      alignment: Alignment.center,
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        textAlign: TextAlign.center,
+        style: AbmType.tiny.copyWith(color: AbmTokens.onBrand, fontWeight: FontWeight.w700),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
+import 'package:abm_madrasa/features/assistant/presentation/erp_assistant_chat_modal.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_shell.dart';
@@ -51,7 +52,7 @@ class ProfileScreen extends ConsumerWidget {
                     title: 'AI Assistant',
                     subtitle: 'Ask about the madrasa',
                     trailing: const Icon(LucideIcons.chevronRight, size: 18, color: AbmTokens.muted),
-                    onTap: () => context.go(RouteNames.settings),
+                    onTap: () => showErpAssistantModal(context),
                   ),
                   const AbmHairline(indent: AbmTokens.s16),
                   AbmListRow(

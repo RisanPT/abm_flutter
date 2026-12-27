@@ -29,6 +29,13 @@ class DashboardScreen extends ConsumerWidget {
         ? ref.read(permissionControllerProvider.notifier).getPermissionsForRole(user.role)
         : <String>{};
     final canFinance = allowed.contains(AppModule.finance.name) || allowed.contains(AppModule.accounts.name);
+    // Routes this role can reach — gates the quick actions, same as the old dashboard.
+    final navRoutes = user != null
+        ? user.role
+            .navigationItems(allowed)
+            .expand((i) => [i.route, ...(i.children?.map((c) => c.route) ?? const <String>[])])
+            .toSet()
+        : <String>{};
     final state = ref.watch(dashboardControllerProvider);
 
     return SafeArea(
@@ -53,7 +60,7 @@ class DashboardScreen extends ConsumerWidget {
               data: (stats) => RefreshIndicator(
                 color: AbmTokens.brand,
                 onRefresh: () => ref.read(dashboardControllerProvider.notifier).refresh(),
-                child: _Content(stats: stats, canFinance: canFinance),
+                child: _Content(stats: stats, canFinance: canFinance, navRoutes: navRoutes),
               ),
             ),
           ),
@@ -64,9 +71,10 @@ class DashboardScreen extends ConsumerWidget {
 }
 
 class _Content extends StatelessWidget {
-  const _Content({required this.stats, required this.canFinance});
+  const _Content({required this.stats, required this.canFinance, required this.navRoutes});
   final DashboardStats stats;
   final bool canFinance;
+  final Set<String> navRoutes;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +95,21 @@ class _Content extends StatelessWidget {
       AbmStat(value: stats.upcomingEvents.toString().padLeft(2, '0'), label: 'Upcoming events'),
     ];
 
+    final quickActions = <_QuickAction>[
+      if (navRoutes.contains(RouteNames.attendance))
+        const _QuickAction(LucideIcons.clipboardCheck, 'Attendance', RouteNames.attendance),
+      if (navRoutes.contains(RouteNames.finance))
+        const _QuickAction(LucideIcons.banknote, 'Collect Fee', RouteNames.finance),
+      if (navRoutes.contains(RouteNames.students))
+        const _QuickAction(LucideIcons.userPlus, 'Add Student', RouteNames.addStudent),
+      if (navRoutes.contains(RouteNames.timetable))
+        const _QuickAction(LucideIcons.calendarDays, 'Timetable', RouteNames.timetable),
+      if (navRoutes.contains(RouteNames.transport))
+        const _QuickAction(LucideIcons.bus, 'Transport', RouteNames.transport),
+      if (navRoutes.contains(RouteNames.progressReports))
+        const _QuickAction(LucideIcons.fileSpreadsheet, 'Upload Grades', RouteNames.progressReports),
+    ];
+
     final segments = stats.segmentData.entries
         .where((e) => e.value.income != 0 || e.value.expense != 0)
         .toList();
@@ -102,6 +125,13 @@ class _Content extends StatelessWidget {
         ),
         const SizedBox(height: AbmTokens.s8),
         const AbmHairline(),
+
+        // Quick actions — one-tap shortcuts, gated by the role's nav routes.
+        if (quickActions.isNotEmpty) ...[
+          const AbmSectionHeader(title: 'Quick actions'),
+          _QuickActions(actions: quickActions),
+          const AbmHairline(),
+        ],
 
         // 2 — Chart
         if (canFinance && stats.monthlyFinanceData.length > 1) ...[
@@ -140,6 +170,75 @@ class _Content extends StatelessWidget {
       );
     }
     return content;
+  }
+}
+
+/// A one-tap shortcut on the dashboard.
+class _QuickAction {
+  const _QuickAction(this.icon, this.label, this.route);
+  final IconData icon;
+  final String label;
+  final String route;
+}
+
+/// Horizontal row of quick-action tiles — re-adds the shortcut row the old
+/// dashboard had (`_buildQuickActions`), token-styled. Each tile pushes the same
+/// route the old one did; role gating is applied by the caller.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.actions});
+  final List<_QuickAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: AbmTokens.screenPad,
+      child: Row(
+        children: [
+          for (final a in actions)
+            Padding(
+              padding: const EdgeInsets.only(right: AbmTokens.s12),
+              child: _QuickTile(action: a),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickTile extends StatelessWidget {
+  const _QuickTile({required this.action});
+  final _QuickAction action;
+
+  @override
+  Widget build(BuildContext context) {
+    return AbmPressable(
+      onTap: () => context.push(action.route),
+      semanticLabel: action.label,
+      child: SizedBox(
+        width: 84,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br12),
+              alignment: Alignment.center,
+              child: Icon(action.icon, size: 24, color: AbmTokens.brand),
+            ),
+            const SizedBox(height: AbmTokens.s8),
+            Text(
+              action.label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AbmType.tiny.copyWith(color: AbmTokens.ink),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

@@ -109,6 +109,7 @@ class _DataBackupScreenState extends ConsumerState<DataBackupScreen> {
             const AbmTopBar(
               title: 'Data Backup',
               subtitle: 'Export every record as JSON · runs automatically each month',
+              showBack: true,
             ),
             const AbmHairline(),
             Expanded(
