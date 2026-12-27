@@ -1,4 +1,5 @@
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
+import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/auth/domain/user_model.dart';
@@ -6,6 +7,7 @@ import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:abm_madrasa/shared/widgets/institute_banner_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -218,6 +220,7 @@ class _Rail extends StatelessWidget {
               child: const Icon(LucideIcons.graduationCap, color: AbmTokens.onBrand, size: 20),
             ),
             const SizedBox(height: AbmTokens.s16),
+            const _InstituteSwitcher(variant: _SwitcherVariant.rail),
             for (var i = 0; i < tabs.length; i++)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
@@ -272,6 +275,7 @@ class _Sidebar extends StatelessWidget {
                 ],
               ),
             ),
+            const _InstituteSwitcher(variant: _SwitcherVariant.sidebar),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
@@ -469,6 +473,99 @@ class _NavSectionState extends State<_NavSection> {
   }
 }
 
+enum _SwitcherVariant { sidebar, rail, topbar }
+
+/// The active-institute switcher, surfaced in the shell so global admins can
+/// re-scope data from every redesigned screen (the old `InstituteBannerChip`
+/// only lived in `ABMPageHeader`, which the redesign replaced). It reuses the
+/// existing picker via [showInstitutePicker] and the existing
+/// `selectedInstituteProvider` — no scoping/provider logic changes here.
+///
+/// Self-gates to super admin / IT admin (same `canSwitch` rule as the old chip);
+/// for every other role it renders nothing, so non-global roles never see it.
+/// - sidebar: a labelled pill under the desktop brand header.
+/// - rail: an icon button in the tablet rail.
+/// - topbar: a compact icon button added to [AbmTopBar] on mobile only.
+class _InstituteSwitcher extends ConsumerWidget {
+  const _InstituteSwitcher({required this.variant});
+  final _SwitcherVariant variant;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(authControllerProvider).asData?.value?.role;
+    final canSwitch = role == AppRoles.superAdmin || role == AppRoles.itAdmin;
+    if (!canSwitch) return const SizedBox.shrink();
+
+    final institute = ref.watch(selectedInstituteProvider);
+    void open() => showInstitutePicker(context, ref);
+
+    switch (variant) {
+      case _SwitcherVariant.rail:
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
+          child: AbmIconButton(
+            icon: institute.icon,
+            tooltip: 'Switch institute · ${institute.name}',
+            color: AbmTokens.muted,
+            onTap: open,
+          ),
+        );
+      case _SwitcherVariant.topbar:
+        return AbmIconButton(
+          icon: LucideIcons.building2,
+          tooltip: 'Switch institute · ${institute.name}',
+          color: AbmTokens.muted,
+          onTap: open,
+        );
+      case _SwitcherVariant.sidebar:
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s8, 0, AbmTokens.s8, AbmTokens.s8),
+          child: AbmPressable(
+            onTap: open,
+            semanticLabel: 'Switch institute. Current institute: ${institute.name}',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+              decoration: BoxDecoration(
+                color: AbmTokens.fill,
+                borderRadius: AbmTokens.br12,
+                border: Border.all(color: AbmTokens.hairline),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: const BoxDecoration(color: AbmTokens.brandSoft, borderRadius: AbmTokens.br8),
+                    alignment: Alignment.center,
+                    child: Icon(institute.icon, size: 16, color: AbmTokens.brand),
+                  ),
+                  const SizedBox(width: AbmTokens.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('INSTITUTE', style: AbmType.tiny),
+                        Text(
+                          institute.name,
+                          style: AbmType.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AbmTokens.s8),
+                  const Icon(LucideIcons.chevronsUpDown, size: 16, color: AbmTokens.muted),
+                ],
+              ),
+            ),
+          ),
+        );
+    }
+  }
+}
+
 /// A reusable 52px mobile top bar for redesigned screens (title left, ≤2 actions
 /// right; or a back arrow + centred title for detail screens).
 class AbmTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -515,6 +612,7 @@ class AbmTopBar extends StatelessWidget implements PreferredSizeWidget {
             else
               const SizedBox(width: AbmTokens.s8),
             Expanded(child: centerTitle ? Center(child: titleCol) : titleCol),
+            if (context.isMobile) const _InstituteSwitcher(variant: _SwitcherVariant.topbar),
             ...actions,
           ],
         ),

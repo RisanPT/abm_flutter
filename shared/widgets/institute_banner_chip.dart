@@ -82,14 +82,20 @@ class InstituteBannerChip extends ConsumerWidget {
     );
   }
 
-  void _showPremiumPicker(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => _InstitutePickerSheet(ref: ref),
-    );
-  }
+  void _showPremiumPicker(BuildContext context, WidgetRef ref) => showInstitutePicker(context, ref);
+}
+
+/// Opens the premium institute picker sheet — the SAME sheet [InstituteBannerChip]
+/// uses — so the redesign shell can surface the existing picker on every screen
+/// without duplicating it. Callers gate visibility by role (super admin / IT
+/// admin); this changes no institute scoping or provider logic.
+void showInstitutePicker(BuildContext context, WidgetRef ref) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (ctx) => _InstitutePickerSheet(ref: ref),
+  );
 }
 
 class _InstitutePickerSheet extends ConsumerWidget {
