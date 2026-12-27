@@ -276,7 +276,11 @@ class _Sidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
                 children: [
-                  for (final item in items) _navRow(item.icon, item.label, item.route),
+                  for (final item in items)
+                    if (item.children != null && item.children!.isNotEmpty)
+                      _NavSection(item: item, location: location, onGo: onGo)
+                    else
+                      _navRow(item.icon, item.label, item.route),
                 ],
               ),
             ),
@@ -313,6 +317,148 @@ class _Sidebar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AbmType.name.copyWith(color: active ? AbmTokens.brand : AbmTokens.ink, fontWeight: active ? FontWeight.w700 : FontWeight.w500),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A desktop-sidebar parent that has sub-items. The header is tappable to the
+/// section's own landing route; a trailing chevron expands / collapses the
+/// children (each a token-styled row that highlights when it is the active
+/// route). The section auto-expands when the current route moves inside it —
+/// mirrors the old `MainShellScaffold` ExpansionTile behaviour, restyled with
+/// the redesign tokens so children are reachable from the new light sidebar.
+class _NavSection extends StatefulWidget {
+  const _NavSection({required this.item, required this.location, required this.onGo});
+  final AppNavItem item;
+  final String location;
+  final void Function(String route) onGo;
+
+  @override
+  State<_NavSection> createState() => _NavSectionState();
+}
+
+class _NavSectionState extends State<_NavSection> {
+  late bool _expanded = _sectionActive;
+
+  bool _isActive(String route) => widget.location == route || widget.location.startsWith('$route/');
+
+  bool get _sectionActive =>
+      _isActive(widget.item.route) || (widget.item.children?.any((c) => _isActive(c.route)) ?? false);
+
+  @override
+  void didUpdateWidget(covariant _NavSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Auto-expand whenever navigation moves the current route into this section.
+    // Never auto-collapses, so a section the user opened stays open.
+    if (widget.location != oldWidget.location && _sectionActive && !_expanded) {
+      _expanded = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final sectionActive = _sectionActive;
+    final children = item.children ?? const <AppNavItem>[];
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // Label + icon navigate to the section's landing page.
+              Expanded(
+                child: AbmPressable(
+                  onTap: () => widget.onGo(item.route),
+                  semanticLabel: item.label,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+                    child: Row(
+                      children: [
+                        Icon(item.icon, size: 20, color: sectionActive ? AbmTokens.brand : AbmTokens.muted),
+                        const SizedBox(width: AbmTokens.s12),
+                        Expanded(
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AbmType.name.copyWith(
+                              color: sectionActive ? AbmTokens.brand : AbmTokens.ink,
+                              fontWeight: sectionActive ? FontWeight.w700 : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Chevron toggles expand / collapse without navigating.
+              AbmPressable(
+                onTap: () => setState(() => _expanded = !_expanded),
+                semanticLabel: _expanded ? 'Collapse ${item.label}' : 'Expand ${item.label}',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
+                  child: Icon(
+                    _expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                    size: 18,
+                    color: AbmTokens.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.only(left: AbmTokens.s16, top: 2, bottom: 2),
+              child: Container(
+                decoration: const BoxDecoration(
+                  border: Border(left: BorderSide(color: AbmTokens.hairline)),
+                ),
+                child: Column(
+                  children: [for (final child in children) _childRow(child)],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _childRow(AppNavItem child) {
+    final active = _isActive(child.route);
+    return Padding(
+      padding: const EdgeInsets.only(left: AbmTokens.s8, top: 2, bottom: 2),
+      child: AbmPressable(
+        onTap: () => widget.onGo(child.route),
+        semanticLabel: child.label,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+          decoration: BoxDecoration(
+            color: active ? AbmTokens.brandSoft : Colors.transparent,
+            borderRadius: AbmTokens.br8,
+          ),
+          child: Row(
+            children: [
+              Icon(child.icon, size: 18, color: active ? AbmTokens.brand : AbmTokens.muted),
+              const SizedBox(width: AbmTokens.s12),
+              Expanded(
+                child: Text(
+                  child.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AbmType.name.copyWith(
+                    color: active ? AbmTokens.brand : AbmTokens.ink,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ),
             ],
