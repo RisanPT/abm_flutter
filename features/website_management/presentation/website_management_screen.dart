@@ -1,6 +1,9 @@
 import 'package:abm_madrasa/features/website_management/domain/website_content_model.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/features/website_management/presentation/website_controller.dart';
+import 'package:abm_madrasa/shared/ui/abm_components.dart';
+import 'package:abm_madrasa/shared/ui/abm_shell.dart';
+import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
@@ -25,8 +28,21 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
     final state = ref.watch(websiteControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Website Content Management')),
-      body: state.when(
+      backgroundColor: AbmTokens.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // Match every other shell screen: AbmTopBar header (left-aligned
+            // title) instead of a bare Material AppBar (which centred the title).
+            const AbmTopBar(
+              title: 'Website Content Management',
+              subtitle: 'Edit the public website — hero, committees, events, news and gallery',
+              showBack: true,
+            ),
+            const AbmHairline(),
+            Expanded(
+              child: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text(friendlyErrorMessage(err))),
         data: (content) {
@@ -77,6 +93,10 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
             ),
           );
         },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
