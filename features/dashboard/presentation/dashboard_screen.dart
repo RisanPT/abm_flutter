@@ -339,17 +339,25 @@ class _SegmentRow extends StatelessWidget {
     final netColor = net >= 0 ? AbmTokens.success : AbmTokens.danger;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
-      child: Row(
-        children: [
-          Expanded(child: Text(name, style: AbmType.name)),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+      // Screen stays full-width, but bound the label→amount pair so they read as a
+      // unit instead of stranding across a very wide monitor.
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+          child: Row(
             children: [
-              Text('SAR ${NumberFormat.decimalPattern().format(net)}', style: AbmType.name.copyWith(color: netColor)),
-              Text('In ${NumberFormat.compact().format(data.income)} · Out ${NumberFormat.compact().format(data.expense)}', style: AbmType.tiny),
+              Expanded(child: Text(name, style: AbmType.name)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('SAR ${NumberFormat.decimalPattern().format(net)}', style: AbmType.name.copyWith(color: netColor)),
+                  Text('In ${NumberFormat.compact().format(data.income)} · Out ${NumberFormat.compact().format(data.expense)}', style: AbmType.tiny),
+                ],
+              ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -362,15 +370,22 @@ class _ActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFee = a.type == 'Fee';
-    return AbmListRow(
-      leading: SizedBox(
-        width: 40,
-        height: 40,
-        child: Icon(isFee ? LucideIcons.wallet : LucideIcons.userPlus, size: 22, color: AbmTokens.brand),
+    // Bound the row so the time doesn't strand at the far edge on wide monitors.
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+        child: AbmListRow(
+          leading: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(isFee ? LucideIcons.wallet : LucideIcons.userPlus, size: 22, color: AbmTokens.brand),
+          ),
+          title: a.title,
+          subtitle: a.subtitle,
+          trailing: Text(abmRelativeTime(a.time.toLocal()), style: AbmType.tiny),
+        ),
       ),
-      title: a.title,
-      subtitle: a.subtitle,
-      trailing: Text(abmRelativeTime(a.time.toLocal()), style: AbmType.tiny),
     );
   }
 }
