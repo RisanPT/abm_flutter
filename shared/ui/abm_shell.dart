@@ -331,8 +331,7 @@ class _Sidebar extends StatelessWidget {
             ),
             const _InstituteSwitcher(variant: _SwitcherVariant.sidebar),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+              child: _SidebarNav(
                 children: [
                   for (final item in items)
                     if (item.children != null && item.children!.isNotEmpty)
@@ -350,7 +349,7 @@ class _Sidebar extends StatelessWidget {
             _actionRow(context, LucideIcons.sparkles, 'AI Assistant', () => showErpAssistantModal(context)),
             _navRow(LucideIcons.user, 'Profile', RouteNames.profile),
             _navRow(LucideIcons.settings, 'Settings', RouteNames.settings),
-            const SizedBox(height: AbmTokens.s8),
+            const SizedBox(height: AbmTokens.s12),
           ],
         ),
       ),
@@ -415,6 +414,49 @@ class _Sidebar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Scrollable main-nav area for the desktop sidebar. Owns a [ScrollController]
+/// so a persistent, light scrollbar can signal that the nav scrolls on short
+/// windows — Flutter web's default thumb is near-invisible on the dark sidebar,
+/// and the pinned footer squeezes the scroll region so items can hide.
+class _SidebarNav extends StatefulWidget {
+  const _SidebarNav({required this.children});
+  final List<Widget> children;
+
+  @override
+  State<_SidebarNav> createState() => _SidebarNavState();
+}
+
+class _SidebarNavState extends State<_SidebarNav> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // RawScrollbar paints a thumb deterministically on web (the Material
+    // Scrollbar's theme thumb colour is unreliable on the canvas renderer).
+    // Light token thumb (white @ 40%) so it reads on the dark-green sidebar.
+    return RawScrollbar(
+      controller: _controller,
+      thumbVisibility: true,
+      thumbColor: AbmTokens.onBrand.withValues(alpha: 0.4),
+      thickness: 6,
+      radius: const Radius.circular(AbmTokens.s4),
+      child: ListView(
+        controller: _controller,
+        // Bottom pad so the last item doesn't jam the footer divider, and a
+        // little right pad so rows clear the always-on thumb.
+        padding: const EdgeInsets.fromLTRB(AbmTokens.s8, 0, AbmTokens.s12, AbmTokens.s12),
+        children: widget.children,
       ),
     );
   }
