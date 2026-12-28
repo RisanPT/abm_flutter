@@ -175,7 +175,13 @@ class StaffCheckinScreen extends ConsumerWidget {
       constraints: const BoxConstraints(minHeight: AbmTokens.rowMin),
       padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
       decoration: const BoxDecoration(border: AbmTokens.hairTop),
-      child: Row(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        // Tighten: keep the date and status a comfortable distance apart on
+        // wide monitors instead of stranding the pill at the far edge.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+          child: Row(
         children: [
           Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: AbmTokens.s12),
@@ -184,6 +190,8 @@ class StaffCheckinScreen extends ConsumerWidget {
           ),
           AbmStatusPill.status(r.status),
         ],
+      ),
+        ),
       ),
     );
   }
