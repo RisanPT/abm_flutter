@@ -1141,7 +1141,13 @@ class _ExpenseCard extends StatelessWidget {
           borderRadius: AbmTokens.br12,
           border: Border.all(color: AbmTokens.hairline),
         ),
-        child: Row(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          // Tighten: cluster the row content so the amount/actions don't strand
+          // far from the description on wide monitors.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+            child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Teacher / Salary Avatar
@@ -1265,6 +1271,8 @@ class _ExpenseCard extends StatelessWidget {
             ),
           ],
         ),
+          ),
+        ),
       );
     }
 
@@ -1280,7 +1288,11 @@ class _ExpenseCard extends StatelessWidget {
         borderRadius: AbmTokens.br12,
         border: Border.all(color: AbmTokens.hairline),
       ),
-      child: Row(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+          child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
@@ -1380,6 +1392,8 @@ class _ExpenseCard extends StatelessWidget {
           ),
         ],
       ),
+          ),
+        ),
     );
   }
 }
