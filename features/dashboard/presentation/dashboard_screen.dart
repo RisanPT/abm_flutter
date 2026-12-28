@@ -163,12 +163,8 @@ class _Content extends StatelessWidget {
       ],
     );
 
-    if (context.isDesktop) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide), child: content),
-      );
-    }
+    // Data screens render full-width edge-to-edge on desktop (no contentWide cap);
+    // inner sections keep AbmTokens.screenPad horizontal padding so nothing is flush.
     return content;
   }
 }

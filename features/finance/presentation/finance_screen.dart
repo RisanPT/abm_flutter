@@ -451,15 +451,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
         return Padding(
           padding: EdgeInsets.fromLTRB(hPad, AbmTokens.s16, hPad, AbmTokens.s16),
-          child: context.isDesktop
-              ? Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
-                    child: content,
-                  ),
-                )
-              : content,
+          child: content,
         );
       },
     );
@@ -639,15 +631,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
         return Padding(
           padding: EdgeInsets.fromLTRB(hPad, AbmTokens.s16, hPad, AbmTokens.s16),
-          child: context.isDesktop
-              ? Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
-                    child: content,
-                  ),
-                )
-              : content,
+          child: content,
         );
       },
     );

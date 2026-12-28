@@ -545,14 +545,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     );
   }
 
-  /// Centres wide content on desktop so it doesn't stretch edge-to-edge.
-  Widget _constrainWide(Widget child) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
-          child: child,
-        ),
-      );
+  /// Full-width edge-to-edge on desktop (no contentWide cap).
+  Widget _constrainWide(Widget child) => child;
 
   Widget _header(BuildContext context) {
     final controls = Padding(
@@ -944,14 +938,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         _totalsBar(context, p),
       ],
     );
-    if (context.isDesktop) {
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
-          child: content,
-        ),
-      );
-    }
+    // Full-width edge-to-edge on desktop (no contentWide cap).
     return content;
   }
 

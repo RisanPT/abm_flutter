@@ -3,7 +3,6 @@ import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/features/notifications/data/notification_repository.dart';
 import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_shell.dart';
@@ -298,15 +297,8 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
       ),
     );
 
-    return context.isDesktop
-        ? Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
-              child: body,
-            ),
-          )
-        : body;
+    // Full-width edge-to-edge on desktop (no contentWide cap).
+    return body;
   }
 
   Future<void> _exportPdf(_DuesSummary data) async {
