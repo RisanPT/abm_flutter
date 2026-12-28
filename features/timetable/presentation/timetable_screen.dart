@@ -173,7 +173,20 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
           AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
-      child: Wrap(spacing: AbmTokens.s8, runSpacing: AbmTokens.s8, children: actions),
+      // AbmButton centres its content with no intrinsic width, so inside a Wrap
+      // it would stretch to the full width and stack one-per-row (pushing the
+      // calendar below the fold on desktop). IntrinsicWidth sizes each button to
+      // its label, so the actions form a compact horizontal row that wraps to a
+      // second line only when the width is tight. The full-width SizedBox keeps
+      // the row left-aligned (the parent Column centres its children).
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: AbmTokens.s8,
+          runSpacing: AbmTokens.s8,
+          children: [for (final a in actions) IntrinsicWidth(child: a)],
+        ),
+      ),
     );
   }
 
