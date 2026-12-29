@@ -237,7 +237,14 @@ class _SchemaList extends StatelessWidget {
               border: Border.all(color: AbmTokens.hairline),
             ),
             padding: const EdgeInsets.all(AbmTokens.s16),
-            child: Column(
+            // Tighten: cluster the collection → count pairs so the counts
+            // don't strand at the far edge of the full-width card on wide
+            // monitors (card stays edge-to-edge; inert below contentForm).
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -259,6 +266,8 @@ class _SchemaList extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+              ),
             ),
           ),
           const SizedBox(height: AbmTokens.s12),

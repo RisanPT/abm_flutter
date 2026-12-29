@@ -803,7 +803,13 @@ class _RosterRow extends StatelessWidget {
           border: Border.all(
               color: logged ? AbmTokens.success.withValues(alpha: 0.3) : AbmTokens.hairline),
         ),
-        child: Row(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          // Tighten: cluster the row content so the status/Log-entry action
+          // doesn't strand far from the student's name on wide monitors.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+            child: Row(
           children: [
             AbmAvatar(
               name: student.fullName,
@@ -917,6 +923,8 @@ class _RosterRow extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+          ),
         ),
       ),
     );

@@ -955,7 +955,13 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         borderRadius: AbmTokens.br12,
         border: AbmTokens.hairAll,
       ),
-      child: Column(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        // Tighten: cluster the card content to a comfortable width so the Pay
+        // button and amount don't strand far from the name on wide monitors.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -1064,6 +1070,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             ),
           ],
         ],
+      ),
+        ),
       ),
     );
   }

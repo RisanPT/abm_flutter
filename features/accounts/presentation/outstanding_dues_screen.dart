@@ -518,7 +518,13 @@ class _DueCard extends StatelessWidget {
           borderRadius: AbmTokens.br12,
           border: AbmTokens.hairAll,
         ),
-        child: Row(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          // Tighten: cluster the row content so the balance/status don't strand
+          // far from the student's name on wide monitors.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm),
+            child: Row(
           children: [
             AbmAvatar(
               name: student.fullName,
@@ -564,6 +570,8 @@ class _DueCard extends StatelessWidget {
             ),
           ],
         ),
+            ),
+          ),
       ),
     );
   }

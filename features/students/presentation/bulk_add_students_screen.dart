@@ -503,6 +503,9 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
 
   Widget _toolbar(BuildContext context, List<String> gradeNames) {
     return Container(
+      // Fill width so the left-aligned toolbar sits flush with the table below
+      // (the parent Column centres otherwise).
+      width: double.infinity,
       padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,29 +513,39 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
           Wrap(
             spacing: AbmTokens.s8,
             runSpacing: AbmTokens.s8,
+            // IntrinsicWidth so each AbmButton shrinks to its label and the row
+            // reads as a compact horizontal toolbar instead of full-width stacked.
             children: [
-              AbmButton(
-                label: 'Add Row',
-                icon: LucideIcons.plus,
-                kind: AbmButtonKind.secondary,
-                onPressed: () => _addRows(1),
+              IntrinsicWidth(
+                child: AbmButton(
+                  label: 'Add Row',
+                  icon: LucideIcons.plus,
+                  kind: AbmButtonKind.secondary,
+                  onPressed: () => _addRows(1),
+                ),
               ),
-              AbmButton(
-                label: '+5 Rows',
-                icon: LucideIcons.rows,
-                kind: AbmButtonKind.secondary,
-                onPressed: () => _addRows(5),
+              IntrinsicWidth(
+                child: AbmButton(
+                  label: '+5 Rows',
+                  icon: LucideIcons.rows,
+                  kind: AbmButtonKind.secondary,
+                  onPressed: () => _addRows(5),
+                ),
               ),
-              AbmButton(
-                label: 'Import Excel / CSV',
-                icon: LucideIcons.upload,
-                onPressed: _importFile,
+              IntrinsicWidth(
+                child: AbmButton(
+                  label: 'Import Excel / CSV',
+                  icon: LucideIcons.upload,
+                  onPressed: _importFile,
+                ),
               ),
-              AbmButton(
-                label: 'Excel Template',
-                icon: LucideIcons.fileSpreadsheet,
-                kind: AbmButtonKind.secondary,
-                onPressed: _downloadExcelTemplate,
+              IntrinsicWidth(
+                child: AbmButton(
+                  label: 'Excel Template',
+                  icon: LucideIcons.fileSpreadsheet,
+                  kind: AbmButtonKind.secondary,
+                  onPressed: _downloadExcelTemplate,
+                ),
               ),
             ],
           ),
