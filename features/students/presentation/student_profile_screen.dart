@@ -1,6 +1,6 @@
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/router/route_names.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
+import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/features/accounts/presentation/finance_controller.dart';
 import 'package:abm_madrasa/features/students/domain/student_model.dart';
 import 'package:abm_madrasa/features/students/presentation/student_controller.dart';
@@ -117,6 +117,11 @@ class _StudentProfileBody extends ConsumerWidget {
         header,
         const AbmHairline(),
 
+        // Concise Pending Fees Summary Card (Req #4)
+        _PendingFeesSummaryCard(studentId: student.id),
+        // Compact Siblings / Family Context Panel (Req #6)
+        _ProfileSiblingsCard(studentId: student.id),
+
         const AbmSectionHeader(title: 'Personal'),
         _Field(label: 'Admission no.', value: student.admissionNumber),
         _Field(label: 'Class', value: student.classroom.isNotEmpty ? student.classroom : '—'),
@@ -196,12 +201,10 @@ class _StudentProfileBody extends ConsumerWidget {
             ],
           ),
           Expanded(
-            child: context.isDesktop
-                ? Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm), child: body),
-                  )
-                : body,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: AbmTokens.contentForm), child: body),
+            ),
           ),
         ],
       ),
@@ -438,6 +441,214 @@ class _FieldAction extends StatelessWidget {
         semanticLabel: tooltip,
         child: SizedBox(width: 28, height: 28, child: Icon(icon, size: 18, color: AbmTokens.success)),
       ),
+    );
+  }
+}
+
+/// Concise pending-fees card displaying total due, advance balance, and pending months.
+class _PendingFeesSummaryCard extends ConsumerWidget {
+  const _PendingFeesSummaryCard({required this.studentId});
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ledgerAsync = ref.watch(feeLedgerProvider(studentId));
+
+    return ledgerAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (ledger) {
+        final pendingMonths = ledger.months
+            .where((m) => !m.waived && m.balance > 0)
+            .toList();
+        final cleared = ledger.totalOutstanding <= 0 && pendingMonths.isEmpty;
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, 0),
+          child: Container(
+            padding: const EdgeInsets.all(AbmTokens.s12),
+            decoration: BoxDecoration(
+              color: cleared ? AbmTokens.successSoft : AbmTokens.warningSoft,
+              borderRadius: AbmTokens.br12,
+              border: Border.all(
+                color: (cleared ? AbmTokens.success : AbmTokens.warning).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      cleared ? LucideIcons.checkCircle2 : LucideIcons.wallet,
+                      size: 16,
+                      color: cleared ? AbmTokens.success : AbmTokens.warning,
+                    ),
+                    const SizedBox(width: AbmTokens.s8),
+                    Expanded(
+                      child: Text(
+                        cleared
+                            ? 'All Fees Cleared'
+                            : 'Pending Fees · ${sar(ledger.totalOutstanding.toDouble())}',
+                        style: AbmType.name.copyWith(
+                          color: cleared ? AbmTokens.success : AbmTokens.danger,
+                        ),
+                      ),
+                    ),
+                    if (!cleared)
+                      AbmButton(
+                        label: 'Collect',
+                        kind: AbmButtonKind.text,
+                        icon: LucideIcons.creditCard,
+                        onPressed: () => context.go('${RouteNames.accounts}?studentId=$studentId'),
+                      ),
+                  ],
+                ),
+                if (ledger.advanceBalance > 0) ...[
+                  const SizedBox(height: AbmTokens.s4),
+                  Text(
+                    'Advance credit: ${sar(ledger.advanceBalance.toDouble())}',
+                    style: AbmType.tiny.copyWith(color: AbmTokens.success, fontWeight: FontWeight.w600),
+                  ),
+                ],
+                if (pendingMonths.isNotEmpty) ...[
+                  const SizedBox(height: AbmTokens.s8),
+                  Wrap(
+                    spacing: AbmTokens.s8,
+                    runSpacing: AbmTokens.s8,
+                    children: pendingMonths.map((m) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AbmTokens.canvas,
+                          borderRadius: AbmTokens.br8,
+                          border: AbmTokens.hairAll,
+                        ),
+                        child: Text(
+                          '${m.monthLabel} · ${sar(m.balance.toDouble())}',
+                          style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600, color: AbmTokens.ink),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Compact siblings / family context panel showing linked siblings and quick navigation.
+class _ProfileSiblingsCard extends ConsumerWidget {
+  const _ProfileSiblingsCard({required this.studentId});
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sibsAsync = ref.watch(studentSiblingsProvider(studentId));
+
+    return sibsAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (siblings) {
+        if (siblings.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, 0),
+          child: Container(
+            padding: const EdgeInsets.all(AbmTokens.s12),
+            decoration: BoxDecoration(
+              color: AbmTokens.fill,
+              borderRadius: AbmTokens.br12,
+              border: AbmTokens.hairAll,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(LucideIcons.users, size: 16, color: AbmTokens.brand),
+                    const SizedBox(width: AbmTokens.s8),
+                    Expanded(
+                      child: Text(
+                        'Family / Siblings (${siblings.length})',
+                        style: AbmType.name.copyWith(color: AbmTokens.brand),
+                      ),
+                    ),
+                    AbmButton(
+                      label: 'Family Fees',
+                      kind: AbmButtonKind.text,
+                      icon: LucideIcons.arrowUpRight,
+                      onPressed: () => context.push(RouteNames.familyFees),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AbmTokens.s8),
+                Wrap(
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s8,
+                  children: siblings.map((sib) {
+                    final cleared = sib.balance <= 0;
+                    final statusColor = cleared ? AbmTokens.success : AbmTokens.warning;
+                    return InkWell(
+                      onTap: () => context.push('${RouteNames.studentProfile}/${sib.id}'),
+                      borderRadius: AbmTokens.br8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                        decoration: BoxDecoration(
+                          color: AbmTokens.canvas,
+                          borderRadius: AbmTokens.br8,
+                          border: AbmTokens.hairAll,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AbmAvatar(name: sib.fullName, photoUrl: sib.photoUrl, radius: 13),
+                            const SizedBox(width: AbmTokens.s8),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    sib.fullName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.ink),
+                                  ),
+                                  Text(
+                                    '${sib.classroom}${sib.shift.isNotEmpty ? ' • ${sib.shift}' : ''}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AbmType.tiny,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AbmTokens.s8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.12),
+                                borderRadius: AbmTokens.br8,
+                              ),
+                              child: Text(
+                                cleared ? 'Paid' : 'Due ${sar(sib.balance)}',
+                                style: AbmType.tiny.copyWith(color: statusColor, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

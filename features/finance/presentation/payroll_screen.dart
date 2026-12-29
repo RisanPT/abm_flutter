@@ -889,32 +889,36 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           ),
         );
 
-    if (context.isMobile) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [leftBtn, const SizedBox(width: AbmTokens.s8), Expanded(child: monthLabel), const SizedBox(width: AbmTokens.s8), rightBtn]),
-          const SizedBox(height: AbmTokens.s12),
-          _calculationModeToggle(),
-          const SizedBox(height: AbmTokens.s12),
-          if (_isAutoCalculate)
-            _autoCalculateBadge()
-          else
-            deductionField(fullWidth: true),
-        ],
-      );
-    }
-    return Row(
-      children: [
-        leftBtn, const SizedBox(width: AbmTokens.s8), monthLabel, const SizedBox(width: AbmTokens.s8), rightBtn,
-        const SizedBox(width: AbmTokens.s16),
-        _calculationModeToggle(),
-        const Spacer(),
-        if (_isAutoCalculate)
-          _autoCalculateBadge()
-        else
-          deductionField(fullWidth: false),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 760) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [leftBtn, const SizedBox(width: AbmTokens.s8), Expanded(child: monthLabel), const SizedBox(width: AbmTokens.s8), rightBtn]),
+              const SizedBox(height: AbmTokens.s12),
+              _calculationModeToggle(),
+              const SizedBox(height: AbmTokens.s12),
+              if (_isAutoCalculate)
+                _autoCalculateBadge()
+              else
+                deductionField(fullWidth: true),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            leftBtn, const SizedBox(width: AbmTokens.s8), monthLabel, const SizedBox(width: AbmTokens.s8), rightBtn,
+            const SizedBox(width: AbmTokens.s16),
+            _calculationModeToggle(),
+            const Spacer(),
+            if (_isAutoCalculate)
+              _autoCalculateBadge()
+            else
+              deductionField(fullWidth: false),
+          ],
+        );
+      },
     );
   }
 
@@ -962,15 +966,17 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: AbmTokens.s8,
+                      runSpacing: AbmTokens.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(r.teacherName,
-                              style: AbmType.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis),
+                        Text(
+                          r.teacherName,
+                          style: AbmType.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: AbmTokens.s8),
                         if (r.isDualShift)
                           const AbmStatusPill(label: 'Dual Shift', color: AbmTokens.brand)
                         else if (r.shifts.isNotEmpty)

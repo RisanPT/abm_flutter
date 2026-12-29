@@ -54,72 +54,79 @@ class InstituteSwitcher extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: context.colors.background,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Switch Institute',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              institutesAsync.when(
-                data: (institutes) => Column(
-                  children: [
-                    ...institutes.map((inst) => ListTile(
-                      leading: Icon(inst.icon, color: ref.read(selectedInstituteProvider).id == inst.id ? context.colors.primary : null),
-                      title: Text(inst.name),
-                      subtitle: Text(inst.location),
-                      onTap: () {
-                        ref.read(selectedInstituteProvider.notifier).setInstitute(inst);
-                        Navigator.pop(context);
-                      },
-                      trailing: ref.read(selectedInstituteProvider).id == inst.id 
-                        ? Icon(LucideIcons.check, color: context.colors.primary) 
-                        : null,
-                    )),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                context.push(RouteNames.institutes);
-                              },
-                              icon: const Icon(LucideIcons.settings, size: 15),
-                              label: const Text('Manage', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                            ),
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Switch Institute',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  institutesAsync.when(
+                    data: (institutes) => Column(
+                      children: [
+                        ...institutes.map((inst) => ListTile(
+                          leading: Icon(inst.icon, color: ref.read(selectedInstituteProvider).id == inst.id ? context.colors.primary : null),
+                          title: Text(inst.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(inst.location, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () {
+                            ref.read(selectedInstituteProvider.notifier).setInstitute(inst);
+                            Navigator.pop(context);
+                          },
+                          trailing: ref.read(selectedInstituteProvider).id == inst.id
+                            ? Icon(LucideIcons.check, color: context.colors.primary)
+                            : null,
+                        )),
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    context.push(RouteNames.institutes);
+                                  },
+                                  icon: const Icon(LucideIcons.settings, size: 15),
+                                  label: const Text('Manage', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                    showInstituteFormDialog(context, ref);
+                                  },
+                                  icon: const Icon(LucideIcons.plus, size: 15),
+                                  label: const Text('Add Institute', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                  style: FilledButton.styleFrom(backgroundColor: context.colors.primary),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                showInstituteFormDialog(context, ref);
-                              },
-                              icon: const Icon(LucideIcons.plus, size: 15),
-                              label: const Text('Add Institute', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                              style: FilledButton.styleFrom(backgroundColor: context.colors.primary),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                loading: () => const Center(child: Padding(
-                  padding: EdgeInsets.all(20.0),
-                  child: CircularProgressIndicator(),
-                )),
-                error: (err, stack) => Center(child: Text(friendlyErrorMessage(err))),
+                    loading: () => const Center(child: Padding(
+                      padding: EdgeInsets.all(20.0),
+                      child: CircularProgressIndicator(),
+                    )),
+                    error: (err, stack) => Center(child: Text(friendlyErrorMessage(err))),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         );
       },

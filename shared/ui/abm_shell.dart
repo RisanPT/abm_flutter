@@ -77,7 +77,7 @@ class AbmShell extends ConsumerWidget {
           children: [
             _Sidebar(role: role, allowed: allowed, location: location, onGo: go, unread: unread),
             const VerticalDivider(width: 1, thickness: 1, color: AbmTokens.hairline),
-            Expanded(child: SelectionArea(child: child)),
+            Expanded(child: _adaptChildViewport(context, AbmTokens.sidebar + 1, SelectionArea(child: child))),
           ],
         ),
       );
@@ -90,7 +90,7 @@ class AbmShell extends ConsumerWidget {
           children: [
             _Rail(tabs: tabs, current: current, onGo: go, unread: unread),
             const VerticalDivider(width: 1, thickness: 1, color: AbmTokens.hairline),
-            Expanded(child: SelectionArea(child: child)),
+            Expanded(child: _adaptChildViewport(context, AbmTokens.rail + 1, SelectionArea(child: child))),
           ],
         ),
       );
@@ -100,6 +100,18 @@ class AbmShell extends ConsumerWidget {
       backgroundColor: AbmTokens.canvas,
       body: SelectionArea(child: child),
       bottomNavigationBar: AbmBottomBar(tabs: tabs, current: current, onGo: go, unread: unread),
+    );
+  }
+
+  /// Reflects the actual content-pane width (after subtracting desktop sidebar
+  /// or tablet rail) so `context.isMobile` / `isTablet` / `isDesktop` and
+  /// `MediaQuery.sizeOf(context).width` stay accurate inside child screens.
+  static Widget _adaptChildViewport(BuildContext context, double navReservedWidth, Widget child) {
+    final mq = MediaQuery.of(context);
+    final adjustedWidth = (mq.size.width - navReservedWidth).clamp(0.0, mq.size.width);
+    return MediaQuery(
+      data: mq.copyWith(size: Size(adjustedWidth, mq.size.height)),
+      child: child,
     );
   }
 
@@ -237,54 +249,63 @@ class _Rail extends StatelessWidget {
       width: AbmTokens.rail,
       color: _navBg,
       child: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: AbmTokens.s16),
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: _navAvatar, borderRadius: AbmTokens.br8),
-              alignment: Alignment.center,
-              child: const Icon(LucideIcons.graduationCap, color: AbmTokens.onBrand, size: 20),
-            ),
-            const SizedBox(height: AbmTokens.s16),
-            const _InstituteSwitcher(variant: _SwitcherVariant.rail),
-            for (var i = 0; i < tabs.length; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
-                child: tabs[i].unreadDot
-                    ? Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          AbmIconButton(
-                            icon: tabs[i].icon,
-                            tooltip: tabs[i].label,
-                            color: i == current ? _navActive : _navInactive,
-                            onTap: () => onGo(tabs[i].route),
-                          ),
-                          if (unread > 0) Positioned(top: 4, right: 4, child: _CountBadge(unread)),
-                        ],
-                      )
-                    : AbmIconButton(
-                        icon: tabs[i].icon,
-                        tooltip: tabs[i].label,
-                        color: i == current ? _navActive : _navInactive,
-                        onTap: () => onGo(tabs[i].route),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  children: [
+                    const SizedBox(height: AbmTokens.s16),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: _navAvatar, borderRadius: AbmTokens.br8),
+                      alignment: Alignment.center,
+                      child: const Icon(LucideIcons.graduationCap, color: AbmTokens.onBrand, size: 20),
+                    ),
+                    const SizedBox(height: AbmTokens.s16),
+                    const _InstituteSwitcher(variant: _SwitcherVariant.rail),
+                    for (var i = 0; i < tabs.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
+                        child: tabs[i].unreadDot
+                            ? Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  AbmIconButton(
+                                    icon: tabs[i].icon,
+                                    tooltip: tabs[i].label,
+                                    color: i == current ? _navActive : _navInactive,
+                                    onTap: () => onGo(tabs[i].route),
+                                  ),
+                                  if (unread > 0) Positioned(top: 4, right: 4, child: _CountBadge(unread)),
+                                ],
+                              )
+                            : AbmIconButton(
+                                icon: tabs[i].icon,
+                                tooltip: tabs[i].label,
+                                color: i == current ? _navActive : _navInactive,
+                                onTap: () => onGo(tabs[i].route),
+                              ),
                       ),
-              ),
-            const Spacer(),
-            // AI Assistant — reachable from every screen (was dropped from the shell).
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
-              child: AbmIconButton(
-                icon: LucideIcons.sparkles,
-                tooltip: 'AI Assistant',
-                color: _navInactive,
-                onTap: () => showErpAssistantModal(context),
+                    const Spacer(),
+                    // AI Assistant — reachable from every screen (was dropped from the shell).
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AbmTokens.s4),
+                      child: AbmIconButton(
+                        icon: LucideIcons.sparkles,
+                        tooltip: 'AI Assistant',
+                        color: _navInactive,
+                        onTap: () => showErpAssistantModal(context),
+                      ),
+                    ),
+                    const SizedBox(height: AbmTokens.s8),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: AbmTokens.s8),
-          ],
+          ),
         ),
       ),
     );
@@ -701,7 +722,7 @@ class AbmTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onBack;
 
   @override
-  Size get preferredSize => const Size.fromHeight(AbmTokens.topBar);
+  Size get preferredSize => Size.fromHeight(subtitle != null && subtitle!.isNotEmpty ? 64 : AbmTokens.topBar);
 
   @override
   Widget build(BuildContext context) {
@@ -715,20 +736,45 @@ class AbmTopBar extends StatelessWidget implements PreferredSizeWidget {
           Text(subtitle!, style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
       ],
     );
-    return SizedBox(
-      height: AbmTokens.topBar,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
-        child: Row(
-          children: [
-            if (showBack)
-              AbmIconButton(icon: LucideIcons.arrowLeft, tooltip: 'Back', onTap: onBack ?? () => Navigator.of(context).maybePop())
-            else
-              const SizedBox(width: AbmTokens.s8),
-            Expanded(child: centerTitle ? Center(child: titleCol) : titleCol),
-            if (context.isMobile) const _InstituteSwitcher(variant: _SwitcherVariant.topbar),
-            ...actions,
-          ],
+    return SafeArea(
+      bottom: false,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AbmTokens.topBar),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final hasActions = actions.isNotEmpty || context.isMobile;
+              final maxActionsWidth = constraints.maxWidth * 0.52;
+              return Row(
+                children: [
+                  if (showBack)
+                    AbmIconButton(
+                      icon: LucideIcons.arrowLeft,
+                      tooltip: 'Back',
+                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                    )
+                  else
+                    const SizedBox(width: AbmTokens.s8),
+                  Expanded(child: centerTitle ? Center(child: titleCol) : titleCol),
+                  if (hasActions)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxActionsWidth),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (context.isMobile) const _InstituteSwitcher(variant: _SwitcherVariant.topbar),
+                            ...actions,
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

@@ -270,7 +270,7 @@ class _ClassroomManagementScreenState extends ConsumerState<ClassroomManagementS
                 maxCrossAxisExtent: 360,
                 crossAxisSpacing: 20,
                 mainAxisSpacing: 20,
-                mainAxisExtent: 214,
+                mainAxisExtent: 248,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {

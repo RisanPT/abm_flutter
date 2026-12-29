@@ -1,7 +1,6 @@
 import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
 import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
@@ -46,13 +45,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop = context.isDesktop;
-
     return Scaffold(
       backgroundColor: AbmTokens.canvas,
       body: SafeArea(
-        child: isDesktop
-            ? Row(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 900) {
+              return Row(
                 children: [
                   const Expanded(child: _BrandPanel()),
                   Expanded(
@@ -62,8 +61,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(AbmTokens.s32),
                           child: ConstrainedBox(
-                            constraints:
-                                const BoxConstraints(maxWidth: 440),
+                            constraints: const BoxConstraints(maxWidth: 440),
                             child: _LoginCard(
                               usernameController: _usernameController,
                               passwordController: _passwordController,
@@ -75,31 +73,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                 ],
-              )
-            : Stack(
-                children: [
-                  const Positioned.fill(child: _BrandPanel()),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
-                          AbmTokens.s16, 140, AbmTokens.s16, AbmTokens.s16),
-                      child: _LoginCard(
-                        usernameController: _usernameController,
-                        passwordController: _passwordController,
-                        onSubmit: _handleLogin,
-                      ),
+              );
+            }
+            return Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          color: AbmTokens.brand,
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s24, vertical: AbmTokens.s32),
+                          child: const _BrandPanel(compact: true),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(AbmTokens.s16),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              child: _LoginCard(
+                                usernameController: _usernameController,
+                                passwordController: _passwordController,
+                                onSubmit: _handleLogin,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
 class _BrandPanel extends StatelessWidget {
-  const _BrandPanel();
+  const _BrandPanel({this.compact = false});
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +123,7 @@ class _BrandPanel extends StatelessWidget {
       color: AbmTokens.brand,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(AbmTokens.s32),
+          padding: EdgeInsets.all(compact ? AbmTokens.s8 : AbmTokens.s32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

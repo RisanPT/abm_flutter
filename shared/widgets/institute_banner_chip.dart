@@ -108,21 +108,26 @@ class _InstitutePickerSheet extends ConsumerWidget {
     final institutesAsync = ref.watch(instituteListProvider);
     final selected = ref.watch(selectedInstituteProvider);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 40,
-            offset: const Offset(0, -8),
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+        child: Container(
+          decoration: BoxDecoration(
+            color: colors.background,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 40,
+                offset: const Offset(0, -8),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
           // Drag handle
           const SizedBox(height: 12),
           Container(
@@ -273,11 +278,15 @@ class _InstitutePickerSheet extends ConsumerWidget {
                                         color: colors.textSecondary,
                                       ),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        inst.location,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colors.textSecondary,
+                                      Expanded(
+                                        child: Text(
+                                          inst.location,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: colors.textSecondary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -333,7 +342,7 @@ class _InstitutePickerSheet extends ConsumerWidget {
                       context.push(RouteNames.institutes);
                     },
                     icon: const Icon(LucideIcons.settings, size: 15),
-                    label: const Text('Manage Campuses', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    label: const Text('Manage Campuses', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -348,7 +357,7 @@ class _InstitutePickerSheet extends ConsumerWidget {
                       showInstituteFormDialog(context, ref);
                     },
                     icon: const Icon(LucideIcons.plus, size: 15),
-                    label: const Text('Add Institute', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    label: const Text('Add Institute', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -360,6 +369,9 @@ class _InstitutePickerSheet extends ConsumerWidget {
             ),
           ),
         ],
+            ),
+          ),
+        ),
       ),
     );
   }

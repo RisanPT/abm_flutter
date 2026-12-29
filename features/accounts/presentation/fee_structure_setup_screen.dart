@@ -997,13 +997,21 @@ class _FeeTrackingDialogState extends ConsumerState<_FeeTrackingDialog> {
             children: [
               const Icon(LucideIcons.calendarOff, size: 18, color: AbmTokens.brand),
               const Gap(AbmTokens.s8),
-              Text('Madrasa Holiday Periods', style: AbmType.name),
-              const Spacer(),
-              if (_vacationPeriods.isNotEmpty)
+              Expanded(
+                child: Text(
+                  'Madrasa Holiday Periods',
+                  style: AbmType.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (_vacationPeriods.isNotEmpty) ...[
+                const Gap(AbmTokens.s8),
                 AbmStatusPill(
                   label: '${_vacationPeriods.length} ${_vacationPeriods.length == 1 ? 'period' : 'periods'}',
                   color: AbmTokens.brand,
                 ),
+              ],
             ],
           ),
           const Gap(AbmTokens.s4),

@@ -425,31 +425,35 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
       ),
     );
 
-    final classroomDropdown = Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
-      decoration: const BoxDecoration(
-        color: AbmTokens.fill,
-        borderRadius: AbmTokens.br8,
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _selectedClassroom ?? 'All',
-          isDense: true,
-          icon: const Icon(LucideIcons.chevronDown, size: 16, color: AbmTokens.muted),
-          style: AbmType.body,
-          dropdownColor: AbmTokens.canvas,
-          items: [
-            const DropdownMenuItem(value: 'All', child: Text('All Classes')),
-            ...classrooms.map((c) {
-              final name = c.name as String;
-              return DropdownMenuItem(value: name, child: Text(name));
+    final classroomDropdown = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 165),
+      child: Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
+        decoration: const BoxDecoration(
+          color: AbmTokens.fill,
+          borderRadius: AbmTokens.br8,
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: _selectedClassroom ?? 'All',
+            isDense: true,
+            isExpanded: true,
+            icon: const Icon(LucideIcons.chevronDown, size: 16, color: AbmTokens.muted),
+            style: AbmType.body,
+            dropdownColor: AbmTokens.canvas,
+            items: [
+              const DropdownMenuItem(value: 'All', child: Text('All Classes', maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ...classrooms.map((c) {
+                final name = c.name as String;
+                return DropdownMenuItem(value: name, child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis));
+              }),
+            ],
+            onChanged: (val) => setState(() {
+              _selectedClassroom = val == 'All' ? null : val;
+              _page = 1;
             }),
-          ],
-          onChanged: (val) => setState(() {
-            _selectedClassroom = val == 'All' ? null : val;
-            _page = 1;
-          }),
+          ),
         ),
       ),
     );
@@ -463,14 +467,37 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
           borderRadius: AbmTokens.br12,
           border: Border.all(color: AbmTokens.hairline),
         ),
-        child: Row(
-          children: [
-            ...chips,
-            const Spacer(),
-            classroomDropdown,
-            const SizedBox(width: AbmTokens.s8),
-            searchField,
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 800) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: chips),
+                  ),
+                  const SizedBox(height: AbmTokens.s8),
+                  Row(
+                    children: [
+                      Expanded(child: searchField),
+                      const SizedBox(width: AbmTokens.s8),
+                      classroomDropdown,
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                ...chips,
+                const Spacer(),
+                classroomDropdown,
+                const SizedBox(width: AbmTokens.s8),
+                Flexible(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 220), child: searchField)),
+              ],
+            );
+          },
         ),
       );
     }
@@ -531,38 +558,39 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AbmTokens.s12),
-              decoration: const BoxDecoration(
-                color: AbmTokens.fill,
-                borderRadius: AbmTokens.br12,
-              ),
-              child: Row(
-                children: [
-                  AbmAvatar(name: leave.studentName, radius: 18),
-                  const SizedBox(width: AbmTokens.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(leave.studentName, style: AbmType.name),
-                        Text(
-                          '${leave.classroom.isNotEmpty ? '${leave.classroom} • ' : ''}${_range(leave)} (${_durationDays(leave)} ${_durationDays(leave) == 1 ? 'day' : 'days'})',
-                          style: AbmType.tiny,
-                        ),
-                      ],
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AbmTokens.s12),
+                decoration: const BoxDecoration(
+                  color: AbmTokens.fill,
+                  borderRadius: AbmTokens.br12,
+                ),
+                child: Row(
+                  children: [
+                    AbmAvatar(name: leave.studentName, radius: 18),
+                    const SizedBox(width: AbmTokens.s12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(leave.studentName, style: AbmType.name),
+                          Text(
+                            '${leave.classroom.isNotEmpty ? '${leave.classroom} • ' : ''}${_range(leave)} (${_durationDays(leave)} ${_durationDays(leave) == 1 ? 'day' : 'days'})',
+                            style: AbmType.tiny,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: AbmTokens.s12),
-            TextField(
-              controller: noteCtrl,
+              const SizedBox(height: AbmTokens.s12),
+              TextField(
+                controller: noteCtrl,
               style: AbmType.body,
               maxLines: 2,
               decoration: InputDecoration(
@@ -596,6 +624,7 @@ class _StaffLeaveViewState extends ConsumerState<_StaffLeaveView> {
               ],
             ),
           ],
+        ),
         ),
         actions: [
           AbmButton(
@@ -773,11 +802,16 @@ class _LeaveCard extends StatelessWidget {
                       Text(
                         staff ? leave.studentName : 'Leave Request',
                         style: AbmType.name.copyWith(fontWeight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
-                      Row(
+                      Wrap(
+                        spacing: AbmTokens.s8,
+                        runSpacing: AbmTokens.s4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (staff && leave.classroom.isNotEmpty) ...[
+                          if (staff && leave.classroom.isNotEmpty)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: AbmTokens.s8, vertical: 2),
@@ -800,8 +834,6 @@ class _LeaveCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: AbmTokens.s8),
-                          ],
                           if (leave.createdAt != null)
                             Text(
                               'Applied ${DateFormat('dd MMM yyyy').format(leave.createdAt!.toLocal())}',
@@ -812,6 +844,7 @@ class _LeaveCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: AbmTokens.s8),
                 _leaveStatusPill(leave.status),
               ],
             ),
@@ -1013,11 +1046,16 @@ class _PaginationBar extends StatelessWidget {
         children: [
           btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
           btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12),
-            child: Text(
-              'Page $page of ${totalPages < 1 ? 1 : totalPages}',
-              style: AbmType.name,
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Page $page of ${totalPages < 1 ? 1 : totalPages}',
+                  style: AbmType.name,
+                ),
+              ),
             ),
           ),
           btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
@@ -1187,6 +1225,8 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
               ),
               child: Text(
                 value == null ? 'Select Date' : DateFormat('dd MMM yyyy').format(value),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: value == null
                     ? AbmType.body.copyWith(color: AbmTokens.muted)
                     : AbmType.name,
@@ -1195,17 +1235,19 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
           ),
         );
 
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AbmTokens.s16,
-        right: AbmTokens.s16,
-        top: AbmTokens.s16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s24,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: AbmTokens.s16,
+          right: AbmTokens.s16,
+          top: AbmTokens.s16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + AbmTokens.s24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Center(
             child: Container(
               width: 36,
@@ -1292,6 +1334,7 @@ class _RequestLeaveSheetState extends ConsumerState<_RequestLeaveSheet> {
           ),
           const SizedBox(height: AbmTokens.s8),
         ],
+      ),
       ),
     );
   }

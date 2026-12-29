@@ -17,6 +17,15 @@ final studentAccountDetailsProvider =
   return ref.read(accountRepositoryProvider).getStudentAccountDetails(studentId);
 });
 
+final studentSiblingsProvider =
+    FutureProvider.autoDispose.family<List<SiblingFeeContext>, String>((ref, studentId) {
+  return ref.read(accountRepositoryProvider).getStudentSiblings(studentId);
+});
+
+final feeLedgerProvider = FutureProvider.family.autoDispose<FeeLedger, String>((ref, studentId) {
+  return ref.read(accountRepositoryProvider).getLedger(studentId);
+});
+
 /// Paginated accounts directory state: the current page's fee summaries + totals.
 class AccountsListState {
   const AccountsListState({

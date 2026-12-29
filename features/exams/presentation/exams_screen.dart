@@ -1660,93 +1660,127 @@ class _ExamClassSubItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Top Row: Class, Shift, Assigned Teacher & Actions
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Class icon
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(
-                        color: AbmTokens.brandSoft,
-                        borderRadius: AbmTokens.br8,
-                      ),
-                      child: const Icon(LucideIcons.graduationCap, size: 18, color: AbmTokens.brand),
-                    ),
-                    const SizedBox(width: AbmTokens.s8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: AbmTokens.s8,
-                            runSpacing: AbmTokens.s4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                exam.classroom.isEmpty ? 'All Classes' : exam.classroom,
-                                style: AbmType.name,
-                              ),
-                              _shiftTag(exam.shift),
-                              if (exam.term.isNotEmpty) _metaTag(exam.term),
-                              _ExamWorkflowPill(exam: exam),
-                            ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 520;
+                    final actionButtons = Wrap(
+                      spacing: AbmTokens.s4,
+                      runSpacing: AbmTokens.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _CompactActionButton(
+                          label: 'Enter Marks',
+                          icon: LucideIcons.pencil,
+                          onTap: onOpen,
+                          filled: true,
+                        ),
+                        if (onEdit != null)
+                          _CompactActionButton(
+                            label: 'Max Marks',
+                            icon: LucideIcons.settings2,
+                            onTap: onEdit!,
                           ),
-                          const SizedBox(height: AbmTokens.s4),
-
-                          // Respective Assigned Teacher
-                          Row(
-                            children: [
-                              const Icon(LucideIcons.userCheck, size: 12, color: AbmTokens.muted),
-                              const SizedBox(width: AbmTokens.s4),
-                              Flexible(
-                                child: Text(
-                                  exam.assignedTeacher.isNotEmpty
-                                      ? 'Assigned Teacher: ${exam.assignedTeacher}'
-                                      : 'Teacher: Not explicitly assigned',
-                                  style: AbmType.tiny.copyWith(
-                                    fontWeight: exam.assignedTeacher.isNotEmpty ? FontWeight.w600 : FontWeight.w400,
-                                    color: exam.assignedTeacher.isNotEmpty ? AbmTokens.brand : AbmTokens.muted,
+                        AbmIconButton(
+                          icon: LucideIcons.trash2,
+                          tooltip: 'Delete Class Exam',
+                          onTap: onDelete,
+                          color: AbmTokens.danger,
+                        ),
+                      ],
+                    );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Class icon
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: AbmTokens.brandSoft,
+                                borderRadius: AbmTokens.br8,
+                              ),
+                              child: const Icon(LucideIcons.graduationCap, size: 18, color: AbmTokens.brand),
+                            ),
+                            const SizedBox(width: AbmTokens.s8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: AbmTokens.s8,
+                                    runSpacing: AbmTokens.s4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        exam.classroom.isEmpty ? 'All Classes' : exam.classroom,
+                                        style: AbmType.name,
+                                      ),
+                                      _shiftTag(exam.shift),
+                                      if (exam.term.isNotEmpty) _metaTag(exam.term),
+                                      _ExamWorkflowPill(exam: exam),
+                                    ],
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                  const SizedBox(height: AbmTokens.s4),
+
+                                  // Respective Assigned Teacher
+                                  Wrap(
+                                    spacing: AbmTokens.s8,
+                                    runSpacing: 2,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(LucideIcons.userCheck, size: 12, color: AbmTokens.muted),
+                                          const SizedBox(width: AbmTokens.s4),
+                                          Flexible(
+                                            child: Text(
+                                              exam.assignedTeacher.isNotEmpty
+                                                  ? 'Assigned Teacher: ${exam.assignedTeacher}'
+                                                  : 'Teacher: Not explicitly assigned',
+                                              style: AbmType.tiny.copyWith(
+                                                fontWeight: exam.assignedTeacher.isNotEmpty ? FontWeight.w600 : FontWeight.w400,
+                                                color: exam.assignedTeacher.isNotEmpty ? AbmTokens.brand : AbmTokens.muted,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (exam.date != null)
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(LucideIcons.calendar, size: 12, color: AbmTokens.muted),
+                                            const SizedBox(width: AbmTokens.s4),
+                                            Text(
+                                              DateFormat('dd MMM yyyy').format(exam.date!),
+                                              style: AbmType.tiny,
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              if (exam.date != null) ...[
-                                const SizedBox(width: AbmTokens.s8),
-                                const Icon(LucideIcons.calendar, size: 12, color: AbmTokens.muted),
-                                const SizedBox(width: AbmTokens.s4),
-                                Text(
-                                  DateFormat('dd MMM yyyy').format(exam.date!),
-                                  style: AbmType.tiny,
-                                ),
-                              ],
+                            ),
+                            if (!compact) ...[
+                              const SizedBox(width: AbmTokens.s8),
+                              actionButtons,
                             ],
-                          ),
+                          ],
+                        ),
+                        if (compact) ...[
+                          const SizedBox(height: AbmTokens.s8),
+                          actionButtons,
                         ],
-                      ),
-                    ),
-                    _CompactActionButton(
-                      label: 'Enter Marks',
-                      icon: LucideIcons.pencil,
-                      onTap: onOpen,
-                      filled: true,
-                    ),
-                    if (onEdit != null) ...[
-                      const SizedBox(width: AbmTokens.s4),
-                      _CompactActionButton(
-                        label: 'Max Marks',
-                        icon: LucideIcons.settings2,
-                        onTap: onEdit!,
-                      ),
-                    ],
-                    AbmIconButton(
-                      icon: LucideIcons.trash2,
-                      tooltip: 'Delete Class Exam',
-                      onTap: onDelete,
-                      color: AbmTokens.danger,
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
 
                 // Subjects Breakdown Sub-Items
@@ -4056,24 +4090,49 @@ class _ExamSubjectAnalyticsView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AbmTokens.s12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _analyticBox(context, 'Average', '${avg.toStringAsFixed(1)} / ${subj.maxMarks}', AbmTokens.brand),
-                  ),
-                  const SizedBox(width: AbmTokens.s8),
-                  Expanded(
-                    child: _analyticBox(context, 'Highest', '$highest / ${subj.maxMarks}', AbmTokens.success),
-                  ),
-                  const SizedBox(width: AbmTokens.s8),
-                  Expanded(
-                    child: _analyticBox(context, 'Lowest', '$lowest / ${subj.maxMarks}', AbmTokens.danger),
-                  ),
-                  const SizedBox(width: AbmTokens.s8),
-                  Expanded(
-                    child: _analyticBox(context, 'Pass Rate', '${passPct.toStringAsFixed(0)}%', AbmTokens.warning),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 500) {
+                    return Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: _analyticBox(context, 'Average', '${avg.toStringAsFixed(1)} / ${subj.maxMarks}', AbmTokens.brand)),
+                            const SizedBox(width: AbmTokens.s8),
+                            Expanded(child: _analyticBox(context, 'Highest', '$highest / ${subj.maxMarks}', AbmTokens.success)),
+                          ],
+                        ),
+                        const SizedBox(height: AbmTokens.s8),
+                        Row(
+                          children: [
+                            Expanded(child: _analyticBox(context, 'Lowest', '$lowest / ${subj.maxMarks}', AbmTokens.danger)),
+                            const SizedBox(width: AbmTokens.s8),
+                            Expanded(child: _analyticBox(context, 'Pass Rate', '${passPct.toStringAsFixed(0)}%', AbmTokens.warning)),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: _analyticBox(context, 'Average', '${avg.toStringAsFixed(1)} / ${subj.maxMarks}', AbmTokens.brand),
+                      ),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(
+                        child: _analyticBox(context, 'Highest', '$highest / ${subj.maxMarks}', AbmTokens.success),
+                      ),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(
+                        child: _analyticBox(context, 'Lowest', '$lowest / ${subj.maxMarks}', AbmTokens.danger),
+                      ),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(
+                        child: _analyticBox(context, 'Pass Rate', '${passPct.toStringAsFixed(0)}%', AbmTokens.warning),
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ),

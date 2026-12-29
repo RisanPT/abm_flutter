@@ -517,12 +517,13 @@ class _UserDialogState extends ConsumerState<_UserDialog> {
               const SizedBox(height: AbmTokens.s16),
               DropdownButtonFormField<String>(
                 initialValue: _selectedRole,
+                isExpanded: true,
                 decoration: _dec('Role'),
                 items: [
                   ...availableRoles.map((role) {
                     return DropdownMenuItem(
                       value: role,
-                      child: Text(role.toUpperCase()),
+                      child: Text(role.toUpperCase(), overflow: TextOverflow.ellipsis),
                     );
                   }),
                   DropdownMenuItem(

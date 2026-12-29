@@ -73,124 +73,129 @@ class _CustomMonthPickerState extends State<CustomMonthPicker> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       backgroundColor: colors.background,
       elevation: 10,
-      child: Container(
-        width: 340,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header: Year Selector
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                IconButton(
-                  onPressed: _selectedYear > widget.firstDate.year ? () => _changeYear(-1) : null,
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  color: colors.textSecondary,
-                ),
-                Text(
-                  _selectedYear.toString(),
-                  style: typography.h3.copyWith(fontWeight: FontWeight.bold),
-                ),
-                IconButton(
-                  onPressed: _selectedYear < widget.lastDate.year ? () => _changeYear(1) : null,
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  color: colors.textSecondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            // Grid: Months
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                childAspectRatio: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header: Year Selector
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    onPressed: _selectedYear > widget.firstDate.year ? () => _changeYear(-1) : null,
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    color: colors.textSecondary,
+                  ),
+                  Flexible(
+                    child: Text(
+                      _selectedYear.toString(),
+                      style: typography.h3.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _selectedYear < widget.lastDate.year ? () => _changeYear(1) : null,
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    color: colors.textSecondary,
+                  ),
+                ],
               ),
-              itemCount: 12,
-              itemBuilder: (context, index) {
-                final monthNum = index + 1;
-                final isSelected = monthNum == _selectedMonth;
-                
-                // Determine if this month is selectable based on min/max dates
-                bool isDisabled = false;
-                if (_selectedYear == widget.firstDate.year && monthNum < widget.firstDate.month) {
-                  isDisabled = true;
-                }
-                if (_selectedYear == widget.lastDate.year && monthNum > widget.lastDate.month) {
-                  isDisabled = true;
-                }
+              const SizedBox(height: 24),
+              // Grid: Months
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  childAspectRatio: 1.75,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: 12,
+                itemBuilder: (context, index) {
+                  final monthNum = index + 1;
+                  final isSelected = monthNum == _selectedMonth;
 
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: isDisabled
-                        ? null
-                        : () {
-                            setState(() {
-                              _selectedMonth = monthNum;
-                            });
-                          },
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? colors.primary
-                            : (isDisabled ? colors.border.withValues(alpha: 0.3) : colors.white),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected ? colors.primary : colors.border,
-                          width: isSelected ? 0 : 1,
-                        ),
-                      ),
-                      child: Text(
-                        months[index],
-                        style: typography.bodyMediumSemiBold.copyWith(
+                  // Determine if this month is selectable based on min/max dates
+                  bool isDisabled = false;
+                  if (_selectedYear == widget.firstDate.year && monthNum < widget.firstDate.month) {
+                    isDisabled = true;
+                  }
+                  if (_selectedYear == widget.lastDate.year && monthNum > widget.lastDate.month) {
+                    isDisabled = true;
+                  }
+
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: isDisabled
+                          ? null
+                          : () {
+                              setState(() {
+                                _selectedMonth = monthNum;
+                              });
+                            },
+                      borderRadius: BorderRadius.circular(12),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
                           color: isSelected
-                              ? Colors.white
-                              : (isDisabled ? colors.textSecondary.withValues(alpha: 0.5) : colors.textPrimary),
+                              ? colors.primary
+                              : (isDisabled ? colors.border.withValues(alpha: 0.3) : colors.white),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected ? colors.primary : colors.border,
+                            width: isSelected ? 0 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          months[index],
+                          style: typography.bodyMediumSemiBold.copyWith(
+                            color: isSelected
+                                ? Colors.white
+                                : (isDisabled ? colors.textSecondary.withValues(alpha: 0.5) : colors.textPrimary),
+                          ),
                         ),
                       ),
                     ),
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+              // Actions
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.textSecondary,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    ),
+                    child: const Text('Cancel'),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 32),
-            // Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.textSecondary,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop(DateTime(_selectedYear, _selectedMonth, 1));
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      elevation: 0,
+                    ),
+                    child: const Text('Confirm'),
                   ),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop(DateTime(_selectedYear, _selectedMonth, 1));
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
-                  child: const Text('Confirm'),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

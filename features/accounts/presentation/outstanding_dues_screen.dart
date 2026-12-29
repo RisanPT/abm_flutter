@@ -220,85 +220,105 @@ class _OutstandingDuesScreenState extends ConsumerState<OutstandingDuesScreen> {
     }
     List<_DueStudent> familyOf(_DueStudent s) => families[s.guardianContact.replaceAll(' ', '')] ?? [s];
 
-    final body = Padding(
-      padding: const EdgeInsets.all(AbmTokens.s24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Summary cards
-          LayoutBuilder(builder: (context, constraints) {
-            final isWide = constraints.maxWidth > 600;
-            final cards = [
-              _SummaryCard(
-                title: 'Total Outstanding',
-                value: sar(data.totalOutstanding),
-                icon: LucideIcons.alertCircle,
-                color: AbmTokens.danger,
-              ),
-              _SummaryCard(
-                title: 'Students with Dues',
-                value: '${data.studentsWithDues}',
-                icon: LucideIcons.users,
-                color: AbmTokens.warning,
-              ),
-              _SummaryCard(
-                title: 'Total Collected',
-                value: sar(data.totalCollected),
-                icon: LucideIcons.checkCircle,
-                color: AbmTokens.success,
-              ),
-            ];
-            return isWide
-                ? Row(children: cards.expand((c) => [Expanded(child: c), const Gap(AbmTokens.s16)]).toList()..removeLast())
-                : Column(children: cards.expand((c) => [c, const Gap(AbmTokens.s12)]).toList()..removeLast());
-          }),
-          const Gap(AbmTokens.s24),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pad = constraints.maxWidth < 600 ? AbmTokens.s16 : AbmTokens.s24;
+        final isWide = constraints.maxWidth > 600;
+        final cards = [
+          _SummaryCard(
+            title: 'Total Outstanding',
+            value: sar(data.totalOutstanding),
+            icon: LucideIcons.alertCircle,
+            color: AbmTokens.danger,
+          ),
+          _SummaryCard(
+            title: 'Students with Dues',
+            value: '${data.studentsWithDues}',
+            icon: LucideIcons.users,
+            color: AbmTokens.warning,
+          ),
+          _SummaryCard(
+            title: 'Total Collected',
+            value: sar(data.totalCollected),
+            icon: LucideIcons.checkCircle,
+            color: AbmTokens.success,
+          ),
+        ];
 
-          // Search bar
-          Container(
-            decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
-            child: TextField(
-              onChanged: (v) => setState(() => _search = v),
-              style: AbmType.body,
-              decoration: InputDecoration(
-                hintText: 'Search by name, class or guardian...',
-                hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
-                prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: 14),
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(pad, pad, pad, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isWide)
+                      Row(
+                        children: cards
+                            .expand((c) => [Expanded(child: c), const Gap(AbmTokens.s16)])
+                            .toList()
+                          ..removeLast(),
+                      )
+                    else
+                      Column(
+                        children: cards
+                            .expand((c) => [c, const Gap(AbmTokens.s12)])
+                            .toList()
+                          ..removeLast(),
+                      ),
+                    const Gap(AbmTokens.s24),
+                    Container(
+                      decoration: const BoxDecoration(color: AbmTokens.fill, borderRadius: AbmTokens.br8),
+                      child: TextField(
+                        onChanged: (v) => setState(() => _search = v),
+                        style: AbmType.body,
+                        decoration: InputDecoration(
+                          hintText: 'Search by name, class or guardian...',
+                          hintStyle: AbmType.body.copyWith(color: AbmTokens.muted),
+                          prefixIcon: const Icon(LucideIcons.search, size: 18, color: AbmTokens.muted),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: 14),
+                        ),
+                      ),
+                    ),
+                    const Gap(AbmTokens.s16),
+                    Text('${filtered.length} Students with Outstanding Fees', style: AbmType.section),
+                    const Gap(AbmTokens.s12),
+                  ],
+                ),
               ),
             ),
-          ),
-          const Gap(AbmTokens.s16),
-
-          Text('${filtered.length} Students with Outstanding Fees', style: AbmType.section),
-          const Gap(AbmTokens.s12),
-
-          // List
-          Expanded(
-            child: filtered.isEmpty
-                ? AbmEmpty(
+            if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  child: AbmEmpty(
                     icon: LucideIcons.checkCircle2,
                     title: _search.isEmpty ? 'All fees are cleared! 🎉' : 'No matching students found',
-                  )
-                : ListView.builder(
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final fam = familyOf(filtered[index]);
-                      return _DueCard(
-                        student: filtered[index],
-                        onTap: () => context.push(RouteNames.accounts),
-                        onFamilyInvoice: fam.length >= 2 ? () => _familyInvoice(fam) : null,
-                      );
-                    },
                   ),
-          ),
-        ],
-      ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, pad),
+                sliver: SliverList.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final fam = familyOf(filtered[index]);
+                    return _DueCard(
+                      student: filtered[index],
+                      onTap: () => context.push(RouteNames.accounts),
+                      onFamilyInvoice: fam.length >= 2 ? () => _familyInvoice(fam) : null,
+                    );
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
-
-    // Full-width edge-to-edge on desktop (no contentWide cap).
-    return body;
   }
 
   Future<void> _exportPdf(_DuesSummary data) async {
@@ -464,9 +484,13 @@ class _SummaryCard extends StatelessWidget {
             child: Icon(icon, color: color, size: 20),
           ),
           const Gap(AbmTokens.s12),
-          Text(value, style: AbmType.title),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: AbmType.title, maxLines: 1),
+          ),
           const Gap(AbmTokens.s4),
-          Text(title, style: AbmType.secondary),
+          Text(title, style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -507,12 +531,13 @@ class _DueCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(student.fullName, style: AbmType.name),
-                  Text('${student.classroom} • ${student.monthLabel}', style: AbmType.secondary),
-                  Text('Guardian: ${student.guardianName}', style: AbmType.secondary),
+                  Text(student.fullName, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('${student.classroom} • ${student.monthLabel}', style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('Guardian: ${student.guardianName}', style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),
+            const Gap(AbmTokens.s8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [

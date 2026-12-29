@@ -350,8 +350,9 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                           ),
 
                           // Status filter pills
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
                             children: [
                               AbmChip(
                                 label: 'All Results',
@@ -361,7 +362,6 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                                   _page = 1;
                                 }),
                               ),
-                              const SizedBox(width: AbmTokens.s8),
                               AbmChip(
                                 label: 'Passed',
                                 selected: _selectedStatus == 'Passed',
@@ -370,7 +370,6 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                                   _page = 1;
                                 }),
                               ),
-                              const SizedBox(width: AbmTokens.s8),
                               AbmChip(
                                 label: 'Failed',
                                 selected: _selectedStatus == 'Failed',
@@ -562,62 +561,70 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Top row: Student avatar, name, grade badge, status pill & popup
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AbmAvatar(name: studentName, radius: 22),
-                    const SizedBox(width: AbmTokens.s12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(studentName, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          const SizedBox(height: AbmTokens.s4),
-                          Wrap(
-                            spacing: AbmTokens.s8,
-                            runSpacing: AbmTokens.s4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              AbmStatusPill(label: studentGrade, color: AbmTokens.brand),
-                              if (studentShift.isNotEmpty)
-                                AbmStatusPill(
-                                  label: studentShift,
-                                  color: studentShift.toLowerCase().contains('1') ? AbmTokens.warning : AbmTokens.brand,
-                                  icon: LucideIcons.clock,
-                                ),
-                              if (studentAdm.isNotEmpty)
-                                Text('Adm: $studentAdm', style: AbmType.secondary),
-                              if (academicYear.isNotEmpty)
-                                Text('· $academicYear', style: AbmType.secondary),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AbmTokens.s8),
-                    // Result pill
-                    AbmStatusPill(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 460;
+                    final resultPill = AbmStatusPill(
                       label: '$statusText · ${avgMark.toStringAsFixed(1)}%',
                       color: isPassed ? AbmTokens.success : AbmTokens.danger,
                       icon: isPassed ? LucideIcons.check : LucideIcons.x,
-                    ),
-                    PopupMenuButton<String>(
-                      icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
-                      onSelected: (val) {
-                        if (val == 'edit') {
-                          context.push(RouteNames.editProgressReport, extra: report).then((_) {
-                            ref.invalidate(progressReportsProvider);
-                          });
-                        } else if (val == 'delete' && reportId.isNotEmpty) {
-                          _deleteReport(context, ref, reportId, studentName);
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: Text('Edit Report', style: AbmType.body)),
-                        PopupMenuItem(value: 'delete', child: Text('Delete Report', style: AbmType.body.copyWith(color: AbmTokens.danger))),
+                    );
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AbmAvatar(name: studentName, radius: 22),
+                        const SizedBox(width: AbmTokens.s12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(studentName, style: AbmType.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              const SizedBox(height: AbmTokens.s4),
+                              Wrap(
+                                spacing: AbmTokens.s8,
+                                runSpacing: AbmTokens.s4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  AbmStatusPill(label: studentGrade, color: AbmTokens.brand),
+                                  if (studentShift.isNotEmpty)
+                                    AbmStatusPill(
+                                      label: studentShift,
+                                      color: studentShift.toLowerCase().contains('1') ? AbmTokens.warning : AbmTokens.brand,
+                                      icon: LucideIcons.clock,
+                                    ),
+                                  if (compact) resultPill,
+                                  if (studentAdm.isNotEmpty)
+                                    Text('Adm: $studentAdm', style: AbmType.secondary),
+                                  if (academicYear.isNotEmpty)
+                                    Text('· $academicYear', style: AbmType.secondary),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!compact) ...[
+                          const SizedBox(width: AbmTokens.s8),
+                          resultPill,
+                        ],
+                        PopupMenuButton<String>(
+                          icon: const Icon(LucideIcons.moreVertical, size: 18, color: AbmTokens.muted),
+                          onSelected: (val) {
+                            if (val == 'edit') {
+                              context.push(RouteNames.editProgressReport, extra: report).then((_) {
+                                ref.invalidate(progressReportsProvider);
+                              });
+                            } else if (val == 'delete' && reportId.isNotEmpty) {
+                              _deleteReport(context, ref, reportId, studentName);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'edit', child: Text('Edit Report', style: AbmType.body)),
+                            PopupMenuItem(value: 'delete', child: Text('Delete Report', style: AbmType.body.copyWith(color: AbmTokens.danger))),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
 
                 const SizedBox(height: AbmTokens.s12),
@@ -625,10 +632,12 @@ class _ProgressReportListScreenState extends ConsumerState<ProgressReportListScr
                 const SizedBox(height: AbmTokens.s12),
 
                 // Evaluation Term & Subject Chips row
-                Row(
+                Wrap(
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     AbmStatusPill(label: term, color: AbmTokens.muted, icon: LucideIcons.calendar),
-                    const SizedBox(width: AbmTokens.s8),
                     Text('${grades.length} Subjects Evaluated', style: AbmType.tiny),
                   ],
                 ),

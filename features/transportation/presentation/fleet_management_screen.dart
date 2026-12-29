@@ -224,9 +224,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 border: Border.all(color: AbmTokens.hairline),
               ),
               padding: const EdgeInsets.all(AbmTokens.s4),
-              child: TabBar(
-                controller: _tabController,
-                labelColor: AbmTokens.onBrand,
+              child: LayoutBuilder(
+                builder: (context, constraints) => TabBar(
+                  controller: _tabController,
+                  isScrollable: constraints.maxWidth < 520,
+                  tabAlignment: constraints.maxWidth < 520 ? TabAlignment.start : TabAlignment.fill,
+                  labelColor: AbmTokens.onBrand,
                 unselectedLabelColor: AbmTokens.muted,
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
@@ -286,6 +289,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     ),
                   ),
                 ],
+                ),
               ),
             ),
 

@@ -159,50 +159,63 @@ class _OnlineAdmissionScreenState extends ConsumerState<OnlineAdmissionScreen> {
                           validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
                         ),
                         const SizedBox(height: AbmTokens.s16),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _label('Date of Birth *'),
-                                  GestureDetector(
-                                    onTap: _pickDob,
-                                    child: AbsorbPointer(
-                                      child: TextFormField(
-                                        decoration: _dec(
-                                          'Select date',
-                                          suffixIcon: const Icon(LucideIcons.calendar,
-                                              size: 18, color: AbmTokens.muted),
-                                        ),
-                                        controller: TextEditingController(
-                                          text: _dob != null ? '${_dob!.day}/${_dob!.month}/${_dob!.year}' : '',
-                                        ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final dobCol = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _label('Date of Birth *'),
+                                GestureDetector(
+                                  onTap: _pickDob,
+                                  child: AbsorbPointer(
+                                    child: TextFormField(
+                                      decoration: _dec(
+                                        'Select date',
+                                        suffixIcon: const Icon(LucideIcons.calendar,
+                                            size: 18, color: AbmTokens.muted),
+                                      ),
+                                      controller: TextEditingController(
+                                        text: _dob != null ? '${_dob!.day}/${_dob!.month}/${_dob!.year}' : '',
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: AbmTokens.s16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                ),
+                              ],
+                            );
+                            final genderCol = Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _label('Gender *'),
+                                DropdownButtonFormField<String>(
+                                  initialValue: _gender,
+                                  isExpanded: true,
+                                  decoration: _dec('Select'),
+                                  items: ['Male', 'Female']
+                                      .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                      .toList(),
+                                  onChanged: (v) => setState(() => _gender = v!),
+                                ),
+                              ],
+                            );
+                            if (constraints.maxWidth < 400) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _label('Gender *'),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _gender,
-                                    decoration: _dec('Select'),
-                                    items: ['Male', 'Female']
-                                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                                        .toList(),
-                                    onChanged: (v) => setState(() => _gender = v!),
-                                  ),
+                                  dobCol,
+                                  const SizedBox(height: AbmTokens.s16),
+                                  genderCol,
                                 ],
-                              ),
-                            ),
-                          ],
+                              );
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: dobCol),
+                                const SizedBox(width: AbmTokens.s16),
+                                Expanded(child: genderCol),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: AbmTokens.s16),
                         _label('Apply for Grade *'),

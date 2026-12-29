@@ -95,39 +95,40 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    AbmTokens.s16,
-                    AbmTokens.s16,
-                    AbmTokens.s16,
-                    context.isMobile ? 100 : AbmTokens.s24,
-                  ),
-                  child: context.isDesktop
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 3,
-                              child: _ScheduleBoard(
-                                entries: filteredEntries,
-                                scheduledDatesAsync: scheduledDatesAsync,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      AbmTokens.s16,
+                      AbmTokens.s16,
+                      AbmTokens.s16,
+                      constraints.maxWidth < 600 ? 100 : AbmTokens.s24,
+                    ),
+                    child: constraints.maxWidth >= 900
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: _ScheduleBoard(
+                                  entries: filteredEntries,
+                                  scheduledDatesAsync: scheduledDatesAsync,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: AbmTokens.s24),
-                            Expanded(
-                              child: _TimetableSummary(
+                              const SizedBox(width: AbmTokens.s24),
+                              Expanded(
+                                child: _TimetableSummary(
+                                  data: data,
+                                  visibleEntries: filteredEntries,
+                                  scheduledDatesAsync: scheduledDatesAsync,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              _TimetableSummary(
                                 data: data,
                                 visibleEntries: filteredEntries,
-                                scheduledDatesAsync: scheduledDatesAsync,
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            _TimetableSummary(
-                              data: data,
-                              visibleEntries: filteredEntries,
                               scheduledDatesAsync: scheduledDatesAsync,
                             ),
                             const SizedBox(height: AbmTokens.s16),
@@ -138,6 +139,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                           ],
                         ),
                 ),
+              ),
               ),
             ],
           );

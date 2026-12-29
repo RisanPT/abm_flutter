@@ -426,10 +426,12 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: SizedBox(
-          width: MediaQuery.sizeOf(context).width * 0.9 < 380 ? MediaQuery.sizeOf(context).width * 0.9 : 380,
-          child: SingleChildScrollView(
-            child: Column(
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -450,6 +452,7 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
                     )),
               ],
             ),
+          ),
           ),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
@@ -709,8 +712,15 @@ class _BulkAddStudentsScreenState extends ConsumerState<BulkAddStudentsScreen> {
       ),
       child: Row(
         children: [
-          Text('$filledCount student(s) ready', style: AbmType.secondary),
-          const Spacer(),
+          Expanded(
+            child: Text(
+              '$filledCount student(s) ready',
+              style: AbmType.secondary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: AbmTokens.s12),
           AbmButton(
             label: _saving ? 'Saving…' : 'Save All',
             icon: LucideIcons.check,

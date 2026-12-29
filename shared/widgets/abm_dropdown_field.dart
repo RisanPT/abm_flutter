@@ -60,7 +60,11 @@ class ABMDropdownField<T> extends StatelessWidget {
                         .map(
                           (item) => DropdownMenuItem(
                             value: item,
-                            child: Text(labelMapper?.call(item) ?? item.toString()),
+                            child: Text(
+                              labelMapper?.call(item) ?? item.toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),

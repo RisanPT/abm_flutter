@@ -533,6 +533,13 @@ extension RoleStringExtension on String {
       this == AppRoles.headMaster ||
       this == AppRoles.principal;
   bool canEditAccounts(Set<String> allowedModules) => canAccess(AppModule.accounts, allowedModules);
+  bool canAuditAccounts(Set<String> allowedModules) =>
+      this == AppRoles.superAdmin ||
+      this == AppRoles.itAdmin ||
+      this == AppRoles.principal ||
+      this == AppRoles.treasurer ||
+      this == AppRoles.headMaster ||
+      allowedModules.contains(AppModule.accounts.name);
   bool canEditFinance(Set<String> allowedModules) => canAccess(AppModule.finance, allowedModules);
 
   List<AppNavItem> navigationItems(Set<String> allowedModules) {

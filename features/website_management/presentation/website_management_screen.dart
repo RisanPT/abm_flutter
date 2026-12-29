@@ -62,14 +62,17 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: ElevatedButton(
-                      onPressed: _saveContent,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(50),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: ElevatedButton(
+                        onPressed: _saveContent,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        child: const Text('Save All Website Content'),
                       ),
-                      child: const Text('Save All Website Content'),
                     ),
                   ),
                 ],
@@ -209,8 +212,11 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             const Text('Committees', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ElevatedButton(
@@ -395,8 +401,11 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
           
         const Divider(height: 48),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             const Text('Past Events', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ElevatedButton(
@@ -481,8 +490,11 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             const Text('News Articles', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ElevatedButton(
@@ -559,8 +571,11 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             const Text('Videos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ElevatedButton(
@@ -649,8 +664,11 @@ class _WebsiteManagementScreenState extends ConsumerState<WebsiteManagementScree
           
         const Divider(height: 48),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             const Text('Photos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             ElevatedButton(

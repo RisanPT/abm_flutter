@@ -55,6 +55,7 @@ class AccountLineItem {
     required this.amount,
     this.months = const [],
     this.optional = false,
+    this.carriedFrom,
   });
 
   final String title;
@@ -69,14 +70,24 @@ class AccountLineItem {
   /// collection time (quick-add chips), keeping the monthly bill lean.
   final bool optional;
 
+  /// Source month label if this item was carried forward from an earlier bill.
+  final String? carriedFrom;
+
   bool get isRecurring => months.isEmpty;
 
-  AccountLineItem copyWith({String? title, double? amount, List<int>? months, bool? optional}) =>
+  AccountLineItem copyWith({
+    String? title,
+    double? amount,
+    List<int>? months,
+    bool? optional,
+    String? carriedFrom,
+  }) =>
       AccountLineItem(
         title: title ?? this.title,
         amount: amount ?? this.amount,
         months: months ?? this.months,
         optional: optional ?? this.optional,
+        carriedFrom: carriedFrom ?? this.carriedFrom,
       );
 
   factory AccountLineItem.fromJson(Map<String, dynamic> json) => AccountLineItem(
@@ -86,6 +97,132 @@ class AccountLineItem {
         months: ((json['months'] as List?) ?? [])
             .map((m) => (m as num).toInt())
             .toList(),
+        carriedFrom: json['carriedFrom'] as String?,
+      );
+}
+
+class PaymentEntry {
+  const PaymentEntry({
+    required this.id,
+    required this.amount,
+    required this.items,
+    required this.receiptNumber,
+    this.paidOn,
+    this.collectedBy = '',
+    this.originalAmount,
+    this.editedAt,
+    this.editedBy = '',
+    this.editReason = '',
+    this.voided = false,
+    this.voidedAt,
+    this.voidedBy = '',
+    this.voidReason = '',
+  });
+
+  final String id;
+  final double amount;
+  final List<String> items;
+  final String receiptNumber;
+  final DateTime? paidOn;
+  final String collectedBy;
+  final double? originalAmount;
+  final DateTime? editedAt;
+  final String editedBy;
+  final String editReason;
+  final bool voided;
+  final DateTime? voidedAt;
+  final String voidedBy;
+  final String voidReason;
+
+  bool get isEdited => editedAt != null;
+
+  factory PaymentEntry.fromJson(Map<String, dynamic> j) => PaymentEntry(
+        id: (j['id'] ?? j['_id'] ?? '').toString(),
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        items: ((j['items'] as List?) ?? []).map((e) => e.toString()).toList(),
+        receiptNumber: (j['receiptNumber'] ?? '').toString(),
+        paidOn: j['paidOn'] != null ? DateTime.tryParse(j['paidOn'].toString()) : null,
+        collectedBy: (j['collectedBy'] ?? '').toString(),
+        originalAmount: (j['originalAmount'] as num?)?.toDouble(),
+        editedAt: j['editedAt'] != null ? DateTime.tryParse(j['editedAt'].toString()) : null,
+        editedBy: (j['editedBy'] ?? '').toString(),
+        editReason: (j['editReason'] ?? '').toString(),
+        voided: j['voided'] == true,
+        voidedAt: j['voidedAt'] != null ? DateTime.tryParse(j['voidedAt'].toString()) : null,
+        voidedBy: (j['voidedBy'] ?? '').toString(),
+        voidReason: (j['voidReason'] ?? '').toString(),
+      );
+}
+
+class CarriedForwardNotice {
+  const CarriedForwardNotice({
+    required this.title,
+    required this.amount,
+    required this.toMonth,
+  });
+
+  final String title;
+  final double amount;
+  final String toMonth;
+
+  factory CarriedForwardNotice.fromJson(Map<String, dynamic> j) => CarriedForwardNotice(
+        title: (j['title'] ?? '').toString(),
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        toMonth: (j['toMonth'] ?? '').toString(),
+      );
+}
+
+class AssignableFeeType {
+  const AssignableFeeType({
+    required this.title,
+    required this.amount,
+    this.optional = true,
+  });
+
+  final String title;
+  final double amount;
+  final bool optional;
+
+  factory AssignableFeeType.fromJson(Map<String, dynamic> j) => AssignableFeeType(
+        title: (j['title'] ?? '').toString(),
+        amount: (j['amount'] as num?)?.toDouble() ?? 0,
+        optional: j['optional'] != false,
+      );
+}
+
+class SiblingFeeContext {
+  const SiblingFeeContext({
+    required this.id,
+    required this.fullName,
+    required this.admissionNumber,
+    required this.classroom,
+    this.shift = '',
+    this.photoUrl,
+    this.balance = 0,
+    this.advanceBalance = 0,
+    this.status = 'Pending',
+  });
+
+  final String id;
+  final String fullName;
+  final String admissionNumber;
+  final String classroom;
+  final String shift;
+  final String? photoUrl;
+  final double balance;
+  final double advanceBalance;
+  final String status;
+
+  factory SiblingFeeContext.fromJson(Map<String, dynamic> j) => SiblingFeeContext(
+        id: (j['id'] ?? j['_id'] ?? '').toString(),
+        fullName: (j['fullName'] ?? '').toString(),
+        admissionNumber: (j['admissionNumber'] ?? j['studentId'] ?? '').toString(),
+        classroom: (j['classroom'] ?? j['grade'] ?? '').toString(),
+        shift: (j['shift'] ?? '').toString(),
+        photoUrl: j['photoUrl'] as String?,
+        balance: (j['balance'] as num?)?.toDouble() ?? 0,
+        advanceBalance: (j['advanceBalance'] as num?)?.toDouble() ?? 0,
+        status: (j['status'] ?? 'Pending').toString(),
       );
 }
 
@@ -97,6 +234,9 @@ class ReceiptHistoryItem {
     required this.totalPaid,
     required this.status,
     this.lineItems = const [],
+    this.payments = const [],
+    this.feeHistory = const [],
+    this.carriedForward = const [],
     this.receiptNumber,
     this.paidOn,
     this.monthsCount,
@@ -108,6 +248,9 @@ class ReceiptHistoryItem {
   final double totalPaid;
   final String status;
   final List<AccountLineItem> lineItems;
+  final List<PaymentEntry> payments;
+  final List<FeeHistoryItem> feeHistory;
+  final List<CarriedForwardNotice> carriedForward;
   final String? receiptNumber;
   final DateTime? paidOn;
   final int? monthsCount;
@@ -121,6 +264,15 @@ class ReceiptHistoryItem {
         status: json['status'] as String? ?? 'Pending',
         lineItems: ((json['lineItems'] as List?) ?? [])
             .map((item) => AccountLineItem.fromJson(item as Map<String, dynamic>))
+            .toList(),
+        payments: ((json['payments'] as List?) ?? [])
+            .map((p) => PaymentEntry.fromJson(Map<String, dynamic>.from(p as Map)))
+            .toList(),
+        feeHistory: ((json['feeHistory'] as List?) ?? [])
+            .map((h) => FeeHistoryItem.fromJson(Map<String, dynamic>.from(h as Map)))
+            .toList(),
+        carriedForward: ((json['carriedForward'] as List?) ?? [])
+            .map((c) => CarriedForwardNotice.fromJson(Map<String, dynamic>.from(c as Map)))
             .toList(),
         receiptNumber: json['receiptNumber'] as String?,
         paidOn: json['paidOn'] != null
@@ -191,8 +343,7 @@ class MultiMonthPreview {
       );
 }
 
-/// One entry in a bill's fee breakup history — a line item added, edited or
-/// removed, with who and when, so the admin can cross-verify the total.
+/// One entry in a bill's fee breakup / payment audit history.
 class FeeHistoryItem {
   const FeeHistoryItem({
     required this.action,
@@ -200,14 +351,18 @@ class FeeHistoryItem {
     required this.amount,
     this.oldTitle,
     this.oldAmount,
+    this.receiptNumber = '',
+    this.reason = '',
     this.by = '',
     this.at,
   });
-  final String action; // add | edit | remove
+  final String action; // add | edit | remove | carry_forward | payment_edit | payment_void
   final String title;
   final double amount;
   final String? oldTitle;
   final double? oldAmount;
+  final String receiptNumber;
+  final String reason;
   final String by;
   final DateTime? at;
 
@@ -217,6 +372,8 @@ class FeeHistoryItem {
         amount: (j['amount'] as num?)?.toDouble() ?? 0,
         oldTitle: j['oldTitle']?.toString(),
         oldAmount: (j['oldAmount'] as num?)?.toDouble(),
+        receiptNumber: (j['receiptNumber'] ?? '').toString(),
+        reason: (j['reason'] ?? '').toString(),
         by: (j['by'] ?? '').toString(),
         at: j['at'] != null ? DateTime.tryParse(j['at'].toString()) : null,
       );
@@ -233,6 +390,11 @@ class StudentAccountDetails {
     required this.status,
     required this.history,
     this.feeHistory = const [],
+    this.siblings = const [],
+    this.assignableFeeTypes = const [],
+    this.shift = '',
+    this.familyKey = '',
+    this.advanceBalance = 0,
     this.receiptNumber,
   });
 
@@ -246,6 +408,11 @@ class StudentAccountDetails {
   final String? receiptNumber;
   final List<ReceiptHistoryItem> history;
   final List<FeeHistoryItem> feeHistory;
+  final List<SiblingFeeContext> siblings;
+  final List<AssignableFeeType> assignableFeeTypes;
+  final String shift;
+  final String familyKey;
+  final double advanceBalance;
 
   factory StudentAccountDetails.fromJson(Map<String, dynamic> json) {
     final student = json['student'] as Map<String, dynamic>;
@@ -286,6 +453,15 @@ class StudentAccountDetails {
       feeHistory: ((currentDue['feeHistory'] as List?) ?? [])
           .map((item) => FeeHistoryItem.fromJson(Map<String, dynamic>.from(item as Map)))
           .toList(),
+      siblings: ((json['siblings'] as List?) ?? [])
+          .map((s) => SiblingFeeContext.fromJson(Map<String, dynamic>.from(s as Map)))
+          .toList(),
+      assignableFeeTypes: ((json['assignableFeeTypes'] as List?) ?? [])
+          .map((f) => AssignableFeeType.fromJson(Map<String, dynamic>.from(f as Map)))
+          .toList(),
+      shift: (student['shift'] ?? '').toString(),
+      familyKey: (student['familyKey'] ?? '').toString(),
+      advanceBalance: (student['advanceBalance'] as num?)?.toDouble() ?? 0,
     );
   }
 }
@@ -584,4 +760,69 @@ class FeeStructureModel {
             .map((e) => {'title': e.title, 'amount': e.amount, 'months': e.months, 'optional': e.optional})
             .toList(),
       };
+}
+
+class FamilyMonthPreviewChild {
+  const FamilyMonthPreviewChild({
+    required this.studentId,
+    required this.fullName,
+    required this.admissionNumber,
+    required this.classroom,
+    required this.due,
+    required this.paid,
+    required this.balance,
+    required this.status,
+  });
+
+  final String studentId;
+  final String fullName;
+  final String admissionNumber;
+  final String classroom;
+  final double due;
+  final double paid;
+  final double balance;
+  final String status;
+
+  factory FamilyMonthPreviewChild.fromJson(Map<String, dynamic> j) => FamilyMonthPreviewChild(
+        studentId: (j['studentId'] ?? '').toString(),
+        fullName: (j['fullName'] ?? '').toString(),
+        admissionNumber: (j['admissionNumber'] ?? '').toString(),
+        classroom: (j['classroom'] ?? '').toString(),
+        due: (j['due'] as num?)?.toDouble() ?? 0,
+        paid: (j['paid'] as num?)?.toDouble() ?? 0,
+        balance: (j['balance'] as num?)?.toDouble() ?? 0,
+        status: (j['status'] ?? 'Pending').toString(),
+      );
+}
+
+class FamilyMonthPreview {
+  const FamilyMonthPreview({
+    required this.key,
+    required this.monthLabels,
+    required this.monthsCount,
+    required this.totalDue,
+    required this.totalPaid,
+    required this.totalBalance,
+    required this.children,
+  });
+
+  final String key;
+  final List<String> monthLabels;
+  final int monthsCount;
+  final double totalDue;
+  final double totalPaid;
+  final double totalBalance;
+  final List<FamilyMonthPreviewChild> children;
+
+  factory FamilyMonthPreview.fromJson(Map<String, dynamic> j) => FamilyMonthPreview(
+        key: (j['key'] ?? '').toString(),
+        monthLabels: ((j['monthLabels'] as List?) ?? []).map((e) => e.toString()).toList(),
+        monthsCount: (j['monthsCount'] as num?)?.toInt() ?? 0,
+        totalDue: (j['totalDue'] as num?)?.toDouble() ?? 0,
+        totalPaid: (j['totalPaid'] as num?)?.toDouble() ?? 0,
+        totalBalance: (j['totalBalance'] as num?)?.toDouble() ?? 0,
+        children: ((j['children'] as List?) ?? [])
+            .map((e) => FamilyMonthPreviewChild.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+      );
 }

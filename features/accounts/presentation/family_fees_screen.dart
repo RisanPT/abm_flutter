@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:abm_madrasa/core/network/paged_result.dart';
 import 'package:abm_madrasa/core/providers/institute_provider.dart';
-import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/utils/money.dart';
 import 'package:abm_madrasa/core/whatsapp/whatsapp_service.dart';
 import 'package:abm_madrasa/features/accounts/data/finance_repository.dart';
@@ -69,7 +68,6 @@ final familyDetailProvider =
 
 // Centres content on wide screens so lists/forms don't stretch edge-to-edge.
 Widget _centerWide(BuildContext context, Widget child) {
-  if (!context.isDesktop) return child;
   return Center(
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AbmTokens.contentWide),
@@ -308,18 +306,17 @@ class _FamilyFeesScreenState extends ConsumerState<FamilyFeesScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(AbmTokens.s16, 0, AbmTokens.s16, AbmTokens.s8),
-                child: Row(
+                child: Wrap(
+                  spacing: AbmTokens.s8,
+                  runSpacing: AbmTokens.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text('Fees', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(width: AbmTokens.s12),
                     for (final opt in const [('All', 'all'), ('Pending', 'pending'), ('Paid', 'paid')])
-                      Padding(
-                        padding: const EdgeInsets.only(right: AbmTokens.s8),
-                        child: AbmChip(
-                          label: opt.$1,
-                          selected: _status == opt.$2,
-                          onTap: () => _onStatusChanged(opt.$2),
-                        ),
+                      AbmChip(
+                        label: opt.$1,
+                        selected: _status == opt.$2,
+                        onTap: () => _onStatusChanged(opt.$2),
                       ),
                   ],
                 ),
@@ -413,9 +410,16 @@ class _PaginationBar extends StatelessWidget {
         children: [
           btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
           btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
-            child: Text('Page $page of ${totalPages < 1 ? 1 : totalPages}', style: AbmType.name),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8),
+              child: Text(
+                'Page $page of ${totalPages < 1 ? 1 : totalPages}',
+                style: AbmType.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
           btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
           btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),
@@ -514,6 +518,8 @@ class _FamilyCard extends StatelessWidget {
 
 // ─── Family detail + combined collection ─────────────────────────────────────
 
+enum _FamilyPayMode { current, arrears, advance }
+
 class FamilyDetailScreen extends ConsumerStatefulWidget {
   const FamilyDetailScreen({super.key, required this.familyKey});
   final String familyKey;
@@ -525,9 +531,24 @@ class FamilyDetailScreen extends ConsumerStatefulWidget {
 class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   final Map<String, TextEditingController> _amounts = {};
   final Set<String> _included = {};
-  bool _clearArrears = false; // oldest-first allocation across each child's dues
+  _FamilyPayMode _mode = _FamilyPayMode.current;
+  List<String> _advanceMonths = [];
+  int _advancePreset = 1; // 1, 2, 3, 6 or 0 (custom)
+  FamilyMonthPreview? _advancePreview;
+  bool _loadingAdvancePreview = false;
   bool _processing = false;
   bool _seeded = false;
+
+  List<String> get _upcomingMonthOptions {
+    final now = DateTime.now();
+    return List.generate(12, (i) => DateFormat('MMMM yyyy').format(DateTime(now.year, now.month + i + 1, 1)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _advanceMonths = [_upcomingMonthOptions.first];
+  }
 
   @override
   void dispose() {
@@ -537,12 +558,88 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     super.dispose();
   }
 
-  // Pre-fill each child's amount + include-set the first time the detail loads,
-  // and whenever the "clear arrears" mode flips (current balance vs full dues).
+  Future<void> _loadAdvancePreview() async {
+    if (_advanceMonths.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _advancePreview = null;
+          _loadingAdvancePreview = false;
+        });
+      }
+      return;
+    }
+    setState(() => _loadingAdvancePreview = true);
+    try {
+      final p = await ref.read(accountRepositoryProvider).previewFamilyMonths(
+            key: widget.familyKey,
+            monthLabels: _advanceMonths,
+          );
+      if (!mounted) return;
+      setState(() {
+        _advancePreview = p;
+        _loadingAdvancePreview = false;
+        if (_mode == _FamilyPayMode.advance) {
+          for (final ch in p.children) {
+            _amounts.putIfAbsent(ch.studentId, () => TextEditingController());
+            _amounts[ch.studentId]!.text = ch.balance > 0 ? ch.balance.toStringAsFixed(0) : '0';
+            if (ch.balance > 0) {
+              _included.add(ch.studentId);
+            } else {
+              _included.remove(ch.studentId);
+            }
+          }
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingAdvancePreview = false);
+    }
+  }
+
+  void _applyAdvanceCount(int count) {
+    final opts = _upcomingMonthOptions;
+    setState(() {
+      _advancePreset = count;
+      _advanceMonths = opts.take(count).toList();
+    });
+    _loadAdvancePreview();
+  }
+
+  void _toggleAdvanceMonth(String monthLabel) {
+    final next = List<String>.from(_advanceMonths);
+    if (next.contains(monthLabel)) {
+      if (next.length > 1) next.remove(monthLabel);
+    } else {
+      next.add(monthLabel);
+    }
+    next.sort((a, b) => DateFormat('MMMM yyyy').parse(a).compareTo(DateFormat('MMMM yyyy').parse(b)));
+    setState(() {
+      _advancePreset = 0;
+      _advanceMonths = next;
+    });
+    _loadAdvancePreview();
+  }
+
+  double _previewBalanceFor(String studentId) {
+    if (_advancePreview == null) return 0;
+    for (final c in _advancePreview!.children) {
+      if (c.studentId == studentId) return c.balance;
+    }
+    return 0;
+  }
+
+  // Pre-fill each child's amount + include-set when detail loads or mode changes.
   void _seed(FamilyDetail detail) {
     for (final c in detail.children) {
       _amounts.putIfAbsent(c.studentId, () => TextEditingController());
-      final target = _clearArrears ? c.totalOutstanding : c.currentBalance;
+      final double target;
+      switch (_mode) {
+        case _FamilyPayMode.current:
+          target = c.currentBalance;
+        case _FamilyPayMode.arrears:
+          target = c.totalOutstanding;
+        case _FamilyPayMode.advance:
+          target = _previewBalanceFor(c.studentId);
+      }
       _amounts[c.studentId]!.text = target > 0 ? target.toStringAsFixed(0) : '0';
       if (target > 0) {
         _included.add(c.studentId);
@@ -579,14 +676,26 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
     try {
       final receipt = await ref.read(accountRepositoryProvider).payFamily(
             allocations: allocations,
-            allocate: _clearArrears ? 'oldest' : null,
+            allocate: _mode == _FamilyPayMode.arrears
+                ? 'oldest'
+                : (_mode == _FamilyPayMode.advance && _advanceMonths.isEmpty ? 'advance' : null),
+            monthLabels: _mode == _FamilyPayMode.advance && _advanceMonths.isNotEmpty
+                ? _advanceMonths
+                : null,
           );
       // Refresh caches so balances update everywhere.
       ref.invalidate(familyDetailProvider(widget.familyKey));
       ref.invalidate(familiesProvider);
       ref.invalidate(accountsDirectoryProvider);
+      for (final c in detail.children) {
+        ref.invalidate(studentAccountDetailsProvider(c.studentId));
+        ref.invalidate(feeLedgerProvider(c.studentId));
+      }
       if (!mounted) return;
       _seeded = false; // re-seed from fresh balances after the dialog closes
+      if (_mode == _FamilyPayMode.advance) {
+        unawaited(_loadAdvancePreview());
+      }
       await showDialog(
         context: context,
         builder: (_) => _FamilyInvoiceDialog(receipt: receipt),
@@ -840,31 +949,119 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   }
 
   Widget _arrearsToggle(BuildContext context) {
+    final upcoming = _upcomingMonthOptions;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s4),
+      padding: const EdgeInsets.all(AbmTokens.s12),
       decoration: BoxDecoration(
         color: AbmTokens.canvas,
         borderRadius: AbmTokens.br12,
         border: AbmTokens.hairAll,
       ),
-      child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        dense: true,
-        activeThumbColor: AbmTokens.brand,
-        title: Text('Clear arrears (oldest months first)', style: AbmType.name),
-        subtitle: Text(
-          _clearArrears
-              ? 'Each child\'s payment clears their oldest dues first; surplus becomes advance credit.'
-              : 'Off: collect this month\'s fee for each child.',
-          style: AbmType.secondary,
-        ),
-        value: _clearArrears,
-        onChanged: (v) {
-          setState(() {
-            _clearArrears = v;
-            _seeded = false; // re-seed amounts (full dues vs current) on next build
-          });
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.layers, size: 16, color: AbmTokens.brand),
+              const SizedBox(width: AbmTokens.s8),
+              Text('Collection mode', style: AbmType.name),
+            ],
+          ),
+          const SizedBox(height: AbmTokens.s8),
+          Wrap(
+            spacing: AbmTokens.s8,
+            runSpacing: AbmTokens.s8,
+            children: [
+              AbmChip(
+                label: 'This Month',
+                selected: _mode == _FamilyPayMode.current,
+                onTap: () {
+                  setState(() {
+                    _mode = _FamilyPayMode.current;
+                    _seeded = false;
+                  });
+                },
+              ),
+              AbmChip(
+                label: 'Clear Arrears (Oldest First)',
+                selected: _mode == _FamilyPayMode.arrears,
+                onTap: () {
+                  setState(() {
+                    _mode = _FamilyPayMode.arrears;
+                    _seeded = false;
+                  });
+                },
+              ),
+              AbmChip(
+                label: 'Advance / Future Months',
+                selected: _mode == _FamilyPayMode.advance,
+                onTap: () {
+                  setState(() {
+                    _mode = _FamilyPayMode.advance;
+                    _seeded = false;
+                  });
+                  _loadAdvancePreview();
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AbmTokens.s8),
+          Text(
+            _mode == _FamilyPayMode.arrears
+                ? 'Each child\'s payment clears their oldest dues first; surplus becomes advance credit.'
+                : _mode == _FamilyPayMode.advance
+                    ? 'Collect future months ahead of time (respecting sibling discounts) and reflect as cleared / advance.'
+                    : 'Collect this month\'s fee for each selected child.',
+            style: AbmType.secondary,
+          ),
+          if (_mode == _FamilyPayMode.advance) ...[
+            const SizedBox(height: AbmTokens.s12),
+            const AbmHairline(),
+            const SizedBox(height: AbmTokens.s8),
+            Row(
+              children: [
+                Text('Future months to cover:', style: AbmType.tiny.copyWith(fontWeight: FontWeight.w600, color: AbmTokens.ink)),
+                const Spacer(),
+                if (_loadingAdvancePreview)
+                  const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+              ],
+            ),
+            const SizedBox(height: AbmTokens.s8),
+            Wrap(
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s8,
+              children: [
+                for (final count in [1, 2, 3, 6])
+                  AbmChip(
+                    label: '$count ${count == 1 ? 'Month' : 'Months'}',
+                    selected: _advancePreset == count,
+                    onTap: () => _applyAdvanceCount(count),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AbmTokens.s8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: upcoming.map((m) {
+                  final sel = _advanceMonths.contains(m);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AbmTokens.s8),
+                    child: FilterChip(
+                      label: Text(m, style: AbmType.tiny.copyWith(color: sel ? AbmTokens.onBrand : AbmTokens.ink)),
+                      selected: sel,
+                      selectedColor: AbmTokens.brand,
+                      checkmarkColor: AbmTokens.onBrand,
+                      backgroundColor: AbmTokens.fill,
+                      side: AbmTokens.hairSide,
+                      onSelected: (_) => _toggleAdvanceMonth(m),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -872,7 +1069,10 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
   Widget _childCard(BuildContext context, FamilyChildDetail c) {
     final included = _included.contains(c.studentId);
     final controller = _amounts[c.studentId]!;
-    final fullValue = _clearArrears ? c.totalOutstanding : c.currentBalance;
+    final advBal = _previewBalanceFor(c.studentId);
+    final fullValue = _mode == _FamilyPayMode.arrears
+        ? c.totalOutstanding
+        : (_mode == _FamilyPayMode.advance ? advBal : c.currentBalance);
 
     void setInclude(bool v) => setState(() {
           if (v) {
@@ -939,6 +1139,13 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
                 _breakdownPill(context, 'Arrears', c.arrears, AbmTokens.warning),
               if (c.advanceBalance > 0)
                 _breakdownPill(context, 'Advance credit', c.advanceBalance, AbmTokens.success),
+              if (_mode == _FamilyPayMode.advance)
+                _breakdownPill(
+                  context,
+                  'Advance (${_advanceMonths.length} mo)',
+                  advBal,
+                  advBal > 0 ? AbmTokens.brand : AbmTokens.success,
+                ),
               if (c.effectiveDiscount > 0)
                 _breakdownPill(context, 'Sibling/Fee discount', c.effectiveDiscount, AbmTokens.brand),
             ],
@@ -1040,16 +1247,23 @@ class _FamilyDetailScreenState extends ConsumerState<FamilyDetailScreen> {
           padding: const EdgeInsets.fromLTRB(AbmTokens.s16, AbmTokens.s12, AbmTokens.s16, AbmTokens.s12),
           child: Row(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('$selectedCount ${selectedCount == 1 ? 'child' : 'children'}', style: AbmType.secondary),
-                  Text(sar(grand), style: AbmType.title.copyWith(color: AbmTokens.brand)),
-                ],
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('$selectedCount ${selectedCount == 1 ? 'child' : 'children'}', style: AbmType.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(sar(grand), style: AbmType.title.copyWith(color: AbmTokens.brand)),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: AbmTokens.s16),
+              const SizedBox(width: AbmTokens.s12),
               Expanded(
+                flex: 2,
                 child: AbmButton(
                   label: _processing ? 'Processing…' : 'Collect Combined Payment',
                   onPressed: (_processing || grand <= 0) ? null : () => _collect(detail),
@@ -1151,41 +1365,82 @@ class _FamilyInvoiceDialog extends StatelessWidget {
             Container(
               padding: const EdgeInsets.fromLTRB(AbmTokens.s24, AbmTokens.s12, AbmTokens.s24, AbmTokens.s24),
               decoration: const BoxDecoration(border: AbmTokens.hairTop),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AbmButton(
-                      label: 'Close',
-                      onPressed: () => Navigator.pop(context),
-                      kind: AbmButtonKind.secondary,
-                      icon: LucideIcons.x,
-                      expand: true,
-                    ),
-                  ),
-                  const SizedBox(width: AbmTokens.s8),
-                  Expanded(
-                    child: AbmButton(
-                      label: 'Print',
-                      onPressed: () => _printInvoice(),
-                      kind: AbmButtonKind.secondary,
-                      icon: LucideIcons.printer,
-                      expand: true,
-                    ),
-                  ),
-                  const SizedBox(width: AbmTokens.s8),
-                  Expanded(
-                    flex: 2,
-                    child: AbmButton(
-                      label: 'WhatsApp',
-                      onPressed: () => _sendWhatsApp(context),
-                      icon: LucideIcons.messageCircle,
-                      expand: true,
-                      // WhatsApp signature green — owner-approved brand-colour
-                      // exception to token purity (platform action button).
-                      fill: const Color(0xFF25D366),
-                    ),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 380) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AbmButton(
+                          label: 'WhatsApp',
+                          onPressed: () => _sendWhatsApp(context),
+                          icon: LucideIcons.messageCircle,
+                          expand: true,
+                          fill: const Color(0xFF25D366),
+                        ),
+                        const SizedBox(height: AbmTokens.s8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AbmButton(
+                                label: 'Close',
+                                onPressed: () => Navigator.pop(context),
+                                kind: AbmButtonKind.secondary,
+                                icon: LucideIcons.x,
+                                expand: true,
+                              ),
+                            ),
+                            const SizedBox(width: AbmTokens.s8),
+                            Expanded(
+                              child: AbmButton(
+                                label: 'Print',
+                                onPressed: () => _printInvoice(),
+                                kind: AbmButtonKind.secondary,
+                                icon: LucideIcons.printer,
+                                expand: true,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: AbmButton(
+                          label: 'Close',
+                          onPressed: () => Navigator.pop(context),
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.x,
+                          expand: true,
+                        ),
+                      ),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(
+                        child: AbmButton(
+                          label: 'Print',
+                          onPressed: () => _printInvoice(),
+                          kind: AbmButtonKind.secondary,
+                          icon: LucideIcons.printer,
+                          expand: true,
+                        ),
+                      ),
+                      const SizedBox(width: AbmTokens.s8),
+                      Expanded(
+                        flex: 2,
+                        child: AbmButton(
+                          label: 'WhatsApp',
+                          onPressed: () => _sendWhatsApp(context),
+                          icon: LucideIcons.messageCircle,
+                          expand: true,
+                          fill: const Color(0xFF25D366),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

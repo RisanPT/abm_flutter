@@ -53,27 +53,25 @@ class StudentCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: AbmTokens.s4),
-                  Row(
+                  Wrap(
+                    spacing: AbmTokens.s4,
+                    runSpacing: AbmTokens.s4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       AbmStatusPill(
                         label: student.classroom.isNotEmpty ? student.classroom : 'No Class',
                         color: AbmTokens.brand,
                       ),
-                      const SizedBox(width: AbmTokens.s4),
                       AbmStatusPill(
                         label: student.shift?.isNotEmpty == true ? student.shift! : 'No Shift',
                         color: shiftColor,
                       ),
-                      if (student.admissionNumber.isNotEmpty) ...[
-                        const SizedBox(width: AbmTokens.s8),
-                        Flexible(
-                          child: Text(
-                            '#${student.admissionNumber}',
-                            style: AbmType.tiny,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      if (student.admissionNumber.isNotEmpty)
+                        Text(
+                          '#${student.admissionNumber}',
+                          style: AbmType.tiny,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
                     ],
                   ),
                 ],

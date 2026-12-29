@@ -536,7 +536,7 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                   maxCrossAxisExtent: 420,
                   mainAxisSpacing: AbmTokens.s12,
                   crossAxisSpacing: AbmTokens.s12,
-                  mainAxisExtent: 86,
+                  mainAxisExtent: 102,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => StudentCard(student: students[index]),
@@ -544,8 +544,8 @@ class _StudentListScreenState extends ConsumerState<StudentListScreen> {
                 ),
               ),
             ),
-            // Space so the last row clears the sticky footer + FAB.
-            SliverToBoxAdapter(child: SizedBox(height: context.isMobile ? 88 : AbmTokens.s24)),
+            // Space so the last row clears the sticky footer + FAB on all screen sizes.
+            const SliverToBoxAdapter(child: SizedBox(height: 88)),
           ],
         );
       },

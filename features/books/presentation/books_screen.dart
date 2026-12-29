@@ -381,34 +381,37 @@ class _BooksScreenState extends ConsumerState<BooksScreen> {
       ),
     ];
 
-    if (isMobile) {
-      return Column(
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 840) {
+          return Column(
             children: [
-              Expanded(child: cards[0]),
-              const SizedBox(width: AbmTokens.s12),
-              Expanded(child: cards[1]),
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: AbmTokens.s12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
+              const SizedBox(height: AbmTokens.s12),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: AbmTokens.s12),
+                  Expanded(child: cards[3]),
+                ],
+              ),
             ],
-          ),
-          const SizedBox(height: AbmTokens.s12),
-          Row(
-            children: [
-              Expanded(child: cards[2]),
-              const SizedBox(width: AbmTokens.s12),
-              Expanded(child: cards[3]),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Row(
-      children: cards
-          .map((c) => Expanded(
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4), child: c),
-              ))
-          .toList(),
+          );
+        }
+        return Row(
+          children: cards
+              .map((c) => Expanded(
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4), child: c),
+                  ))
+              .toList(),
+        );
+      },
     );
   }
 
@@ -912,40 +915,51 @@ class _BookCard extends StatelessWidget {
             // Top Row: Code Pill, Linked Class Tag, Status and Menu
             Row(
               children: [
-                if (book.bookCode.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AbmTokens.fill,
-                      borderRadius: AbmTokens.br8,
-                      border: Border.all(color: AbmTokens.hairline),
-                    ),
-                    child: Text(
-                      book.bookCode,
-                      style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: AbmTokens.s4),
-                ],
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
-                  decoration: const BoxDecoration(
-                    color: AbmTokens.brandSoft,
-                    borderRadius: AbmTokens.br8,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                Expanded(
+                  child: Wrap(
+                    spacing: AbmTokens.s4,
+                    runSpacing: AbmTokens.s4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(LucideIcons.graduationCap, size: 12, color: AbmTokens.brand),
-                      const SizedBox(width: AbmTokens.s4),
-                      Text(
-                        book.grade,
-                        style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
+                      if (book.bookCode.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AbmTokens.fill,
+                            borderRadius: AbmTokens.br8,
+                            border: Border.all(color: AbmTokens.hairline),
+                          ),
+                          child: Text(
+                            book.bookCode,
+                            style: AbmType.tiny.copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                        decoration: const BoxDecoration(
+                          color: AbmTokens.brandSoft,
+                          borderRadius: AbmTokens.br8,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.graduationCap, size: 12, color: AbmTokens.brand),
+                            const SizedBox(width: AbmTokens.s4),
+                            Flexible(
+                              child: Text(
+                                book.grade,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AbmType.tiny.copyWith(color: AbmTokens.brand, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: AbmTokens.s4),
                 AbmStatusPill(label: book.status, color: _stockColor(book)),
                 const SizedBox(width: AbmTokens.s4),
                 PopupMenuButton<String>(

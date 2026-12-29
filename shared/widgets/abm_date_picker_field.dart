@@ -41,13 +41,17 @@ class ABMDatePickerField extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Text(
-                  DateFormat('dd MMM yyyy').format(date),
-                  style: context.typography.bodyLarge.copyWith(
-                    color: const Color(0xFF163D32),
+                Expanded(
+                  child: Text(
+                    DateFormat('dd MMM yyyy').format(date),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.typography.bodyLarge.copyWith(
+                      color: const Color(0xFF163D32),
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Icon(
                   Icons.calendar_today,
                   size: 20,

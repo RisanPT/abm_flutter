@@ -473,17 +473,16 @@ class _FilterChipGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
+      spacing: AbmTokens.s8,
+      runSpacing: AbmTokens.s8,
       children: [
-        for (int i = 0; i < options.length; i++) ...[
-          if (i > 0) const SizedBox(width: AbmTokens.s8),
+        for (int i = 0; i < options.length; i++)
           AbmChip(
             label: options[i].$1,
             selected: options[i].$2 == selected,
             onTap: () => onSelected(options[i].$2),
           ),
-        ],
       ],
     );
   }

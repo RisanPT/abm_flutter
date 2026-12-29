@@ -79,11 +79,7 @@ class AbmGradientHeader extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) ...[
-                trailing!,
-                // Reserve space for the shell's top-right floating buttons.
-                Gap(context.isMobile ? 120 : 152),
-              ],
+              if (trailing != null) trailing!,
             ],
           ),
           if (bottom != null) ...[const Gap(16), bottom!],
@@ -236,20 +232,25 @@ class AbmQuickGrid extends StatelessWidget {
   final int perRow;
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (int row = 0; row < tiles.length; row += perRow) ...[
-          if (row > 0) const Gap(12),
-          Row(
-            children: [
-              for (int i = row; i < row + perRow; i++) ...[
-                if (i > row) const Gap(12),
-                Expanded(child: i < tiles.length ? tiles[i] : const SizedBox()),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth < 360 ? 3.clamp(1, perRow) : perRow;
+        return Column(
+          children: [
+            for (int row = 0; row < tiles.length; row += cols) ...[
+              if (row > 0) const Gap(12),
+              Row(
+                children: [
+                  for (int i = row; i < row + cols; i++) ...[
+                    if (i > row) const Gap(12),
+                    Expanded(child: i < tiles.length ? tiles[i] : const SizedBox()),
+                  ],
+                ],
+              ),
             ],
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -632,12 +633,19 @@ class AbmPaginationBar extends StatelessWidget {
         children: [
           btn(LucideIcons.chevronsLeft, canPrev, 1, 'First page'),
           btn(LucideIcons.chevronLeft, canPrev, page - 1, 'Previous'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: loading
-                ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text('Page $page of ${totalPages < 1 ? 1 : totalPages}',
-                    style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary)),
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: loading
+                  ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Page $page of ${totalPages < 1 ? 1 : totalPages}',
+                        style: t.bodyMediumSemiBold.copyWith(color: colors.textPrimary),
+                      ),
+                    ),
+            ),
           ),
           btn(LucideIcons.chevronRight, canNext, page + 1, 'Next'),
           btn(LucideIcons.chevronsRight, canNext, totalPages, 'Last page'),

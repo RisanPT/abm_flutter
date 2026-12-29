@@ -241,7 +241,14 @@ class AbmButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: AbmTokens.s8)],
-        Text(label, style: AbmType.name.copyWith(color: fg)),
+        Flexible(
+          child: Text(
+            label,
+            style: AbmType.name.copyWith(color: fg),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
 
@@ -253,8 +260,8 @@ class AbmButton extends StatelessWidget {
         semanticLabel: label,
         borderRadius: AbmTokens.br8,
         child: Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s8),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: bg, borderRadius: AbmTokens.br8, border: border),
           child: content,
@@ -335,6 +342,8 @@ class AbmChip extends StatelessWidget {
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AbmType.tiny.copyWith(
             color: selected ? AbmTokens.onBrand : AbmTokens.ink,
             fontWeight: FontWeight.w600,
@@ -500,7 +509,14 @@ class AbmStatusPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 13, color: color), const SizedBox(width: AbmTokens.s4)],
-          Text(label, style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AbmType.tiny.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
         ],
       ),
     );
@@ -529,7 +545,15 @@ class AbmStatTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(stat.value, style: AbmType.stat.copyWith(color: stat.color ?? AbmTokens.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            stat.value,
+            style: AbmType.stat.copyWith(color: stat.color ?? AbmTokens.ink),
+            maxLines: 1,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(stat.label, style: AbmType.secondary, maxLines: 2, overflow: TextOverflow.ellipsis),
       ],
@@ -546,14 +570,42 @@ class AbmStatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[];
-    for (var i = 0; i < stats.length; i++) {
-      children.add(Expanded(child: AbmStatTile(stat: stats[i])));
-      if (i != stats.length - 1) {
-        children.add(Container(width: 1, height: 36, color: AbmTokens.hairline, margin: const EdgeInsets.symmetric(horizontal: AbmTokens.s12)));
-      }
-    }
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: children);
+    if (stats.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useTwoCol = stats.length > 2 && constraints.maxWidth < 540;
+        if (!useTwoCol) {
+          final children = <Widget>[];
+          for (var i = 0; i < stats.length; i++) {
+            children.add(Expanded(child: AbmStatTile(stat: stats[i])));
+            if (i != stats.length - 1) {
+              children.add(Container(width: 1, height: 36, color: AbmTokens.hairline, margin: const EdgeInsets.symmetric(horizontal: AbmTokens.s12)));
+            }
+          }
+          return Row(crossAxisAlignment: CrossAxisAlignment.center, children: children);
+        }
+
+        final rows = <Widget>[];
+        for (var i = 0; i < stats.length; i += 2) {
+          final hasSecond = i + 1 < stats.length;
+          rows.add(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: AbmStatTile(stat: stats[i])),
+                if (hasSecond) ...[
+                  Container(width: 1, height: 36, color: AbmTokens.hairline, margin: const EdgeInsets.symmetric(horizontal: AbmTokens.s12)),
+                  Expanded(child: AbmStatTile(stat: stats[i + 1])),
+                ] else
+                  const Expanded(child: SizedBox.shrink()),
+              ],
+            ),
+          );
+          if (i + 2 < stats.length) rows.add(const SizedBox(height: AbmTokens.s12));
+        }
+        return Column(mainAxisSize: MainAxisSize.min, children: rows);
+      },
+    );
   }
 }
 
@@ -600,14 +652,29 @@ class AbmProfileHeader extends StatelessWidget {
           AbmStatRow(stats: stats),
           if (primaryLabel != null || secondaryLabel != null) ...[
             const SizedBox(height: AbmTokens.s24),
-            Row(
-              children: [
-                if (primaryLabel != null)
-                  Expanded(child: AbmButton(label: primaryLabel!, onPressed: onPrimary, expand: true)),
-                if (primaryLabel != null && secondaryLabel != null) const SizedBox(width: AbmTokens.s12),
-                if (secondaryLabel != null)
-                  Expanded(child: AbmButton(label: secondaryLabel!, onPressed: onSecondary, kind: AbmButtonKind.secondary, expand: true)),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stack = constraints.maxWidth < 340 && primaryLabel != null && secondaryLabel != null;
+                if (stack) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AbmButton(label: primaryLabel!, onPressed: onPrimary, expand: true),
+                      const SizedBox(height: AbmTokens.s8),
+                      AbmButton(label: secondaryLabel!, onPressed: onSecondary, kind: AbmButtonKind.secondary, expand: true),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    if (primaryLabel != null)
+                      Expanded(child: AbmButton(label: primaryLabel!, onPressed: onPrimary, expand: true)),
+                    if (primaryLabel != null && secondaryLabel != null) const SizedBox(width: AbmTokens.s12),
+                    if (secondaryLabel != null)
+                      Expanded(child: AbmButton(label: secondaryLabel!, onPressed: onSecondary, kind: AbmButtonKind.secondary, expand: true)),
+                  ],
+                );
+              },
             ),
           ],
         ],
@@ -874,21 +941,33 @@ Future<T?> showAbmSheet<T>(BuildContext context, {required Widget child, String?
     ),
     builder: (ctx) => SafeArea(
       top: false,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: AbmTokens.s12),
-            Container(width: 36, height: 4, decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2))),
-            if (title != null) ...[
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               const SizedBox(height: AbmTokens.s12),
-              Text(title, style: AbmType.section),
+              Container(width: 36, height: 4, decoration: BoxDecoration(color: AbmTokens.hairline, borderRadius: BorderRadius.circular(2))),
+              if (title != null) ...[
+                const SizedBox(height: AbmTokens.s12),
+                Padding(
+                  padding: AbmTokens.screenPad,
+                  child: Text(
+                    title,
+                    style: AbmType.section,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AbmTokens.s8),
+              Flexible(child: child),
+              const SizedBox(height: AbmTokens.s16),
             ],
-            const SizedBox(height: AbmTokens.s8),
-            Flexible(child: child),
-            const SizedBox(height: AbmTokens.s16),
-          ],
+          ),
         ),
       ),
     ),
@@ -915,7 +994,7 @@ class AbmDataTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final table = Container(
       decoration: BoxDecoration(border: AbmTokens.hairAll, borderRadius: AbmTokens.br12),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -933,6 +1012,8 @@ class AbmDataTable extends StatelessWidget {
                       col.label,
                       textAlign: col.numeric ? TextAlign.right : TextAlign.left,
                       style: AbmType.tiny.copyWith(fontWeight: FontWeight.w700, color: AbmTokens.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
@@ -941,6 +1022,17 @@ class AbmDataTable extends StatelessWidget {
           for (var i = 0; i < rows.length; i++) _Row(columns: columns, cells: rows[i], onTap: onRowTap == null ? null : () => onRowTap!(i), last: i == rows.length - 1),
         ],
       ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minWidth = columns.length * 105.0;
+        if (constraints.maxWidth >= minWidth) return table;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: minWidth, child: table),
+        );
+      },
     );
   }
 }

@@ -97,6 +97,9 @@ class AccountRepository {
         lineItems: ((data['lineItems'] as List?) ?? [])
             .map((item) => AccountLineItem.fromJson(item as Map<String, dynamic>))
             .toList(),
+        carriedForward: ((data['carriedForward'] as List?) ?? [])
+            .map((c) => CarriedForwardNotice.fromJson(Map<String, dynamic>.from(c as Map)))
+            .toList(),
         receiptNumber: data['receiptNumber'] as String?,
         paidOn: data['paidOn'] != null
             ? DateTime.tryParse(data['paidOn'] as String)
@@ -188,21 +191,100 @@ class AccountRepository {
 
   /// Collect for several children in one go — the backend records one shared
   /// receipt covering the whole family. Each allocation is
-  /// `{studentId, amount, monthLabel?, items?}`.
+  /// `{studentId, amount, monthLabel?, monthLabels?, items?}`.
   Future<FamilyReceipt> payFamily({
     required List<Map<String, dynamic>> allocations,
     String? allocate,
+    List<String>? monthLabels,
   }) async {
     try {
       final response = await _dio.post('/accounts/family/pay', data: {
         'allocations': allocations,
         'allocate': ?allocate,
+        if (monthLabels != null && monthLabels.isNotEmpty) 'monthLabels': monthLabels,
       });
       return FamilyReceipt.fromJson(Map<String, dynamic>.from(response.data as Map));
     } on DioException catch (e) {
       throw Exception(e.response?.data is Map
           ? (e.response?.data['message'] ?? 'Failed to record family payment')
           : 'Failed to record family payment');
+    }
+  }
+
+  Future<FamilyMonthPreview> previewFamilyMonths({
+    required String key,
+    required List<String> monthLabels,
+  }) async {
+    try {
+      final response = await _dio.post('/accounts/family/preview-months', data: {
+        'key': key,
+        'monthLabels': monthLabels,
+      });
+      return FamilyMonthPreview.fromJson(Map<String, dynamic>.from(response.data as Map));
+    } on DioException catch (e) {
+      throw Exception(e.response?.data is Map
+          ? (e.response?.data['message'] ?? 'Failed to preview family months')
+          : 'Failed to preview family months');
+    }
+  }
+
+  Future<void> editPayment(
+    String studentId, {
+    required String paymentId,
+    required String reason,
+    double? amount,
+    List<String>? items,
+    DateTime? paidOn,
+    String? recordId,
+    String? monthLabel,
+  }) async {
+    try {
+      await _dio.patch('/accounts/student/$studentId/payment/$paymentId', data: {
+        'reason': reason,
+        'amount': ?amount,
+        'items': ?items,
+        if (paidOn != null) 'paidOn': paidOn.toIso8601String(),
+        'recordId': ?recordId,
+        'monthLabel': ?monthLabel,
+      });
+    } on DioException catch (e) {
+      throw Exception(e.response?.data is Map
+          ? (e.response?.data['message'] ?? 'Failed to update payment')
+          : 'Failed to update payment');
+    }
+  }
+
+  Future<void> voidPayment(
+    String studentId, {
+    required String paymentId,
+    required String reason,
+    bool moveToAdvance = false,
+    String? recordId,
+    String? monthLabel,
+  }) async {
+    try {
+      await _dio.post('/accounts/student/$studentId/payment/$paymentId/void', data: {
+        'reason': reason,
+        'moveToAdvance': moveToAdvance,
+        'recordId': ?recordId,
+        'monthLabel': ?monthLabel,
+      });
+    } on DioException catch (e) {
+      throw Exception(e.response?.data is Map
+          ? (e.response?.data['message'] ?? 'Failed to void payment')
+          : 'Failed to void payment');
+    }
+  }
+
+  Future<List<SiblingFeeContext>> getStudentSiblings(String studentId) async {
+    try {
+      final r = await _dio.get('/students/$studentId/siblings');
+      final data = Map<String, dynamic>.from(r.data as Map);
+      return ((data['siblings'] as List?) ?? [])
+          .map((e) => SiblingFeeContext.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return const [];
     }
   }
 

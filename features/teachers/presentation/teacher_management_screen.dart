@@ -185,97 +185,102 @@ class _TeacherManagementScreenState extends ConsumerState<TeacherManagementScree
       final totalPages = dir?.totalPages ?? 1;
       final pageLoading = dir?.pageLoading ?? false;
 
-      if (context.isMobile) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TeacherStatsBar(teachers: statsSource),
-            const SizedBox(height: AbmTokens.s16),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 100),
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 260, maxHeight: 400),
-                    child: _TeacherDirectory(
-                      teachers: displayedTeachers,
-                      totalCount: displayedTeachers.length,
-                      isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
-                      page: pageNum,
-                      totalPages: totalPages,
-                      pageLoading: pageLoading,
-                      onPage: goToPage,
-                      selectedTeacherId: _selectedTeacherId,
-                      selectedShift: _selectedShiftFilter,
-                      onShiftChanged: (shift) =>
-                          setState(() => _selectedShiftFilter = shift),
-                      shiftCounts: shiftCounts,
-                      onSelect: (teacher) =>
-                          setState(() => _selectedTeacherId = teacher.id),
-                      onEdit: (teacher) => _showTeacherForm(context, teacher),
-                      onDelete: (teacher) => _deleteTeacher(context, teacher),
-                    ),
-                  ),
-                  const SizedBox(height: AbmTokens.s16),
-                  if (selectedTeacher != null)
-                    _TeacherDetailsCard(
-                      teacher: selectedTeacher,
-                      onEdit: () => _showTeacherForm(context, selectedTeacher),
-                      onDelete: () => _deleteTeacher(context, selectedTeacher),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        );
-      }
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _TeacherStatsBar(teachers: statsSource),
-          const SizedBox(height: AbmTokens.s24),
-          Expanded(
-            child: Row(
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < 860) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 360,
-                  child: _TeacherDirectory(
-                    teachers: displayedTeachers,
-                    totalCount: displayedTeachers.length,
-                    isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
-                    page: pageNum,
-                    totalPages: totalPages,
-                    pageLoading: pageLoading,
-                    onPage: goToPage,
-                    selectedTeacherId: _selectedTeacherId,
-                    selectedShift: _selectedShiftFilter,
-                    onShiftChanged: (shift) =>
-                        setState(() => _selectedShiftFilter = shift),
-                    shiftCounts: shiftCounts,
-                    onSelect: (teacher) =>
-                        setState(() => _selectedTeacherId = teacher.id),
-                    onEdit: (teacher) => _showTeacherForm(context, teacher),
-                    onDelete: (teacher) => _deleteTeacher(context, teacher),
+                _TeacherStatsBar(teachers: statsSource),
+                const SizedBox(height: AbmTokens.s16),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 100),
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 260, maxHeight: 400),
+                        child: _TeacherDirectory(
+                          teachers: displayedTeachers,
+                          totalCount: displayedTeachers.length,
+                          isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
+                          page: pageNum,
+                          totalPages: totalPages,
+                          pageLoading: pageLoading,
+                          onPage: goToPage,
+                          selectedTeacherId: _selectedTeacherId,
+                          selectedShift: _selectedShiftFilter,
+                          onShiftChanged: (shift) =>
+                              setState(() => _selectedShiftFilter = shift),
+                          shiftCounts: shiftCounts,
+                          onSelect: (teacher) =>
+                              setState(() => _selectedTeacherId = teacher.id),
+                          onEdit: (teacher) => _showTeacherForm(context, teacher),
+                          onDelete: (teacher) => _deleteTeacher(context, teacher),
+                        ),
+                      ),
+                      const SizedBox(height: AbmTokens.s16),
+                      if (selectedTeacher != null)
+                        _TeacherDetailsCard(
+                          teacher: selectedTeacher,
+                          onEdit: () => _showTeacherForm(context, selectedTeacher),
+                          onDelete: () => _deleteTeacher(context, selectedTeacher),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: AbmTokens.s24),
-                Expanded(
-                  child: selectedTeacher == null
+              ],
+            );
+          }
+
+          final dirWidth = constraints.maxWidth < 1020 ? 310.0 : 360.0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _TeacherStatsBar(teachers: statsSource),
+              const SizedBox(height: AbmTokens.s24),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: dirWidth,
+                      child: _TeacherDirectory(
+                        teachers: displayedTeachers,
+                        totalCount: displayedTeachers.length,
+                        isSearching: _query.isNotEmpty || _selectedShiftFilter != 'All',
+                        page: pageNum,
+                        totalPages: totalPages,
+                        pageLoading: pageLoading,
+                        onPage: goToPage,
+                        selectedTeacherId: _selectedTeacherId,
+                        selectedShift: _selectedShiftFilter,
+                        onShiftChanged: (shift) =>
+                            setState(() => _selectedShiftFilter = shift),
+                        shiftCounts: shiftCounts,
+                        onSelect: (teacher) =>
+                            setState(() => _selectedTeacherId = teacher.id),
+                        onEdit: (teacher) => _showTeacherForm(context, teacher),
+                        onDelete: (teacher) => _deleteTeacher(context, teacher),
+                      ),
+                    ),
+                    const SizedBox(width: AbmTokens.s24),
+                    Expanded(
+                      child: selectedTeacher == null
                       ? const SizedBox.shrink()
                       : _TeacherDetailsCard(
                           teacher: selectedTeacher,
                           onEdit: () =>
                               _showTeacherForm(context, selectedTeacher),
-                          onDelete: () =>
-                              _deleteTeacher(context, selectedTeacher),
-                        ),
+                        onDelete: () =>
+                            _deleteTeacher(context, selectedTeacher),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       );
     }
 

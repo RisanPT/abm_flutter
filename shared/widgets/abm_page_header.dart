@@ -56,7 +56,7 @@ class ABMPageHeader extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      height: effectiveHeight,
+      constraints: BoxConstraints(minHeight: effectiveHeight),
       decoration: BoxDecoration(
         gradient: abmGreenGradient(context),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(compact ? 24 : 40)),
@@ -92,8 +92,6 @@ class ABMPageHeader extends StatelessWidget {
                         ] else if (leading case final widget?) ...[
                           widget,
                           const Gap(8),
-                        ] else if (isMobile) ...[
-                          const SizedBox(width: 48),
                         ],
                         Expanded(
                           child: Column(
@@ -122,13 +120,13 @@ class ABMPageHeader extends StatelessWidget {
                         ),
                         if (actions != null && actions!.isNotEmpty) ...[
                           const Gap(12),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: actions!,
+                          Flexible(
+                            flex: 0,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: actions!,
+                            ),
                           ),
-                          if (!globalActions) Gap(isMobile ? 120 : 156),
-                        ] else if (!globalActions && isMobile) ...[
-                          const SizedBox(width: 100),
                         ],
                         if (globalActions) ...[
                           const Gap(8),
@@ -137,6 +135,7 @@ class ABMPageHeader extends StatelessWidget {
                       ],
                     )
                   : Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
@@ -146,8 +145,6 @@ class ABMPageHeader extends StatelessWidget {
                                 icon: const Icon(LucideIcons.arrowLeft, color: Colors.white),
                                 onPressed: () => Navigator.of(context).maybePop(),
                               )
-                            else if (leading == null && isMobile)
-                              const SizedBox(width: 48)
                             else
                               ?leading,
                             const Spacer(),
@@ -155,15 +152,14 @@ class ABMPageHeader extends StatelessWidget {
                             if (globalActions) ...[
                               if (actions != null && actions!.isNotEmpty) const Gap(4),
                               const _HeaderGlobalActions(),
-                            ] else if (actions != null && actions!.isNotEmpty) ...[
-                              Gap(isMobile ? 120 : 156),
                             ],
                           ],
                         ),
-                        Expanded(
+                        Flexible(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Flexible(
                                 child: Column(

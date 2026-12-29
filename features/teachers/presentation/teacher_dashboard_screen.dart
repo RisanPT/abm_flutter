@@ -1,4 +1,3 @@
-import 'package:abm_madrasa/core/theme/app_theme.dart' show ThemeContext;
 import 'package:abm_madrasa/core/error/error_utils.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
 import 'package:abm_madrasa/features/attendance/presentation/class_attendance_sheet.dart';
@@ -256,8 +255,6 @@ class _ClassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = context.isMobile;
-
     final isSaturday = c.date.weekday == DateTime.saturday;
     final isPeriodAllowed = c.shift == 'Shift-2'
         ? (isSaturday ? (c.period == 1 || c.period == 2) : c.period == 1)
@@ -376,35 +373,42 @@ class _ClassCard extends StatelessWidget {
                 children: [
                   Container(width: 5, color: accent),
                   Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final compact = constraints.maxWidth < 620;
+                        return Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              timeBlock,
-                              const SizedBox(width: 14),
-                              Expanded(child: info),
-                              if (statusPill != null) ...[
-                                const SizedBox(width: AbmTokens.s8),
-                                statusPill,
-                              ],
-                              // Desktop keeps the action inline to avoid a stretched button.
-                              if (canMark && !isMobile) ...[
-                                const SizedBox(width: AbmTokens.s12),
-                                SizedBox(width: marked ? 175 : 190, child: markButton),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  timeBlock,
+                                  const SizedBox(width: 14),
+                                  Expanded(child: info),
+                                  if (statusPill != null && !compact) ...[
+                                    const SizedBox(width: AbmTokens.s8),
+                                    statusPill,
+                                  ],
+                                  if (canMark && !compact) ...[
+                                    const SizedBox(width: AbmTokens.s12),
+                                    SizedBox(width: marked ? 175 : 190, child: markButton),
+                                  ],
+                                ],
+                              ),
+                              if (compact && (statusPill != null || canMark)) ...[
+                                const SizedBox(height: 12),
+                                if (statusPill != null) ...[
+                                  statusPill,
+                                  if (canMark) const SizedBox(height: 10),
+                                ],
+                                if (canMark) markButton,
                               ],
                             ],
                           ),
-                          // Mobile: full-width tap target below the details.
-                          if (canMark && isMobile) ...[
-                            const SizedBox(height: 14),
-                            markButton,
-                          ],
-                        ],
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ],

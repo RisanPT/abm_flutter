@@ -303,10 +303,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           // Interactive Month & Tab Bar
           Padding(
             padding: EdgeInsets.fromLTRB(hPad, AbmTokens.s12, hPad, 0),
-            child: Row(
-              children: [
-                // Month Switcher
-                Container(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final monthSwitcher = Container(
                   padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: AbmTokens.s4),
                   decoration: BoxDecoration(
                     color: AbmTokens.canvas,
@@ -322,23 +321,29 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         tooltip: 'Previous Month',
                         visualDensity: VisualDensity.compact,
                       ),
-                      InkWell(
-                        onTap: _pickMonth,
-                        borderRadius: AbmTokens.br8,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.brand),
-                              const Gap(AbmTokens.s8),
-                              Text(
-                                DateFormat('MMMM yyyy').format(_selectedMonth),
-                                style: AbmType.name.copyWith(color: AbmTokens.brand),
-                              ),
-                              const Gap(AbmTokens.s4),
-                              const Icon(LucideIcons.chevronDown, size: 14, color: AbmTokens.muted),
-                            ],
+                      Flexible(
+                        child: InkWell(
+                          onTap: _pickMonth,
+                          borderRadius: AbmTokens.br8,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.calendar, size: 16, color: AbmTokens.brand),
+                                const Gap(AbmTokens.s8),
+                                Flexible(
+                                  child: Text(
+                                    DateFormat('MMMM yyyy').format(_selectedMonth),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AbmType.name.copyWith(color: AbmTokens.brand),
+                                  ),
+                                ),
+                                const Gap(AbmTokens.s4),
+                                const Icon(LucideIcons.chevronDown, size: 14, color: AbmTokens.muted),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -362,16 +367,29 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ],
                     ],
                   ),
-                ),
-                const Gap(AbmTokens.s16),
-                // Tab Switcher
-                Expanded(
-                  child: _FinanceTabs(
-                    index: _tab,
-                    onChanged: (i) => setState(() => _tab = i),
-                  ),
-                ),
-              ],
+                );
+                final tabs = _FinanceTabs(
+                  index: _tab,
+                  onChanged: (i) => setState(() => _tab = i),
+                );
+                if (constraints.maxWidth < 600) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      monthSwitcher,
+                      const Gap(AbmTokens.s12),
+                      tabs,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    monthSwitcher,
+                    const Gap(AbmTokens.s16),
+                    Expanded(child: tabs),
+                  ],
+                );
+              },
             ),
           ),
           Expanded(
@@ -524,65 +542,85 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             _buildPayrollLinkBanner(context, salaryDisbursementsCount, salaryTotal),
             const Gap(AbmTokens.s16),
 
-            // Category Pills & Search Bar Row
-            Row(
-              children: [
-                // Search Box
-                SizedBox(
-                  width: 260,
-                  height: 40,
-                  child: TextField(
-                    controller: _searchCtrl,
-                    decoration: InputDecoration(
-                      hintText: 'Search expenses, teachers...',
-                      hintStyle: AbmType.secondary,
-                      prefixIcon: const Icon(LucideIcons.search, size: 16, color: AbmTokens.muted),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
-                              onPressed: () => _searchCtrl.clear(),
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
-                      border: const OutlineInputBorder(
-                        borderRadius: AbmTokens.br8,
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: const OutlineInputBorder(
-                        borderRadius: AbmTokens.br8,
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: const OutlineInputBorder(
-                        borderRadius: AbmTokens.br8,
-                        borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
-                      ),
-                      filled: true,
-                      fillColor: AbmTokens.fill,
+            // Category Pills & Search Bar Row (responsive)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final searchField = TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Search expenses, teachers...',
+                    hintStyle: AbmType.secondary,
+                    prefixIcon: const Icon(LucideIcons.search, size: 16, color: AbmTokens.muted),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(LucideIcons.x, size: 16, color: AbmTokens.muted),
+                            onPressed: () => _searchCtrl.clear(),
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s8),
+                    border: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br8,
+                      borderSide: BorderSide.none,
                     ),
-                    style: AbmType.body,
-                  ),
-                ),
-                const Gap(AbmTokens.s12),
-                // Category Filter Chips
-                Expanded(
-                  child: categoriesAsync.maybeWhen(
-                    data: (categories) => _buildCategoryFilterChips(
-                      context,
-                      categories.where((c) => c.type == 'Expense').toList(),
-                      salaryDisbursementsCount,
+                    enabledBorder: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br8,
+                      borderSide: BorderSide.none,
                     ),
-                    orElse: () => const SizedBox.shrink(),
+                    focusedBorder: const OutlineInputBorder(
+                      borderRadius: AbmTokens.br8,
+                      borderSide: BorderSide(color: AbmTokens.brand, width: 1.5),
+                    ),
+                    filled: true,
+                    fillColor: AbmTokens.fill,
                   ),
-                ),
-                if (canEdit) ...[
-                  const Gap(AbmTokens.s12),
-                  AbmButton(
-                    label: 'Add Expense',
-                    icon: LucideIcons.plus,
-                    onPressed: _showAddExpenseDialog,
+                  style: AbmType.body,
+                );
+                final chips = categoriesAsync.maybeWhen(
+                  data: (categories) => _buildCategoryFilterChips(
+                    context,
+                    categories.where((c) => c.type == 'Expense').toList(),
+                    salaryDisbursementsCount,
                   ),
-                ],
-              ],
+                  orElse: () => const SizedBox.shrink(),
+                );
+                if (constraints.maxWidth < 680) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: SizedBox(height: 40, child: searchField)),
+                          if (canEdit) ...[
+                            const Gap(AbmTokens.s8),
+                            AbmButton(
+                              label: 'Add Expense',
+                              icon: LucideIcons.plus,
+                              onPressed: _showAddExpenseDialog,
+                            ),
+                          ],
+                        ],
+                      ),
+                      const Gap(AbmTokens.s12),
+                      chips,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    SizedBox(width: 240, height: 40, child: searchField),
+                    const Gap(AbmTokens.s12),
+                    Expanded(child: chips),
+                    if (canEdit) ...[
+                      const Gap(AbmTokens.s12),
+                      AbmButton(
+                        label: 'Add Expense',
+                        icon: LucideIcons.plus,
+                        onPressed: _showAddExpenseDialog,
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
             const Gap(AbmTokens.s16),
 
@@ -669,13 +707,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 child: const Icon(LucideIcons.trendingDown, color: AbmTokens.onBrand, size: 16),
               ),
               const Gap(AbmTokens.s8),
-              Text('TOTAL EXPENDITURE',
+              Expanded(
+                child: Text(
+                  'TOTAL EXPENDITURE',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AbmType.tiny.copyWith(
                     color: AbmTokens.onBrand.withValues(alpha: 0.75),
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                  )),
-              const Spacer(),
+                  ),
+                ),
+              ),
+              const Gap(AbmTokens.s8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 3),
                 decoration: BoxDecoration(
@@ -696,13 +740,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             child: Text(sar(totalExpense), style: AbmType.stat.copyWith(color: AbmTokens.onBrand)),
           ),
           const Gap(AbmTokens.s8),
-          Row(
+          Wrap(
+            spacing: AbmTokens.s8,
+            runSpacing: 2,
             children: [
               Text(
                 'Operational: ${sar(operationalExpense)}',
                 style: AbmType.secondary.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.75)),
               ),
-              Text('  •  ', style: AbmType.secondary.copyWith(color: AbmTokens.onBrand.withValues(alpha: 0.4))),
               Text(
                 'Salaries: ${sar(salaryExpense)}',
                 style: AbmType.secondary.copyWith(color: AbmTokens.gold, fontWeight: FontWeight.w600),
@@ -858,70 +903,97 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 
   Widget _buildPayrollLinkBanner(BuildContext context, int salaryCount, double salaryTotal) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
-      decoration: BoxDecoration(
-        color: AbmTokens.canvas,
-        borderRadius: AbmTokens.br12,
-        border: Border.all(color: AbmTokens.hairline),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AbmTokens.s8),
-            decoration: const BoxDecoration(
-              color: AbmTokens.brand,
-              borderRadius: AbmTokens.br12,
-            ),
-            child: const Icon(LucideIcons.users, color: AbmTokens.gold, size: 20),
-          ),
-          const Gap(AbmTokens.s16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        final textBlock = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: AbmTokens.s8,
+              runSpacing: AbmTokens.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'Teacher & Staff Payroll System',
-                        style: AbmType.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const Gap(AbmTokens.s8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
-                      decoration: const BoxDecoration(
-                        color: AbmTokens.brandSoft,
-                        borderRadius: AbmTokens.br8,
-                      ),
-                      child: Text(
-                        'Integrated with Finance',
-                        style: AbmType.badge.copyWith(color: AbmTokens.brand),
-                      ),
-                    ),
-                  ],
-                ),
-                const Gap(2),
                 Text(
-                  salaryCount > 0
-                      ? '$salaryCount teacher salaries (${sar(salaryTotal)}) processed from timetable attendance for ${DateFormat('MMMM yyyy').format(_selectedMonth)}.'
-                      : 'Calculate attendance-adjusted monthly teacher compensation and automatically book disbursements into Finance.',
-                  style: AbmType.secondary,
+                  'Teacher & Staff Payroll System',
+                  style: AbmType.name,
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s8, vertical: 2),
+                  decoration: const BoxDecoration(
+                    color: AbmTokens.brandSoft,
+                    borderRadius: AbmTokens.br8,
+                  ),
+                  child: Text(
+                    'Integrated with Finance',
+                    style: AbmType.badge.copyWith(color: AbmTokens.brand),
+                  ),
                 ),
               ],
             ),
+            const Gap(2),
+            Text(
+              salaryCount > 0
+                  ? '$salaryCount teacher salaries (${sar(salaryTotal)}) processed from timetable attendance for ${DateFormat('MMMM yyyy').format(_selectedMonth)}.'
+                  : 'Calculate attendance-adjusted monthly teacher compensation and automatically book disbursements into Finance.',
+              style: AbmType.secondary,
+            ),
+          ],
+        );
+        final btn = AbmButton(
+          label: 'Manage Payroll',
+          icon: LucideIcons.arrowUpRight,
+          onPressed: () => context.go(RouteNames.payroll),
+          expand: compact,
+        );
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s16, vertical: AbmTokens.s12),
+          decoration: BoxDecoration(
+            color: AbmTokens.canvas,
+            borderRadius: AbmTokens.br12,
+            border: Border.all(color: AbmTokens.hairline),
           ),
-          const Gap(AbmTokens.s16),
-          AbmButton(
-            label: 'Manage Payroll',
-            icon: LucideIcons.arrowUpRight,
-            onPressed: () => context.go(RouteNames.payroll),
-          ),
-        ],
-      ),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(AbmTokens.s8),
+                          decoration: const BoxDecoration(
+                            color: AbmTokens.brand,
+                            borderRadius: AbmTokens.br12,
+                          ),
+                          child: const Icon(LucideIcons.users, color: AbmTokens.gold, size: 20),
+                        ),
+                        const Gap(AbmTokens.s12),
+                        Expanded(child: textBlock),
+                      ],
+                    ),
+                    const Gap(AbmTokens.s12),
+                    btn,
+                  ],
+                )
+              : Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AbmTokens.s8),
+                      decoration: const BoxDecoration(
+                        color: AbmTokens.brand,
+                        borderRadius: AbmTokens.br12,
+                      ),
+                      child: const Icon(LucideIcons.users, color: AbmTokens.gold, size: 20),
+                    ),
+                    const Gap(AbmTokens.s16),
+                    Expanded(child: textBlock),
+                    const Gap(AbmTokens.s16),
+                    btn,
+                  ],
+                ),
+        );
+      },
     );
   }
 

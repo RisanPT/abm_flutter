@@ -458,41 +458,46 @@ class _AddIncomeDialogState extends ConsumerState<_AddIncomeDialog> {
     return AlertDialog(
       backgroundColor: AbmTokens.canvas,
       title: Text('Add Income Entry', style: AbmType.section),
-      content: SizedBox(
-        width: MediaQuery.sizeOf(context).width * 0.9 < 400 ? MediaQuery.sizeOf(context).width * 0.9 : 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _categoryController.text.isNotEmpty && _incomeCategories.contains(_categoryController.text)
-                  ? _categoryController.text
-                  : _incomeCategories.first,
-              decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-              items: _incomeCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setState(() => _categoryController.text = v ?? _incomeCategories.first),
-            ),
-            const Gap(AbmTokens.s16),
-            ABMTextField(
-              label: 'Amount (SAR)',
-              controller: _amountController,
-              keyboardType: TextInputType.number,
-              hint: 'Enter amount',
-            ),
-            const Gap(AbmTokens.s16),
-            ABMTextField(
-              label: 'Description (optional)',
-              controller: _descController,
-              hint: 'Source or notes',
-            ),
-            const Gap(AbmTokens.s16),
-            DropdownButtonFormField<String>(
-              initialValue: _segment,
-              decoration: const InputDecoration(labelText: 'Account Segment', border: OutlineInputBorder()),
-              items: ['Organization', 'Madrasa', 'CRE']
-                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                  .toList(),
-              onChanged: (v) => setState(() => _segment = v!),
-            ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: _categoryController.text.isNotEmpty && _incomeCategories.contains(_categoryController.text)
+                      ? _categoryController.text
+                      : _incomeCategories.first,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+                  items: _incomeCategories.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))).toList(),
+                  onChanged: (v) => setState(() => _categoryController.text = v ?? _incomeCategories.first),
+                ),
+                const Gap(AbmTokens.s16),
+                ABMTextField(
+                  label: 'Amount (SAR)',
+                  controller: _amountController,
+                  keyboardType: TextInputType.number,
+                  hint: 'Enter amount',
+                ),
+                const Gap(AbmTokens.s16),
+                ABMTextField(
+                  label: 'Description (optional)',
+                  controller: _descController,
+                  hint: 'Source or notes',
+                ),
+                const Gap(AbmTokens.s16),
+                DropdownButtonFormField<String>(
+                  initialValue: _segment,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Account Segment', border: OutlineInputBorder()),
+                  items: ['Organization', 'Madrasa', 'CRE']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _segment = v!),
+                ),
             const Gap(AbmTokens.s16),
             AbmButton(
               label: 'Date: ${DateFormat('dd MMM yyyy').format(_date)}',
@@ -501,7 +506,9 @@ class _AddIncomeDialogState extends ConsumerState<_AddIncomeDialog> {
               icon: LucideIcons.calendar,
               expand: true,
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
       actions: [

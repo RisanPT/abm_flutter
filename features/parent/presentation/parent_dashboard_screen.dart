@@ -761,19 +761,26 @@ class _QuickServicesGrid extends ConsumerWidget {
       ),
     ];
 
-    return GridView.builder(
-      physics: const NeverScrollableScrollPhysics(),
-      shrinkWrap: true,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: AbmTokens.s12,
-        mainAxisSpacing: AbmTokens.s12,
-        childAspectRatio: 2.4,
-      ),
-      itemCount: services.length,
-      itemBuilder: (context, i) {
-        final s = services[i];
-        return _ServiceTile(service: s);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth < 360
+            ? 1
+            : (constraints.maxWidth >= 600 ? 3 : 2);
+        return GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          shrinkWrap: true,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            crossAxisSpacing: AbmTokens.s12,
+            mainAxisSpacing: AbmTokens.s12,
+            mainAxisExtent: 76,
+          ),
+          itemCount: services.length,
+          itemBuilder: (context, i) {
+            final s = services[i];
+            return _ServiceTile(service: s);
+          },
+        );
       },
     );
   }

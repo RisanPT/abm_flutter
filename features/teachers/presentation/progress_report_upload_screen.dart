@@ -317,82 +317,100 @@ class _ProgressReportUploadScreenState extends ConsumerState<ProgressReportUploa
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              // Target Class
-                              Expanded(
-                                flex: 6,
-                                child: DropdownButtonFormField<String?>(
-                                  initialValue: _selectedClass,
-                                  decoration: _dec(label: 'Target Class', prefix: LucideIcons.graduationCap),
-                                  items: [
-                                    const DropdownMenuItem(value: null, child: Text('All Classes')),
-                                    ...classes.map((c) {
-                                      final count = _allStudents.where((s) => s.classroom.trim() == c).length;
-                                      return DropdownMenuItem(
-                                        value: c,
-                                        child: Text('$c ($count)'),
-                                      );
-                                    }),
-                                  ],
-                                  onChanged: (val) {
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final classDrop = DropdownButtonFormField<String?>(
+                                initialValue: _selectedClass,
+                                isExpanded: true,
+                                decoration: _dec(label: 'Target Class', prefix: LucideIcons.graduationCap),
+                                items: [
+                                  const DropdownMenuItem(value: null, child: Text('All Classes', overflow: TextOverflow.ellipsis)),
+                                  ...classes.map((c) {
+                                    final count = _allStudents.where((s) => s.classroom.trim() == c).length;
+                                    return DropdownMenuItem(
+                                      value: c,
+                                      child: Text('$c ($count)', overflow: TextOverflow.ellipsis),
+                                    );
+                                  }),
+                                ],
+                                onChanged: (val) {
+                                  setState(() {
+                                    _selectedClass = val;
+                                    if (_selectedStudent != null && val != null && _selectedStudent!.classroom.trim() != val) {
+                                      _selectedStudent = null;
+                                    }
+                                  });
+                                },
+                              );
+                              final shiftDrop = DropdownButtonFormField<String>(
+                                value: _selectedShift,
+                                isExpanded: true,
+                                decoration: _dec(label: 'Target Shift', prefix: LucideIcons.clock),
+                                items: const [
+                                  DropdownMenuItem(value: 'All', child: Text('All Shifts', overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(value: 'Shift-1', child: Text('Shift 1 (Morning)', overflow: TextOverflow.ellipsis)),
+                                  DropdownMenuItem(value: 'Shift-2', child: Text('Shift 2 (Afternoon)', overflow: TextOverflow.ellipsis)),
+                                ],
+                                onChanged: (val) {
+                                  if (val != null) {
                                     setState(() {
-                                      _selectedClass = val;
-                                      if (_selectedStudent != null && val != null && _selectedStudent!.classroom.trim() != val) {
+                                      _selectedShift = val;
+                                      if (_selectedStudent != null && val != 'All' && _selectedStudent!.shift != val) {
                                         _selectedStudent = null;
                                       }
                                     });
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: AbmTokens.s12),
-                              // Target Shift
-                              Expanded(
-                                flex: 5,
-                                child: DropdownButtonFormField<String>(
-                                  value: _selectedShift,
-                                  decoration: _dec(label: 'Target Shift', prefix: LucideIcons.clock),
-                                  items: const [
-                                    DropdownMenuItem(value: 'All', child: Text('All Shifts')),
-                                    DropdownMenuItem(value: 'Shift-1', child: Text('Shift 1 (Morning)')),
-                                    DropdownMenuItem(value: 'Shift-2', child: Text('Shift 2 (Afternoon)')),
+                                  }
+                                },
+                              );
+                              final resetBtn = (_selectedClass != null || _selectedShift != 'All')
+                                  ? AbmButton(
+                                      label: 'Reset',
+                                      kind: AbmButtonKind.secondary,
+                                      icon: LucideIcons.x,
+                                      onPressed: () => setState(() {
+                                        _selectedClass = null;
+                                        _selectedShift = 'All';
+                                      }),
+                                    )
+                                  : null;
+
+                              if (constraints.maxWidth < 560) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    classDrop,
+                                    const SizedBox(height: AbmTokens.s12),
+                                    shiftDrop,
+                                    if (resetBtn != null) ...[
+                                      const SizedBox(height: AbmTokens.s8),
+                                      Align(alignment: Alignment.centerRight, child: resetBtn),
+                                    ],
                                   ],
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        _selectedShift = val;
-                                        if (_selectedStudent != null && val != 'All' && _selectedStudent!.shift != val) {
-                                          _selectedStudent = null;
-                                        }
-                                      });
-                                    }
-                                  },
-                                ),
-                              ),
-                              if (_selectedClass != null || _selectedShift != 'All') ...[
-                                const SizedBox(width: AbmTokens.s8),
-                                AbmButton(
-                                  label: 'Reset',
-                                  kind: AbmButtonKind.secondary,
-                                  icon: LucideIcons.x,
-                                  onPressed: () => setState(() {
-                                    _selectedClass = null;
-                                    _selectedShift = 'All';
-                                  }),
-                                ),
-                              ],
-                            ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(flex: 6, child: classDrop),
+                                  const SizedBox(width: AbmTokens.s12),
+                                  Expanded(flex: 5, child: shiftDrop),
+                                  if (resetBtn != null) ...[
+                                    const SizedBox(width: AbmTokens.s8),
+                                    resetBtn,
+                                  ],
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: AbmTokens.s12),
                           // Quick Shift pills
-                          Row(
+                          Wrap(
+                            spacing: AbmTokens.s8,
+                            runSpacing: AbmTokens.s8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text('Shift: ', style: AbmType.tiny),
-                              const SizedBox(width: AbmTokens.s8),
                               _buildShiftChip('All', 'All Shifts'),
-                              const SizedBox(width: AbmTokens.s8),
                               _buildShiftChip('Shift-1', 'Shift 1'),
-                              const SizedBox(width: AbmTokens.s8),
                               _buildShiftChip('Shift-2', 'Shift 2'),
                             ],
                           ),
@@ -963,13 +981,17 @@ class _ProgressReportUploadScreenState extends ConsumerState<ProgressReportUploa
               children: [
                 const Icon(LucideIcons.search, color: AbmTokens.brand),
                 const SizedBox(width: AbmTokens.s8),
-                Text('Search Student', style: AbmType.section),
+                Expanded(child: Text('Search Student', style: AbmType.section)),
               ],
             ),
-            content: SizedBox(
-              width: 440,
-              height: 400,
-              child: Column(
+            content: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 440,
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.55,
+              ),
+              child: SizedBox(
+                width: double.maxFinite,
+                child: Column(
                 children: [
                   TextField(
                     autofocus: true,
@@ -1008,6 +1030,7 @@ class _ProgressReportUploadScreenState extends ConsumerState<ProgressReportUploa
                           ),
                   ),
                 ],
+                ),
               ),
             ),
             actions: [
