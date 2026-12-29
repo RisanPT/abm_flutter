@@ -342,14 +342,10 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             Divider(height: 1, thickness: 1, color: _navHair),
-            // Notifications — available to every role on desktop (was only under
-            // the admin-only Administration group), with the live unread count.
-            _navRow(LucideIcons.inbox, 'Notifications', RouteNames.notifications, badgeCount: unread),
-            // AI Assistant — a shell action on every screen (opens the modal).
-            _actionRow(context, LucideIcons.sparkles, 'AI Assistant', () => showErpAssistantModal(context)),
-            _navRow(LucideIcons.user, 'Profile', RouteNames.profile),
-            _navRow(LucideIcons.settings, 'Settings', RouteNames.settings),
-            const SizedBox(height: AbmTokens.s12),
+            // Compact footer pill — Notifications / AI Assistant / Profile /
+            // Settings as one row of icon+label columns (was four stacked
+            // full-width rows), which also frees vertical room for the nav above.
+            _footerPill(context),
           ],
         ),
       ),
@@ -389,30 +385,108 @@ class _Sidebar extends StatelessWidget {
     );
   }
 
-  /// A sidebar footer row that runs an action (e.g. opens a modal) instead of
-  /// navigating — used for the AI Assistant, which is a modal, not a route.
-  Widget _actionRow(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+  /// Compact footer pill: Notifications / AI Assistant / Profile / Settings as a
+  /// single row of icon-over-label columns inside a rounded, subtly-tinted
+  /// container with a hairline border — replaces the four stacked full-width
+  /// footer rows, matching the reference footer and freeing vertical room for the
+  /// scrollable nav above.
+  Widget _footerPill(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: AbmPressable(
-        onTap: onTap,
-        semanticLabel: label,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s12, vertical: AbmTokens.s12),
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: _navInactive),
-              const SizedBox(width: AbmTokens.s12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AbmType.name.copyWith(color: _navText, fontWeight: FontWeight.w500),
-                ),
+      padding: const EdgeInsets.fromLTRB(AbmTokens.s8, AbmTokens.s8, AbmTokens.s8, AbmTokens.s12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _navFill,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: _navHair),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AbmTokens.s4, vertical: AbmTokens.s8),
+        child: Row(
+          children: [
+            Expanded(
+              child: _footerItem(
+                icon: LucideIcons.inbox,
+                label: 'Alerts',
+                route: RouteNames.notifications,
+                badgeCount: unread,
               ),
-            ],
-          ),
+            ),
+            Expanded(
+              child: _footerItem(
+                icon: LucideIcons.sparkles,
+                label: 'AI',
+                onTap: () => showErpAssistantModal(context),
+              ),
+            ),
+            Expanded(
+              child: _footerItem(
+                icon: LucideIcons.user,
+                label: 'Profile',
+                route: RouteNames.profile,
+              ),
+            ),
+            Expanded(
+              child: _footerItem(
+                icon: LucideIcons.settings,
+                label: 'Settings',
+                route: RouteNames.settings,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One column of the footer pill: a centred icon (optionally badged with the
+  /// unread count) over a short label, independently tappable with the same
+  /// active treatment as the nav rows. Pass [route] to navigate, or [onTap] for
+  /// an action (the AI Assistant modal).
+  Widget _footerItem({
+    required IconData icon,
+    required String label,
+    String? route,
+    VoidCallback? onTap,
+    int badgeCount = 0,
+  }) {
+    final active = route != null && _isActive(route);
+    return AbmPressable(
+      onTap: onTap ?? () => onGo(route!),
+      semanticLabel: label,
+      borderRadius: AbmTokens.br8,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(vertical: AbmTokens.s8),
+        decoration: BoxDecoration(
+          color: active ? _navActiveBg : Colors.transparent,
+          borderRadius: AbmTokens.br8,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 22,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Icon(icon, size: 20, color: active ? _navActive : _navInactive),
+                  if (badgeCount > 0)
+                    Positioned(top: -6, right: -8, child: _CountBadge(badgeCount)),
+                ],
+              ),
+            ),
+            const SizedBox(height: AbmTokens.s4),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AbmType.tiny.copyWith(
+                color: active ? _navActive : _navText,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
         ),
       ),
     );
