@@ -121,8 +121,11 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   // ── Excel export ────────────────────────────────────────────────────────────
   // Exports the payroll exactly as shown (selected month + shift filter + the
-  // same deduction mode), one row per teacher plus a totals row, so the office
-  // can archive or cross-verify each month's salary run.
+  // same deduction mode) as a 3-sheet workbook: Summary (branding, meta and
+  // overview totals), Payroll (one clean row per teacher with Attendance % plus
+  // Paid/Pending subtotals) and By Shift (per-shift breakdown). The data sheets
+  // are contiguous tables with money formatted as numbers, so the office can
+  // archive, sort/filter and cross-verify each month's salary run.
   Future<void> _exportExcel() async {
     final messenger = ScaffoldMessenger.of(context);
     final box = context.findRenderObject() as RenderBox?;
@@ -153,28 +156,40 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           : 'Manual: ${_money(_deduction)} per missed class';
       final generatedAt = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now());
 
-      final excel = Excel.createExcel();
-      final sheetName = excel.getDefaultSheet() ?? 'Sheet1';
-      final sheet = excel[sheetName];
-
+      // Shared styles ---------------------------------------------------------
       final titleStyle = CellStyle(
         bold: true,
         fontSize: 14,
         fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
-        horizontalAlign: HorizontalAlign.Center,
+        horizontalAlign: HorizontalAlign.Left,
         verticalAlign: VerticalAlign.Center,
       );
       final subTitleStyle = CellStyle(
         bold: true,
         fontSize: 11,
         fontColorHex: ExcelColor.fromHexString('#1F2937'),
-        horizontalAlign: HorizontalAlign.Center,
+        horizontalAlign: HorizontalAlign.Left,
         verticalAlign: VerticalAlign.Center,
       );
-      final bannerStyle = CellStyle(
+      final metaLabelStyle = CellStyle(
+        bold: true,
         fontSize: 10,
         fontColorHex: ExcelColor.fromHexString('#4B5563'),
-        horizontalAlign: HorizontalAlign.Center,
+        horizontalAlign: HorizontalAlign.Left,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final metaValueStyle = CellStyle(
+        fontSize: 10,
+        fontColorHex: ExcelColor.fromHexString('#1F2937'),
+        horizontalAlign: HorizontalAlign.Left,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final sectionStyle = CellStyle(
+        bold: true,
+        fontSize: 10,
+        fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+        backgroundColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        horizontalAlign: HorizontalAlign.Left,
         verticalAlign: VerticalAlign.Center,
       );
       final headerStyle = CellStyle(
@@ -187,50 +202,156 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       );
       final centerStyle = CellStyle(horizontalAlign: HorizontalAlign.Center, verticalAlign: VerticalAlign.Center);
       final leftStyle = CellStyle(horizontalAlign: HorizontalAlign.Left, verticalAlign: VerticalAlign.Center);
-      final moneyStyle = CellStyle(horizontalAlign: HorizontalAlign.Right, verticalAlign: VerticalAlign.Center);
+      final intStyle = CellStyle(horizontalAlign: HorizontalAlign.Right, verticalAlign: VerticalAlign.Center);
+      final moneyStyle = CellStyle(
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+        numberFormat: NumFormat.standard_4,
+      );
+      final pctStyle = CellStyle(
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+        numberFormat: NumFormat.standard_9,
+      );
+      final metricMoneyStyle = CellStyle(
+        bold: true,
+        fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+        numberFormat: NumFormat.standard_4,
+      );
+      final subtotalLabelStyle = CellStyle(
+        bold: true,
+        fontColorHex: ExcelColor.fromHexString('#1F2937'),
+        backgroundColorHex: ExcelColor.fromHexString('#F3F4F6'),
+        horizontalAlign: HorizontalAlign.Left,
+        verticalAlign: VerticalAlign.Center,
+      );
+      final subtotalStyle = CellStyle(
+        bold: true,
+        fontColorHex: ExcelColor.fromHexString('#1F2937'),
+        backgroundColorHex: ExcelColor.fromHexString('#F3F4F6'),
+        horizontalAlign: HorizontalAlign.Right,
+        verticalAlign: VerticalAlign.Center,
+        numberFormat: NumFormat.standard_4,
+      );
+      final totalLabelStyle = CellStyle(
+        bold: true,
+        fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
+        backgroundColorHex: ExcelColor.fromHexString('#EDF3EF'),
+        horizontalAlign: HorizontalAlign.Left,
+        verticalAlign: VerticalAlign.Center,
+      );
       final totalStyle = CellStyle(
         bold: true,
         fontColorHex: ExcelColor.fromHexString('#1B3D2F'),
         backgroundColorHex: ExcelColor.fromHexString('#EDF3EF'),
         horizontalAlign: HorizontalAlign.Right,
         verticalAlign: VerticalAlign.Center,
+        numberFormat: NumFormat.standard_4,
       );
 
+      CellIndex at(int c, int r) => CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r);
+      double pct(int attended, int expected) => expected <= 0 ? 0 : attended / expected;
+
+      // Aggregates ------------------------------------------------------------
+      final paidRows = p.rows.where((r) => r.alreadyPaid).toList();
+      final pendingRows = p.rows.where((r) => !r.alreadyPaid).toList();
+      num sumBy(List<PayrollRow> rs, num Function(PayrollRow) f) =>
+          rs.fold<num>(0, (a, r) => a + f(r));
+      final num avgNet = p.rows.isEmpty ? 0 : p.netTotal / p.rows.length;
+      final fullyAttendedCount = p.rows.where((r) => r.fullyAttended).length;
+      final totalMissed = p.rows.fold<int>(0, (a, r) => a + r.missed);
+
+      final excel = Excel.createExcel();
+
+      // ===================== Sheet 1 · Summary =============================
+      final summary = excel['Summary'];
+      summary.setColumnWidth(0, 26.0);
+      summary.setColumnWidth(1, 4.0);
+      summary.setColumnWidth(2, 22.0);
+      var sr = 0;
+      summary.merge(at(0, sr), at(2, sr), customValue: TextCellValue(instituteName));
+      summary.cell(at(0, sr)).cellStyle = titleStyle;
+      sr++;
+      summary.merge(at(0, sr), at(2, sr), customValue: TextCellValue('PAYROLL STATEMENT'));
+      summary.cell(at(0, sr)).cellStyle = subTitleStyle;
+      sr += 2;
+      void meta(String k, String v) {
+        summary.cell(at(0, sr))
+          ..value = TextCellValue(k)
+          ..cellStyle = metaLabelStyle;
+        summary.cell(at(2, sr))
+          ..value = TextCellValue(v)
+          ..cellStyle = metaValueStyle;
+        sr++;
+      }
+
+      meta('Month', monthLabel);
+      meta('Shift filter', shiftLabel);
+      meta('Deduction mode', modeLabel);
+      meta('Generated', generatedAt);
+      sr++;
+      summary.merge(at(0, sr), at(2, sr), customValue: TextCellValue('OVERVIEW'));
+      summary.cell(at(0, sr)).cellStyle = sectionStyle;
+      sr++;
+      void metricInt(String k, int v) {
+        summary.cell(at(0, sr))
+          ..value = TextCellValue(k)
+          ..cellStyle = metaLabelStyle;
+        summary.cell(at(2, sr))
+          ..value = IntCellValue(v)
+          ..cellStyle = intStyle;
+        sr++;
+      }
+
+      void metricMoney(String k, num v) {
+        summary.cell(at(0, sr))
+          ..value = TextCellValue(k)
+          ..cellStyle = metaLabelStyle;
+        summary.cell(at(2, sr))
+          ..value = DoubleCellValue(v.toDouble())
+          ..cellStyle = metricMoneyStyle;
+        sr++;
+      }
+
+      metricInt('Total staff', p.rows.length);
+      metricInt('Fully attended', fullyAttendedCount);
+      metricInt('Total missed classes', totalMissed);
+      metricInt('Paid', paidRows.length);
+      metricInt('Pending', pendingRows.length);
+      sr++;
+      metricMoney('Gross total (SAR)', p.grossTotal);
+      metricMoney('Deduction total (SAR)', p.deductionTotal);
+      metricMoney('Net total (SAR)', p.netTotal);
+      metricMoney('Average net (SAR)', avgNet);
+      sr++;
+      metricMoney('Net payable — Paid (SAR)', sumBy(paidRows, (r) => r.net));
+      metricMoney('Net payable — Pending (SAR)', sumBy(pendingRows, (r) => r.net));
+
+      // ===================== Sheet 2 · Payroll (detail) ====================
+      final detail = excel['Payroll'];
       const headers = [
         'Employee ID', 'Teacher Name', 'Shift', 'Basis', 'Expected', 'Attended',
-        'Missed', 'On Leave', 'Present Days', 'Gross (SAR)', 'Deduction (SAR)',
-        'Net (SAR)', 'Status',
+        'Missed', 'On Leave', 'Present Days', 'Attendance %', 'Gross (SAR)',
+        'Deduction (SAR)', 'Net (SAR)', 'Status',
       ];
-      const lastCol = 12;
-      final widths = [16.0, 30.0, 18.0, 12.0, 11.0, 11.0, 10.0, 11.0, 13.0, 15.0, 16.0, 15.0, 12.0];
+      final widths = [16.0, 30.0, 18.0, 12.0, 11.0, 11.0, 10.0, 11.0, 13.0, 13.0, 15.0, 16.0, 15.0, 12.0];
       for (var c = 0; c < widths.length; c++) {
-        sheet.setColumnWidth(c, widths[c]);
+        detail.setColumnWidth(c, widths[c]);
       }
-
-      CellIndex at(int c, int r) => CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r);
-
-      sheet.merge(at(0, 0), at(lastCol, 0), customValue: TextCellValue(instituteName));
-      sheet.cell(at(0, 0)).cellStyle = titleStyle;
-      sheet.merge(at(0, 1), at(lastCol, 1), customValue: TextCellValue('PAYROLL STATEMENT'));
-      sheet.cell(at(0, 1)).cellStyle = subTitleStyle;
-      sheet.merge(at(0, 2), at(lastCol, 2),
-          customValue: TextCellValue('Month: $monthLabel   |   Shift: $shiftLabel   |   Mode: $modeLabel   |   Generated: $generatedAt'));
-      sheet.cell(at(0, 2)).cellStyle = bannerStyle;
-
-      const headerRow = 4;
       for (var c = 0; c < headers.length; c++) {
-        final cell = sheet.cell(at(c, headerRow));
-        cell.value = TextCellValue(headers[c]);
-        cell.cellStyle = headerStyle;
+        detail.cell(at(c, 0))
+          ..value = TextCellValue(headers[c])
+          ..cellStyle = headerStyle;
       }
-
-      var row = headerRow + 1;
+      var dr = 1;
       for (final r in p.rows) {
         final isCheckin = r.basis == 'checkin';
         void put(int c, CellValue v, CellStyle style) {
-          final cell = sheet.cell(at(c, row));
-          cell.value = v;
-          cell.cellStyle = style;
+          detail.cell(at(c, dr))
+            ..value = v
+            ..cellStyle = style;
         }
 
         put(0, TextCellValue(r.employeeId.isEmpty ? '—' : r.employeeId), centerStyle);
@@ -242,29 +363,146 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         put(6, isCheckin ? TextCellValue('—') : IntCellValue(r.missed), centerStyle);
         put(7, isCheckin ? TextCellValue('—') : IntCellValue(r.onLeave), centerStyle);
         put(8, isCheckin ? IntCellValue(r.presentDays ?? 0) : TextCellValue('—'), centerStyle);
-        put(9, DoubleCellValue(r.gross.toDouble()), moneyStyle);
-        put(10, DoubleCellValue(r.deduction.toDouble()), moneyStyle);
-        put(11, DoubleCellValue(r.net.toDouble()), moneyStyle);
-        put(12, TextCellValue(r.alreadyPaid ? 'Paid' : 'Pending'), centerStyle);
-        row++;
+        put(9, (isCheckin || r.expected <= 0) ? TextCellValue('—') : DoubleCellValue(pct(r.attended, r.expected)), pctStyle);
+        put(10, DoubleCellValue(r.gross.toDouble()), moneyStyle);
+        put(11, DoubleCellValue(r.deduction.toDouble()), moneyStyle);
+        put(12, DoubleCellValue(r.net.toDouble()), moneyStyle);
+        put(13, TextCellValue(r.alreadyPaid ? 'Paid' : 'Pending'), centerStyle);
+        dr++;
       }
 
-      // Totals row
-      row++;
-      sheet.merge(at(0, row), at(8, row), customValue: TextCellValue('TOTALS'));
-      sheet.cell(at(0, row)).cellStyle = totalStyle;
-      sheet.cell(at(9, row))
+      dr++; // blank separator so Excel filter/sort excludes the totals block
+      void sumRow(String label, List<PayrollRow> rs, CellStyle labelStyle, CellStyle valStyle) {
+        detail.merge(at(0, dr), at(9, dr), customValue: TextCellValue('$label (${rs.length})'));
+        detail.cell(at(0, dr)).cellStyle = labelStyle;
+        detail.cell(at(10, dr))
+          ..value = DoubleCellValue(sumBy(rs, (r) => r.gross).toDouble())
+          ..cellStyle = valStyle;
+        detail.cell(at(11, dr))
+          ..value = DoubleCellValue(sumBy(rs, (r) => r.deduction).toDouble())
+          ..cellStyle = valStyle;
+        detail.cell(at(12, dr))
+          ..value = DoubleCellValue(sumBy(rs, (r) => r.net).toDouble())
+          ..cellStyle = valStyle;
+        detail.cell(at(13, dr))
+          ..value = TextCellValue('')
+          ..cellStyle = valStyle;
+        dr++;
+      }
+
+      sumRow('Subtotal — Paid', paidRows, subtotalLabelStyle, subtotalStyle);
+      sumRow('Subtotal — Pending', pendingRows, subtotalLabelStyle, subtotalStyle);
+      detail.merge(at(0, dr), at(9, dr), customValue: TextCellValue('TOTALS (${p.rows.length})'));
+      detail.cell(at(0, dr)).cellStyle = totalLabelStyle;
+      detail.cell(at(10, dr))
         ..value = DoubleCellValue(p.grossTotal.toDouble())
         ..cellStyle = totalStyle;
-      sheet.cell(at(10, row))
+      detail.cell(at(11, dr))
         ..value = DoubleCellValue(p.deductionTotal.toDouble())
         ..cellStyle = totalStyle;
-      sheet.cell(at(11, row))
+      detail.cell(at(12, dr))
         ..value = DoubleCellValue(p.netTotal.toDouble())
         ..cellStyle = totalStyle;
-      sheet.cell(at(12, row))
+      detail.cell(at(13, dr))
         ..value = TextCellValue('')
         ..cellStyle = totalStyle;
+
+      // ===================== Sheet 3 · By Shift ============================
+      final byShift = excel['By Shift'];
+      const shiftHeaders = [
+        'Teacher Name', 'Employee ID', 'Shift', 'Expected', 'Attended',
+        'Missed', 'On Leave', 'Gross (SAR)', 'Deduction (SAR)', 'Net (SAR)',
+      ];
+      final shiftWidths = [30.0, 16.0, 18.0, 11.0, 11.0, 10.0, 11.0, 15.0, 16.0, 15.0];
+      for (var c = 0; c < shiftWidths.length; c++) {
+        byShift.setColumnWidth(c, shiftWidths[c]);
+      }
+      for (var c = 0; c < shiftHeaders.length; c++) {
+        byShift.cell(at(c, 0))
+          ..value = TextCellValue(shiftHeaders[c])
+          ..cellStyle = headerStyle;
+      }
+      var br = 1;
+      num sgGross = 0, sgDed = 0, sgNet = 0;
+      void shiftLine(PayrollRow r, String shift, CellValue exp, CellValue att,
+          CellValue mis, CellValue lv, num gross, num ded, num net) {
+        byShift.cell(at(0, br))
+          ..value = TextCellValue(r.teacherName)
+          ..cellStyle = leftStyle;
+        byShift.cell(at(1, br))
+          ..value = TextCellValue(r.employeeId.isEmpty ? '—' : r.employeeId)
+          ..cellStyle = centerStyle;
+        byShift.cell(at(2, br))
+          ..value = TextCellValue(shift)
+          ..cellStyle = centerStyle;
+        byShift.cell(at(3, br))
+          ..value = exp
+          ..cellStyle = centerStyle;
+        byShift.cell(at(4, br))
+          ..value = att
+          ..cellStyle = centerStyle;
+        byShift.cell(at(5, br))
+          ..value = mis
+          ..cellStyle = centerStyle;
+        byShift.cell(at(6, br))
+          ..value = lv
+          ..cellStyle = centerStyle;
+        byShift.cell(at(7, br))
+          ..value = DoubleCellValue(gross.toDouble())
+          ..cellStyle = moneyStyle;
+        byShift.cell(at(8, br))
+          ..value = DoubleCellValue(ded.toDouble())
+          ..cellStyle = moneyStyle;
+        byShift.cell(at(9, br))
+          ..value = DoubleCellValue(net.toDouble())
+          ..cellStyle = moneyStyle;
+        sgGross += gross;
+        sgDed += ded;
+        sgNet += net;
+        br++;
+      }
+
+      for (final r in p.rows) {
+        final isCheckin = r.basis == 'checkin';
+        if (r.shiftsBreakdown.isNotEmpty) {
+          for (final s in r.shiftsBreakdown) {
+            shiftLine(r, s.shift.isEmpty ? '—' : s.shift, IntCellValue(s.expected),
+                IntCellValue(s.attended), IntCellValue(s.missed), IntCellValue(s.onLeave),
+                s.gross, s.deduction, s.net);
+          }
+        } else {
+          shiftLine(
+            r,
+            r.shifts.isEmpty ? (isCheckin ? 'Check-in' : '—') : r.shifts.join(', '),
+            isCheckin ? TextCellValue('—') : IntCellValue(r.expected),
+            isCheckin ? TextCellValue('—') : IntCellValue(r.attended),
+            isCheckin ? TextCellValue('—') : IntCellValue(r.missed),
+            isCheckin ? TextCellValue('—') : IntCellValue(r.onLeave),
+            r.gross,
+            r.deduction,
+            r.net,
+          );
+        }
+      }
+      br++;
+      byShift.merge(at(0, br), at(6, br), customValue: TextCellValue('TOTALS'));
+      byShift.cell(at(0, br)).cellStyle = totalLabelStyle;
+      byShift.cell(at(7, br))
+        ..value = DoubleCellValue(sgGross.toDouble())
+        ..cellStyle = totalStyle;
+      byShift.cell(at(8, br))
+        ..value = DoubleCellValue(sgDed.toDouble())
+        ..cellStyle = totalStyle;
+      byShift.cell(at(9, br))
+        ..value = DoubleCellValue(sgNet.toDouble())
+        ..cellStyle = totalStyle;
+
+      // Drop the auto-created default sheet and open the workbook on Summary.
+      final defName = excel.getDefaultSheet();
+      if (defName != null && defName != 'Summary' && defName != 'Payroll' && defName != 'By Shift') {
+        excel.delete(defName);
+      }
+      excel.setDefaultSheet('Summary');
 
       final bytes = excel.encode();
       if (bytes == null) {
