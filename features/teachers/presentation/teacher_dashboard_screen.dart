@@ -491,7 +491,9 @@ class _TeacherQuickServices extends ConsumerWidget {
       (RouteNames.materials, LucideIcons.bookCopy, 'Materials', AbmTokens.brand, AppModule.studyMaterials),
       (RouteNames.exams, LucideIcons.award, 'Exams', AbmTokens.gold, AppModule.exams),
       (RouteNames.students, LucideIcons.users, 'Students', AbmTokens.brand, AppModule.students),
+      (RouteNames.progressReports, LucideIcons.trendingUp, 'Progress', AbmTokens.brand, AppModule.progressReports),
       (RouteNames.timetable, LucideIcons.calendarDays, 'Timetable', AbmTokens.brand, AppModule.timetable),
+      (RouteNames.studentLeave, LucideIcons.calendarOff, 'Leaves', AbmTokens.danger, AppModule.studentLeave),
       (RouteNames.staffCheckin, LucideIcons.userCheck, 'Check-in', AbmTokens.success, AppModule.teacherCheckIn),
       (RouteNames.profile, LucideIcons.userCog, 'Profile', AbmTokens.muted, null),
     ];
