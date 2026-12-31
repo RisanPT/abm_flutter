@@ -131,6 +131,12 @@ class AbmShell extends ConsumerWidget {
   static (String, IconData, String) _roleTab(String role, Set<String> allowed) {
     switch (role) {
       case AppRoles.teacher:
+        // Teachers are the daily attendance-takers, so Attendance stays their
+        // labelled quick-tab even when they also have Hifz access (Hifz remains
+        // reachable from the Home tab and Explore).
+        if (role.canAccess(AppModule.attendance, allowed)) {
+          return (RouteNames.attendance, LucideIcons.clipboardCheck, 'Attendance');
+        }
         if (role.canAccess(AppModule.hifz, allowed)) {
           return (RouteNames.hifz, LucideIcons.bookOpen, 'Hifz');
         }
