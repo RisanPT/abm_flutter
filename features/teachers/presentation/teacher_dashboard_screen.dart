@@ -1,5 +1,10 @@
+import 'package:abm_madrasa/core/auth/role_permissions.dart';
 import 'package:abm_madrasa/core/error/error_utils.dart';
+import 'package:abm_madrasa/core/router/route_names.dart';
 import 'package:abm_madrasa/core/utils/institute_time.dart';
+import 'package:abm_madrasa/features/auth/domain/user_model.dart';
+import 'package:abm_madrasa/features/auth/presentation/auth_controller.dart';
+import 'package:abm_madrasa/features/settings/presentation/permission_controller.dart';
 import 'package:abm_madrasa/features/attendance/presentation/class_attendance_sheet.dart';
 import 'package:abm_madrasa/features/timetable/domain/planning_models.dart';
 import 'package:abm_madrasa/features/timetable/presentation/planner_controller.dart';
@@ -8,6 +13,7 @@ import 'package:abm_madrasa/shared/ui/abm_components.dart';
 import 'package:abm_madrasa/shared/ui/abm_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 
@@ -93,27 +99,70 @@ class _ScheduleList extends ConsumerWidget {
             ref.invalidate(teacherScheduleProvider(scope, teacherId: teacherId)),
       ),
       data: (classes) {
-        if (classes.isEmpty) return _empty(scope);
+        void refresh() =>
+            ref.invalidate(teacherScheduleProvider(scope, teacherId: teacherId));
 
-        final showHero = scope == 'today';
+        // Upcoming / Completed keep the plain list + full-screen empty state.
+        if (scope != 'today') {
+          if (classes.isEmpty) return _empty(scope);
+          return RefreshIndicator(
+            color: AbmTokens.brand,
+            onRefresh: () async => refresh(),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(
+                  AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s24),
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: classes.length,
+              itemBuilder: (_, i) =>
+                  _ClassCard(c: classes[i], onRefresh: refresh),
+            ),
+          );
+        }
+
+        // Today = a mini dashboard: overview + quick access + today's classes,
+        // so the grid is always there even on a day with no classes.
         return RefreshIndicator(
           color: AbmTokens.brand,
-          onRefresh: () async =>
-              ref.invalidate(teacherScheduleProvider(scope, teacherId: teacherId)),
-          child: ListView.builder(
+          onRefresh: () async => refresh(),
+          child: ListView(
             padding: const EdgeInsets.fromLTRB(
                 AbmTokens.s16, AbmTokens.s16, AbmTokens.s16, AbmTokens.s24),
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: classes.length + (showHero ? 1 : 0),
-            itemBuilder: (_, i) {
-              if (showHero && i == 0) return _TodayHero(classes: classes);
-              final c = classes[showHero ? i - 1 : i];
-              return _ClassCard(
-                c: c,
-                onRefresh: () => ref
-                    .invalidate(teacherScheduleProvider(scope, teacherId: teacherId)),
-              );
-            },
+            children: [
+              _TodayHero(classes: classes),
+              // Quick access only on the teacher's own dashboard, not when an
+              // admin is viewing a specific teacher via ?teacherId=.
+              if (teacherId == null) const _TeacherQuickServices(),
+              const SizedBox(height: AbmTokens.s24),
+              Row(
+                children: [
+                  const Icon(LucideIcons.clock, size: 18, color: AbmTokens.brand),
+                  const SizedBox(width: AbmTokens.s8),
+                  Expanded(
+                      child: Text("Today's classes", style: AbmType.section)),
+                  Text('${classes.length}',
+                      style: AbmType.tiny.copyWith(
+                          color: AbmTokens.muted, fontWeight: FontWeight.w600)),
+                ],
+              ),
+              const SizedBox(height: AbmTokens.s12),
+              if (classes.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AbmTokens.s24),
+                  child: Column(
+                    children: [
+                      const Icon(LucideIcons.calendarCheck,
+                          size: 36, color: AbmTokens.muted),
+                      const SizedBox(height: AbmTokens.s8),
+                      Text('No classes today', style: AbmType.name),
+                      const SizedBox(height: 2),
+                      Text('Enjoy your day!', style: AbmType.secondary),
+                    ],
+                  ),
+                )
+              else
+                for (final c in classes) _ClassCard(c: c, onRefresh: refresh),
+            ],
           ),
         );
       },
@@ -415,6 +464,113 @@ class _ClassCard extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Quick-access grid on the teacher's own dashboard — mirrors the student
+/// portal's "Quick services". Each tile is gated by the signed-in user's
+/// effective module permissions, so a module an admin has turned off for the
+/// role hides its tile (same rule as the sidebar/bottom-bar navigation).
+class _TeacherQuickServices extends ConsumerWidget {
+  const _TeacherQuickServices();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final role = ref.watch(authControllerProvider).value?.role ?? AppRoles.teacher;
+    final allowed = ref
+        .read(permissionControllerProvider.notifier)
+        .getPermissionsForRole(role);
+
+    // (route, icon, label, accent, gating module — null = always shown)
+    final all = <(String, IconData, String, Color, AppModule?)>[
+      (RouteNames.hifz, LucideIcons.bookOpen, 'Hifz', AbmTokens.brand, AppModule.hifz),
+      (RouteNames.homework, LucideIcons.bookMarked, 'Homework', AbmTokens.brand, AppModule.homework),
+      (RouteNames.materials, LucideIcons.bookCopy, 'Materials', AbmTokens.brand, AppModule.studyMaterials),
+      (RouteNames.exams, LucideIcons.award, 'Exams', AbmTokens.gold, AppModule.exams),
+      (RouteNames.students, LucideIcons.users, 'Students', AbmTokens.brand, AppModule.students),
+      (RouteNames.timetable, LucideIcons.calendarDays, 'Timetable', AbmTokens.brand, AppModule.timetable),
+      (RouteNames.staffCheckin, LucideIcons.userCheck, 'Check-in', AbmTokens.success, AppModule.teacherCheckIn),
+      (RouteNames.profile, LucideIcons.userCog, 'Profile', AbmTokens.muted, null),
+    ];
+    final items = all
+        .where((it) => it.$5 == null || role.canAccess(it.$5!, allowed))
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AbmTokens.s24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.layoutGrid, size: 18, color: AbmTokens.brand),
+              const SizedBox(width: AbmTokens.s8),
+              Expanded(child: Text('Quick access', style: AbmType.section)),
+            ],
+          ),
+          const SizedBox(height: AbmTokens.s12),
+          for (int row = 0; row < items.length; row += 4) ...[
+            if (row > 0) const SizedBox(height: AbmTokens.s12),
+            Row(
+              children: [
+                for (int i = row; i < row + 4; i++) ...[
+                  if (i > row) const SizedBox(width: AbmTokens.s12),
+                  Expanded(
+                    child: i < items.length
+                        ? _svcTile(context, items[i])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _svcTile(
+      BuildContext context, (String, IconData, String, Color, AppModule?) it) {
+    final (route, icon, label, color, _) = it;
+    return AbmPressable(
+      onTap: () => context.push(route),
+      haptic: true,
+      semanticLabel: label,
+      borderRadius: AbmTokens.br12,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            vertical: AbmTokens.s12, horizontal: AbmTokens.s4),
+        decoration: BoxDecoration(
+          color: AbmTokens.canvas,
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.hairline),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: AbmTokens.br12,
+              ),
+              child: Icon(icon, color: color, size: 21),
+            ),
+            const SizedBox(height: AbmTokens.s8),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AbmType.tiny
+                  .copyWith(color: AbmTokens.ink, fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
