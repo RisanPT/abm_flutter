@@ -323,8 +323,9 @@ class _ClassCard extends StatelessWidget {
       ],
     );
 
-    // Status pill: only shown for periods where attendance is taken (1st period,
-    // or 2nd period on Shift-2 Saturdays). 2nd/3rd/later periods have no options.
+    // Status pill. Attendance is only taken at the first period (1st period, or
+    // 2nd period on Shift-2 Saturdays). Later periods get an explanatory hint in
+    // place of a (missing) Mark button, so the card doesn't look broken/locked.
     Widget? statusPill;
     if (isPeriodAllowed) {
       if (marked) {
@@ -334,6 +335,9 @@ class _ClassCard extends StatelessWidget {
         statusPill = const AbmStatusPill(
             label: 'Class Teacher Only', color: AbmTokens.muted, icon: LucideIcons.lock);
       }
+    } else {
+      statusPill = const AbmStatusPill(
+          label: 'Attendance at Period 1', color: AbmTokens.muted, icon: LucideIcons.info);
     }
 
     void openSheet() => showClassAttendanceSheet(
