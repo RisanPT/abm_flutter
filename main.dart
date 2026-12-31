@@ -5,6 +5,7 @@ import 'package:abm_madrasa/core/router/app_router.dart';
 import 'package:abm_madrasa/core/theme/app_theme.dart';
 import 'package:abm_madrasa/core/utils/size_config.dart';
 import 'package:abm_madrasa/shared/ui/abm_tokens.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,11 +13,68 @@ import 'package:lucide_icons/lucide_icons.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Safety net: in release, a widget that throws while building would otherwise
+  // paint as a blank/transparent box (how the teacher attendance list once
+  // looked). Replace that with a small, visible "couldn't display this" card so
+  // a failure is never a silent blank. Debug keeps Flutter's full red error view.
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) => const _AppErrorView();
+  }
   runApp(
     const ProviderScope(
       child: ABMMadrasaApp(),
     ),
   );
+}
+
+/// Visible fallback shown (release only) in place of a widget that threw while
+/// building, instead of the default blank box. Self-contained: it supplies its
+/// own Directionality and explicit text styles, so it renders even if the
+/// failure happens above `MaterialApp` (no Theme/Directionality in scope).
+class _AppErrorView extends StatelessWidget {
+  const _AppErrorView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        margin: const EdgeInsets.all(AbmTokens.s16),
+        padding: const EdgeInsets.all(AbmTokens.s16),
+        decoration: BoxDecoration(
+          color: AbmTokens.danger.withValues(alpha: 0.08),
+          borderRadius: AbmTokens.br12,
+          border: Border.all(color: AbmTokens.danger.withValues(alpha: 0.35)),
+        ),
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.alertTriangle,
+                    color: AbmTokens.danger, size: 18),
+                SizedBox(width: AbmTokens.s8),
+                Text(
+                  'Couldn’t display this',
+                  style: TextStyle(
+                      color: AbmTokens.danger,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14),
+                ),
+              ],
+            ),
+            SizedBox(height: AbmTokens.s8),
+            Text(
+              'Something went wrong while showing this section. Please go back and try again.',
+              style: TextStyle(color: AbmTokens.ink, fontSize: 12, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class AppScrollBehavior extends MaterialScrollBehavior {

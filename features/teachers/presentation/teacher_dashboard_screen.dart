@@ -354,29 +354,35 @@ class _ClassCard extends StatelessWidget {
       onPressed: openSheet,
     );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AbmTokens.s12),
-      decoration: BoxDecoration(
-        color: AbmTokens.canvas,
-        borderRadius: BorderRadius.circular(AbmTokens.r20),
-        border: Border.all(color: AbmTokens.hairline),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AbmTokens.r20),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: canMark ? openSheet : null,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 5, color: accent),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final compact = constraints.maxWidth < 620;
-                        return Padding(
+    // NOTE: the responsive `compact` decision is made in this LayoutBuilder,
+    // which sits ABOVE IntrinsicHeight. A LayoutBuilder placed *inside*
+    // IntrinsicHeight (as this card previously had) throws
+    // "LayoutBuilder does not support returning intrinsic dimensions" during
+    // layout, so every class card failed to paint and the teacher's Today
+    // list looked blank even though the data loaded. Keep LayoutBuilder here.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 620;
+        return Container(
+          margin: const EdgeInsets.only(bottom: AbmTokens.s12),
+          decoration: BoxDecoration(
+            color: AbmTokens.canvas,
+            borderRadius: BorderRadius.circular(AbmTokens.r20),
+            border: Border.all(color: AbmTokens.hairline),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AbmTokens.r20),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: canMark ? openSheet : null,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(width: 5, color: accent),
+                      Expanded(
+                        child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,16 +413,16 @@ class _ClassCard extends StatelessWidget {
                               ],
                             ],
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
